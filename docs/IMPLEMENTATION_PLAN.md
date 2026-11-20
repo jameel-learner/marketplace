@@ -8,7 +8,8 @@
 
 **Current phase:** Phase 1 (MVP, IT coordinated loop). Slices 1.1–1.5 are done.
 **Next task:** 1.6 Mobile seeker parity, then 1.7 API integration tests.
-**Blocked on the owner:** 1.11 first Cloudflare deploy (needs a Cloudflare account login, a D1 id and a Resend key).
+**Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
+**Blocked on the owner:** sign-in in production needs the `RESEND_API_KEY` secret and an `EMAIL_FROM` sender (DEPLOYMENT.md B4–B5), then the first-admin grant (B7).
 
 ### How to resume (human or AI session)
 
@@ -51,7 +52,7 @@ Cloudflare free tier.
 - [ ] 1.8 Launch hardening: rate-limit rule on `/api/auth/*`, profile edit UI, privacy controls, conduct/report, anti-exploitation checks on gigs. Features: P2 S15 T3 T4 T5
 - [ ] 1.9 Email notifications on key transitions (recommended, accepted/waitlisted, service published, outcome verified). Features: A15 N1 N2
 - [ ] 1.10 Delivery basics: provider applicant review + shortlist, provider records outcomes, coordinator chat request, simple session list. Features: P7 P10 A10 S9 S11 A13
-- [ ] 1.11 First deploy: `wrangler d1 create`, migrate, secrets, `pnpm deploy`; EAS preview build pointing at the Worker. (Needs the owner's accounts.)
+- [ ] 1.11 (mostly done: D1 created and migrated, seed loaded, OTP_PEPPER set, Worker deployed; remaining: Resend key, first admin, EAS build) First deploy: `wrangler d1 create`, migrate, secrets, `pnpm deploy`; EAS preview build pointing at the Worker. (Needs the owner's accounts.)
 - [ ] 1.12 Provider verification v1 (work-email domain check) and badge. Features: P1 T1
 
 ## Phase 2: Scale and intelligence
@@ -137,3 +138,8 @@ Technical:
 - **Repo.** Created the git repo (author `jameel-learner`). Removed the nested `apps/mobile/.git` left by the Expo
   generator. Git-ignored `.claude/`. Added `.gitattributes` with LF line endings.
 - **Verified:** `pnpm verify` passes and the web app renders with the new palette (checked in Chrome).
+- **Cloudflare (account jameel.outskill@gmail.com):** created D1 `bridge-db` (`791b1af2-…`, APAC), applied migration 0001,
+  loaded the seed, set the `OTP_PEPPER` secret and deployed to https://bridge.jameel-outskill.workers.dev.
+  Verified live: health, catalogue (8 IT services) and SPA routes. OTP request correctly returns `email_unconfigured`
+  until `RESEND_API_KEY` is set.
+- **GitHub:** pushed `main` to https://github.com/jameel-learner/marketplace.

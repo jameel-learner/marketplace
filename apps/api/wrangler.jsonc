@@ -6,6 +6,8 @@
   "name": "bridge",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
@@ -16,8 +18,8 @@
     {
       "binding": "DB",
       "database_name": "bridge-db",
-      // Replace with the id printed by `wrangler d1 create bridge-db` before the first deploy.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Production D1 (created 2026-11-20, region APAC). Local dev ignores this id.
+      "database_id": "791b1af2-7b0b-4b52-8921-3e99af29701b",
       "migrations_dir": "migrations"
     }
   ],
