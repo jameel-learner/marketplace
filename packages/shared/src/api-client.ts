@@ -9,6 +9,7 @@ import type {
   Industry,
   Journey,
   Match,
+  MarketplaceStats,
   Me,
   Offer,
   OfferComment,
@@ -51,6 +52,7 @@ export interface ServiceFilters {
   industry?: string;
   type?: string;
   skill?: string;
+  track?: string;
   mode?: string;
   q?: string;
 }
@@ -105,6 +107,7 @@ export function createApiClient(opts: ApiClientOptions) {
     reportOutcome: (input: OutcomeInput) => request<{ outcome: Outcome }>('POST', '/me/outcomes', input),
 
     // Catalogue (S5, C2)
+    stats: () => request<MarketplaceStats>('GET', '/stats'),
     industries: () => request<{ industries: Industry[] }>('GET', '/industries'),
     taxonomy: (industryId: string) => request<Taxonomy>('GET', `/industries/${industryId}/taxonomy`),
     services: (f: ServiceFilters = {}) =>

@@ -199,7 +199,20 @@ admin.get('/reports/summary', async (c) => {
     q(`SELECT COUNT(*) AS n FROM outcomes o JOIN profiles p ON p.user_id = o.seeker_id WHERE o.status = 'verified' AND ${p.sql}`, p.args),
     q(`SELECT COUNT(*) AS n FROM offers WHERE status IN ('submitted','under_review') AND ${s.sql}`, s.args),
   ]);
+  // Live state distribution of every workflow (FL1-FL4), scoped to the admin's industries.
+  const byState = async (sql: string, args: string[]) => {
+    const { results } = await c.env.DB.prepare(sql).bind(...args).all<{ status: string; n: number }>();
+    return Object.fromEntries(results.map((r) => [r.status, r.n]));
+  };
+  const sv = scope(user, 'sv.industry_id');
+  const [offerStates, serviceStates, enrollmentStates, outcomeStates] = await Promise.all([
+    byState(`SELECT status, COUNT(*) AS n FROM offers WHERE ${s.sql} GROUP BY status`, s.args),
+    byState(`SELECT status, COUNT(*) AS n FROM services WHERE ${s.sql} GROUP BY status`, s.args),
+    byState(`SELECT e.status, COUNT(*) AS n FROM enrollments e JOIN services sv ON sv.id = e.service_id WHERE ${sv.sql} GROUP BY e.status`, sv.args),
+    byState(`SELECT o.status, COUNT(*) AS n FROM outcomes o JOIN profiles p ON p.user_id = o.seeker_id WHERE ${p.sql} GROUP BY o.status`, p.args),
+  ]);
   return c.json({
+    pipeline: { offer: offerStates, service: serviceStates, enrollment: enrollmentStates, outcome: outcomeStates },
     providers: providers?.n ?? 0,
     seekers: seekers?.n ?? 0,
     publishedServices: published?.n ?? 0,

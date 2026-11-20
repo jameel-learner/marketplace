@@ -197,7 +197,19 @@ export interface SeekerTriageRow {
   activeEnrollments: number;
 }
 
+export interface MarketplaceStats {
+  providers: number;
+  seekers: number;
+  publishedServices: number;
+  verifiedOutcomes: number;
+  placements: number;
+  industries: number;
+  tracks: { id: string; services: number }[];
+}
+
 export interface ReportSummary {
+  /** Count of entities in each state, per flow (FL1-FL4). */
+  pipeline: Record<'offer' | 'service' | 'enrollment' | 'outcome', Record<string, number>>;
   providers: number;
   seekers: number;
   publishedServices: number;

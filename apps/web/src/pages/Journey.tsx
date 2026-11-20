@@ -17,7 +17,8 @@ import {
   type SeekerNeedInput,
 } from '@bridge/shared';
 import { api, useMe, useSkillNames, useTaxonomy } from '../api';
-import { Empty, ErrorNote, Loading, PageHeader, StatusBadge } from '../components/ui';
+import { Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, ScoreRing, StatusBadge, TypeTile, typeHue } from '../components/ui';
+import { stagger, trackSpotlight } from '../lib/motion';
 
 export function JourneyPage() {
   const { data: me, isLoading } = useMe();
@@ -38,9 +39,10 @@ export function JourneyPage() {
       {!need || editing ? (
         <IntakeForm industryId={me.profile.industryId} onDone={() => setEditing(false)} />
       ) : (
-        <section className="card flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">My goal</p>
+        <section className="card animate-in relative flex flex-wrap items-start justify-between gap-4 overflow-hidden border-brand-100 bg-gradient-to-br from-brand-50 to-card">
+          <span className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sun-400/20 blur-2xl" aria-hidden="true" />
+          <div className="relative space-y-1">
+            <p className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-brand-700"><Icon d={ICONS.route} /> My goal</p>
             <p className="text-lg font-semibold">{GOAL_TYPE_LABELS[need.goalType]}</p>
             <div className="flex flex-wrap gap-1.5">
               {need.targetSkillIds.map((id) => <span key={id} className="chip">{skillNames[id] ?? id}</span>)}
@@ -53,21 +55,22 @@ export function JourneyPage() {
 
       {need && (
         <section className="space-y-3">
-          <h2 className="text-xl font-semibold border-b border-line pb-2">Recommended for you</h2>
+          <h2 className="flex items-center gap-2 border-b border-line pb-2 text-xl font-semibold"><Icon d={ICONS.spark} className="h-5 w-5 text-sun-700" /> Recommended for you</h2>
           {recs.isLoading ? (
-            <Loading />
+            <Loading variant="cards" count={4} />
           ) : recs.data?.matches.length ? (
             <div className="grid gap-3 md:grid-cols-2">
-              {recs.data.matches.slice(0, 6).map((m) => (
-                <Link key={m.serviceId} to={`/services/${m.serviceId}`} className="card space-y-2 hover:border-brand-600">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase text-brand-700">{SERVICE_TYPE_LABELS[m.serviceType]}</span>
-                    <span className="lozenge bg-brand-50 text-brand-800">{m.score}% fit</span>
+              {recs.data.matches.slice(0, 6).map((m, i) => (
+                <Link key={m.serviceId} to={`/services/${m.serviceId}`} onMouseMove={trackSpotlight} style={stagger(i, 70)} className="card card-interactive animate-in group flex gap-4 pt-5">
+                  <span className="card-accent" style={{ background: typeHue(m.serviceType) }} aria-hidden="true" />
+                  <ScoreRing score={m.score} />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-center gap-2"><TypeTile type={m.serviceType} size="sm" /><span className="overline">{SERVICE_TYPE_LABELS[m.serviceType]}</span></div>
+                    <p className="font-semibold text-ink group-hover:text-brand-700">{m.title}</p>
+                    <ul className="space-y-0.5 text-sm text-muted">
+                      {m.reasons.slice(0, 3).map((r) => <li key={r} className="flex gap-1.5"><span className="text-[var(--lz-success-fg)]" aria-hidden="true">✓</span>{r}</li>)}
+                    </ul>
                   </div>
-                  <p className="font-semibold">{m.title}</p>
-                  <ul className="list-inside list-disc text-sm text-muted">
-                    {m.reasons.slice(0, 3).map((r) => <li key={r}>{r}</li>)}
-                  </ul>
                 </Link>
               ))}
             </div>
@@ -164,7 +167,7 @@ function IntakeForm({ industryId, onDone }: { industryId: string | null; onDone:
           {taxonomy.data?.skills.map((s) => {
             const on = form.targetSkillIds?.includes(s.id);
             return (
-              <button type="button" key={s.id} onClick={() => set('targetSkillIds', toggleIn(form.targetSkillIds, s.id))} className={`rounded-full px-2.5 py-1 text-xs font-medium ${on ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-700'}`}>
+              <button type="button" key={s.id} onClick={() => set('targetSkillIds', toggleIn(form.targetSkillIds, s.id))} className={`rounded-full px-2.5 py-1 text-xs font-medium ${on ? 'bg-primary text-on-primary' : 'bg-raised text-muted'}`}>
                 {s.name}{s.trend === 'emerging' ? ' ↑' : ''}
               </button>
             );

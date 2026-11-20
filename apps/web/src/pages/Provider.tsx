@@ -127,7 +127,7 @@ function OfferForm({ industryId, onDone }: { industryId: string | null; onDone: 
           {taxonomy.data?.skills.map((s) => {
             const on = form.skillIds?.includes(s.id);
             return (
-              <button type="button" key={s.id} onClick={() => set('skillIds', on ? form.skillIds!.filter((x) => x !== s.id) : [...(form.skillIds ?? []), s.id])} className={`rounded-full px-2.5 py-1 text-xs font-medium ${on ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-700'}`}>
+              <button type="button" key={s.id} onClick={() => set('skillIds', on ? form.skillIds!.filter((x) => x !== s.id) : [...(form.skillIds ?? []), s.id])} className={`rounded-full px-2.5 py-1 text-xs font-medium ${on ? 'bg-primary text-on-primary' : 'bg-raised text-muted'}`}>
                 {s.name}
               </button>
             );
@@ -153,7 +153,7 @@ export function Thread({ offer }: { offer: Offer }) {
     <div className="space-y-3 rounded-[3px] bg-surface p-4">
       <p className="whitespace-pre-line text-sm text-muted">{offer.description}</p>
       {comments.data?.comments.map((c) => (
-        <div key={c.id} className="rounded-[3px] bg-white p-3 text-sm">
+        <div key={c.id} className="rounded-[3px] bg-card p-3 text-sm">
           <p className="font-semibold">{c.authorName ?? 'Someone'}</p>
           <p>{c.body}</p>
         </div>

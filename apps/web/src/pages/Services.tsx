@@ -1,7 +1,7 @@
-/** S5 browse and search. Filters live in the URL so sidebar links and search work. */
+/** S5 browse and search. Filters live in the URL so sidebar links and search work. @feature S5 U4 */
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { MODES, SERVICE_TYPE_LABELS, SERVICE_TYPES, stateLabel } from '@bridge/shared';
+import { MODES, SERVICE_TYPE_LABELS, SERVICE_TYPES, TRACKS, stateLabel } from '@bridge/shared';
 import { api, useIndustries, useMe, useSkillNames, useTaxonomy } from '../api';
 import { Empty, ErrorNote, Loading, PageHeader, ServiceCard } from '../components/ui';
 
@@ -14,6 +14,8 @@ export function ServicesPage() {
   const mode = params.get('mode') ?? '';
   const skill = params.get('skill') ?? '';
   const q = params.get('q') ?? '';
+  const track = params.get('track') ?? '';
+  const trackInfo = TRACKS.find((t) => t.id === track);
   const set = (key: string, value: string) =>
     setParams((p) => {
       const next = new URLSearchParams(p);
@@ -25,17 +27,24 @@ export function ServicesPage() {
 
   const taxonomy = useTaxonomy(industry);
   const skillNames = useSkillNames(industry);
-  const filters = { industry, type, mode, skill, q };
+  const filters = { industry, type, mode, skill, q, track };
   const services = useQuery({ queryKey: ['services', filters], queryFn: () => api.services(filters) });
   const industryName = industries.data?.find((i) => i.id === industry)?.name ?? industry;
 
   return (
     <div>
       <PageHeader
-        crumbs={[{ label: 'Services', to: '/services' }, ...(type ? [{ label: SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] ?? type }] : [])]}
-        title={type ? SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] : 'Services'}
+        crumbs={[{ label: 'Services', to: '/services' }, ...(trackInfo ? [{ label: trackInfo.label }] : []), ...(type ? [{ label: SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] ?? type }] : [])]}
+        title={trackInfo ? `${trackInfo.label} track` : type ? SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] : 'Services'}
         byline={`${services.data?.services.length ?? '…'} published in ${industryName} · curated by coordinators, delivered by practitioners who adapted`}
       />
+      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Tracks">
+        {[{ id: '', label: 'All tracks' }, ...TRACKS].map((t) => (
+          <button key={t.id} onClick={() => set('track', t.id)} className={`rounded-full border px-3 py-1 text-xs font-semibold transition-all ${track === t.id ? 'border-brand-700 bg-primary text-on-primary shadow-sm' : 'border-line bg-card text-muted hover:border-brand-600 hover:text-ink'}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
       <div className="mb-5 flex flex-wrap gap-2">
         <select className="input w-auto" value={industry} onChange={(e) => set('industry', e.target.value)} aria-label="Industry">
           {industries.data?.map((i) => <option key={i.id} value={i.id}>{i.name}{i.status === 'pilot' ? ' (pilot)' : ''}</option>)}
@@ -56,10 +65,10 @@ export function ServicesPage() {
       </div>
       <ErrorNote error={services.error} />
       {services.isLoading ? (
-        <Loading />
+        <Loading variant="cards" count={6} />
       ) : services.data?.services.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {services.data.services.map((s) => <ServiceCard key={s.id} service={s} skillNames={skillNames} />)}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {services.data.services.map((s, i) => <ServiceCard key={s.id} service={s} skillNames={skillNames} index={i} />)}
         </div>
       ) : (
         <Empty>No services match these filters yet. Coordinators use these gaps to recruit new providers.</Empty>

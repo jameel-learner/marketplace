@@ -148,7 +148,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/me/services` | provider | P5 P8 | routes/me.ts |
 | GET | `/industries` | - | C1 | routes/catalogue.ts |
 | GET | `/industries/:id/taxonomy` | - | C2 C4 | routes/catalogue.ts |
-| GET | `/services?industry&type&skill&mode&q` | - | S5 | routes/catalogue.ts |
+| GET | `/stats` | - (aggregate counts only) | U4 | routes/catalogue.ts |
+| GET | `/services?industry&type&skill&track&mode&q` | - | S5 U4 | routes/catalogue.ts |
 | GET | `/services/:id` | - (unpublished: admin / provider) | S5 | routes/catalogue.ts |
 | POST | `/services/:id/enroll` | seeker | S7 FL3 | routes/catalogue.ts |
 | GET | `/offers/mine` | provider | P3 | routes/offers.ts |
@@ -163,7 +164,7 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | POST | `/admin/recommendations` | admin | A9 FL3 | routes/admin.ts |
 | GET | `/admin/enrollments?status` | admin | A11 | routes/admin.ts |
 | GET | `/admin/outcomes?status` | admin | A14 | routes/admin.ts |
-| GET | `/admin/reports/summary` | admin | A17 | routes/admin.ts |
+| GET | `/admin/reports/summary` | admin (includes `pipeline`: count per state per flow) | A17 | routes/admin.ts |
 
 Errors are always `{ "error": { "code", "message" } }`. The codes are `unauthenticated` 401, `forbidden` 403,
 `not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` 409, `too_soon` 429
@@ -229,6 +230,16 @@ Confluence-inspired layout with colours from the partner palette (U2; the partne
 | line / surface / hover | `#D9E1E8` / `#F5F8FA` / `#EDF2F6` | Borders, sidebar, hover |
 | Lozenges | success, inprogress, moved, removed, new, default | Status of every flow state (one shared mapping) |
 | Radius | 3 px controls, 6 px cards | |
+
+**Light / dark (U3):** tokens are CSS variables on `:root` and `[data-theme="dark"]`, exposed to Tailwind through
+`@theme inline` (`bg-card`, `text-ink`, `border-line`, `bg-primary`…). Components never use raw colours. An inline
+script in `index.html` sets the theme before first paint; `src/lib/theme.ts` toggles and remembers it.
+Service-type hues `--t-1…--t-8` are the validated categorical palette, in a fixed order, with separate dark steps.
+
+**Motion and interaction (U4, U5):** `src/lib/motion.ts` (count-up, cursor spotlight, stagger) and keyframes in
+`index.css` (fade-up, float, shimmer, ring-fill, bar-grow, pop-in). All of it is disabled under
+`prefers-reduced-motion`. The command palette is `components/CommandPalette.tsx`. Component classes live in
+`@layer components` so utilities such as `w-auto` override them.
 
 The shell is a top bar (logo, primary nav, "+ Create offer", search, avatar), a collapsible left "space" sidebar
 (overview, sections, service-type page tree) and page content with breadcrumb → title → byline.

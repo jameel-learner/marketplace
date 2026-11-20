@@ -18,6 +18,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 011 | 2026-11-20 | Gmail SMTP driver plus demo-inbox routing for sample accounts | Accepted |
 | 012 | 2026-11-20 | Sample data split into a core seed and scenario packs; reseed by wipe + reload | Accepted |
 | 013 | 2026-11-20 | Temporary one-click demo login for sample accounts (T6) | Accepted (temporary) |
+| 014 | 2026-11-20 | Token-based theming, a validated categorical palette for service types, motion that respects reduced-motion | Accepted |
 
 ---
 
@@ -97,3 +98,17 @@ for `SEED_EMAIL_DOMAINS` addresses that exist in the database, never for super a
 *Accepted risk:* anyone with the URL can act as any sample provider, seeker or coordinator, including editing sample
 data through the coordinator console. That is acceptable only while production holds sample data. **Turn it off
 before inviting real users.**
+
+### ADR-014 Showcase UI without losing rigour
+The owner wants the UI to show off creative capability (colour, motion, interactivity) while still reading as
+corporate and robust.
+- **Tokens only.** Every colour is a CSS variable with light and dark values. That is what makes dark mode correct
+  everywhere, and a future rebrand is a one-file change.
+- **Identity colour is computed, not eyeballed.** The 8 service types use the dataviz skill's validated categorical
+  palette, in a fixed order. It was run through `validate_palette.js` against Bridge's own card surfaces (light
+  `#ffffff`, dark `#111d2b`): all checks pass. Three light hues are below 3:1 contrast, so every swatch sits next to
+  its text label (the relief rule).
+- **Motion is decoration, never information.** Every animation stops under `prefers-reduced-motion`; numbers are
+  always printed; lozenges carry text.
+- **"Robust" is shown with real data:** the home-page engineering strip and the coordinator pipeline view are computed
+  from `flows.ts` and live counts, not copywriting.

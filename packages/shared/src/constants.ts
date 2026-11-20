@@ -95,3 +95,17 @@ export const DEFAULT_MATCH_WEIGHTS = {
 export type MatchWeights = { [K in keyof typeof DEFAULT_MATCH_WEIGHTS]: number };
 
 export const SESSION_COOKIE = 'bridge_session';
+
+/**
+ * Learning tracks shown on the home page (U4). A service belongs to a track when it
+ * teaches any of the track's skills. Skill ids are taxonomy data (C2).
+ */
+export const TRACKS = [
+  { id: 'genai', label: 'GenAI apps', blurb: 'LLMs, RAG, agents and prompt engineering', skills: ['genai-llm', 'rag', 'llm-agents', 'llm-orchestration', 'prompt-engineering'] },
+  { id: 'ai-quality', label: 'QA guardrails', blurb: 'Evals, guardrails and AI red teaming', skills: ['llm-evaluation', 'guardrails', 'prompt-injection', 'ai-red-teaming'] },
+  { id: 'security', label: 'Cybersecurity', blurb: 'AppSec, cloud security and SOC', skills: ['appsec', 'cloud-security', 'siem', 'pen-testing', 'threat-hunting', 'incident-response'] },
+  { id: 'embedded', label: 'Embedded & IoT', blurb: 'Embedded C, RTOS, Linux and IoT', skills: ['embedded-c', 'rtos', 'embedded-linux', 'iot-protocols', 'firmware-security'] },
+  { id: 'data', label: 'Data & analytics', blurb: 'SQL, Power BI and Python', skills: ['sql', 'power-bi', 'statistics', 'python'] },
+  { id: 'test-automation', label: 'Test automation', blurb: 'Playwright, API testing and CI', skills: ['playwright', 'selenium', 'api-testing', 'ci-cd'] },
+] as const;
+export type TrackId = (typeof TRACKS)[number]['id'];

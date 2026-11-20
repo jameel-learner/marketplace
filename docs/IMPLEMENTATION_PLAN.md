@@ -179,3 +179,21 @@ Technical:
   - Clicking Bilal on the Sign in page lands on his journey.
 - **Follow-up (when the sign-in module is reworked):** set `DEMO_LOGIN` to `"off"` (or delete T6), add `SMTP_PASS`,
   and test a real Gmail send. Tracked in the open item below.
+
+### 2026-11-20: Session 5 (showcase UI: dark mode, motion, interactive cards)
+
+- **U3 light/dark mode:** CSS-variable tokens with a top-bar toggle that follows the OS until chosen, and no flash.
+- **U4 showcase UI:**
+  - Animated gradient hero with live count-up stats (new public `/api/stats`).
+  - Six track tiles with live counts (new `TRACKS` in shared; `?track=` filter on services).
+  - Interactive service cards: lift, cursor spotlight, type hue and icon, seat bar, cost pill.
+  - Fit-score rings on recommendations and the matching board.
+  - Count-up KPI tiles, and a workflow-pipeline view on the coordinator overview (FL1–FL4 counts per state).
+  - Staggered entrances, page transitions and shimmer skeletons.
+- **U5:** Ctrl/⌘+K command palette with live service search.
+- **Palette:** validated with the dataviz skill's script in both modes (all checks pass; relief rule applied in light).
+- **Bug found and fixed in review:** custom component classes outranked Tailwind utilities (filters stretched full
+  width). Moved them into `@layer components`.
+- **Verified in Chrome (local):** home (light and dark), services track page with card hover, Bilal's journey with
+  rings, command palette search, coordinator overview with pipelines (dark and light). No console errors checked
+  this session. Mobile is unchanged: it already follows the OS theme.

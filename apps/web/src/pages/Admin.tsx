@@ -21,7 +21,7 @@ import {
   type ServiceInput,
 } from '@bridge/shared';
 import { api, useMe, useSkillNames } from '../api';
-import { Empty, ErrorNote, Loading, PageHeader, StatusBadge } from '../components/ui';
+import { Empty, ErrorNote, ICONS, Loading, PageHeader, ScoreRing, StatTile, StatusBadge, toneOf } from '../components/ui';
 import { Thread } from './Provider';
 
 const TABS = ['Overview', 'Offer inbox', 'Services', 'Seekers', 'Enrollments', 'Outcomes'] as const;
@@ -71,24 +71,74 @@ function FlowButtons({ flow, id, status, onDone }: { flow: FlowId; id: string; s
 
 function Overview() {
   const r = useQuery({ queryKey: ['admin', 'report'], queryFn: api.adminReport });
-  if (r.isLoading) return <Loading />;
+  if (r.isLoading) return <Loading variant="cards" count={6} />;
   const d = r.data;
-  const stats: [string, number | undefined][] = [
-    ['Providers', d?.providers],
-    ['Seekers', d?.seekers],
-    ['Published services', d?.publishedServices],
-    ['Enrollments', d?.enrollments],
-    ['Verified outcomes', d?.verifiedOutcomes],
-    ['Offers awaiting review', d?.offersAwaitingReview],
+  const tiles: { label: string; value: number | undefined; icon: string; hue: string; caption: string }[] = [
+    { label: 'Providers', value: d?.providers, icon: ICONS.users, hue: 'var(--t-1)', caption: 'Practitioners giving back' },
+    { label: 'Seekers', value: d?.seekers, icon: ICONS.heart, hue: 'var(--t-7)', caption: 'People being helped' },
+    { label: 'Published services', value: d?.publishedServices, icon: ICONS.layers, hue: 'var(--t-3)', caption: 'Live in the catalogue' },
+    { label: 'Enrollments', value: d?.enrollments, icon: ICONS.route, hue: 'var(--t-2)', caption: 'Across all services' },
+    { label: 'Verified outcomes', value: d?.verifiedOutcomes, icon: ICONS.check, hue: 'var(--t-6)', caption: 'Hires, gigs, certificates' },
+    { label: 'Offers awaiting review', value: d?.offersAwaitingReview, icon: ICONS.inbox, hue: 'var(--t-8)', caption: 'Your queue right now' },
   ];
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {stats.map(([label, value]) => (
-        <div key={label} className="card">
-          <p className="text-sm text-muted">{label}</p>
-          <p className="text-3xl font-bold">{value ?? 0}</p>
-        </div>
-      ))}
+    <div className="space-y-8">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {tiles.map((t, i) => <StatTile key={t.label} index={i} {...t} />)}
+      </div>
+      {d && (
+        <section className="card space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-semibold text-ink">Workflow pipelines</h2>
+              <p className="text-sm text-subtle">Live count of items in every state of each audited workflow (FL1–FL4). States and order come from the same flow definitions the API enforces.</p>
+            </div>
+          </div>
+          {(['offer', 'service', 'enrollment', 'outcome'] as const).map((flow) => (
+            <Pipeline key={flow} flow={flow} counts={d.pipeline[flow] ?? {}} />
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+const FLOW_TITLE = { offer: 'Offers (FL1)', service: 'Services (FL2)', enrollment: 'Enrollments (FL3)', outcome: 'Outcomes (FL4)' } as const;
+
+/** One flow: proportional segmented bar (2px gaps, hover titles) + every state in flow order with its count. */
+function Pipeline({ flow, counts }: { flow: keyof typeof FLOW_TITLE; counts: Record<string, number> }) {
+  const states = FLOWS[flow].states as readonly string[];
+  const total = states.reduce((a, st) => a + (counts[st] ?? 0), 0);
+  return (
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between">
+        <p className="text-sm font-semibold text-ink">{FLOW_TITLE[flow]}</p>
+        <p className="text-xs text-subtle tabular-nums">{total} total</p>
+      </div>
+      <div className="flex h-3 gap-[2px] overflow-hidden rounded-full bg-raised" role="img" aria-label={`${FLOW_TITLE[flow]} by state`}>
+        {states.filter((st) => (counts[st] ?? 0) > 0).map((st, i) => (
+          <div
+            key={st}
+            title={`${stateLabel(st)}: ${counts[st]}`}
+            className="grow-x h-full first:rounded-l-full last:rounded-r-full"
+            style={{ width: `${((counts[st] ?? 0) / Math.max(total, 1)) * 100}%`, background: `var(--lz-${toneOf(st)}-fg)`, animationDelay: `${i * 60}ms` }}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1 text-xs">
+        {states.map((st, i) => {
+          const n = counts[st] ?? 0;
+          return (
+            <span key={st} className="flex items-center gap-1">
+              {i > 0 && <span className="text-subtle" aria-hidden="true">›</span>}
+              <span className={`inline-flex items-center gap-1.5 rounded-[3px] px-1.5 py-0.5 ${n ? `lz-${toneOf(st)}` : 'text-subtle'}`}>
+                <span className="font-semibold">{stateLabel(st)}</span>
+                <span className="tabular-nums opacity-80">{n}</span>
+              </span>
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -251,7 +301,7 @@ function SeekerMatches({ seekerId }: { seekerId: string }) {
             <p className="font-semibold">{m.title}</p>
             <ul className="list-inside list-disc text-sm text-muted">{m.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
           </div>
-          <span className="lozenge bg-brand-50 text-brand-800">{m.score}%</span>
+          <ScoreRing score={m.score} size={46} />
           <button className="btn-primary btn-sm" disabled={recommend.isPending} onClick={() => recommend.mutate(m.serviceId)}>Recommend</button>
         </div>
       ))}

@@ -1,6 +1,6 @@
-/** @feature S5 S7 C1 C2 C4 */
+/** @feature S5 S7 C1 C2 C4 U4 */
 import { Hono } from 'hono';
-import { ENROLLMENT_FLOW, type Industry, type IndustryConfig } from '@bridge/shared';
+import { ENROLLMENT_FLOW, TRACKS, type Industry, type IndustryConfig } from '@bridge/shared';
 import type { AppEnv } from '../env';
 import { HttpError, hasRole, newId, requireRole } from '../lib/http';
 import { getEnrollment, getService, getServiceDetail, isServiceProvider, json, listServices } from '../lib/repo';
@@ -61,13 +61,47 @@ catalogue.get('/industries/:id/taxonomy', async (c) => {
   });
 });
 
+/**
+ * Public marketplace pulse for the home page: aggregate counts only, no personal data.
+ * @feature U4
+ */
+catalogue.get('/stats', async (c) => {
+  const db = c.env.DB;
+  const one = (sql: string) => db.prepare(sql).first<{ n: number }>().then((r) => r?.n ?? 0);
+  const [providers, seekers, services, outcomes, industries, placements] = await Promise.all([
+    one("SELECT COUNT(DISTINCT user_id) AS n FROM user_roles WHERE role = 'provider'"),
+    one("SELECT COUNT(DISTINCT user_id) AS n FROM user_roles WHERE role = 'seeker'"),
+    one("SELECT COUNT(*) AS n FROM services WHERE status = 'published'"),
+    one("SELECT COUNT(*) AS n FROM outcomes WHERE status = 'verified'"),
+    one("SELECT COUNT(*) AS n FROM industries WHERE status != 'draft'"),
+    one("SELECT COUNT(*) AS n FROM outcomes WHERE status = 'verified' AND kind IN ('hired','gig_completed')"),
+  ]);
+  const tracks = await Promise.all(
+    TRACKS.map(async (t) => ({
+      id: t.id,
+      services: await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM services s WHERE s.status = 'published'
+             AND EXISTS (SELECT 1 FROM json_each(s.skills) WHERE value IN (${t.skills.map(() => '?').join(',')}))`,
+        )
+        .bind(...t.skills)
+        .first<{ n: number }>()
+        .then((r) => r?.n ?? 0),
+    })),
+  );
+  c.header('Cache-Control', 'public, max-age=60');
+  return c.json({ providers, seekers, publishedServices: services, verifiedOutcomes: outcomes, placements, industries, tracks });
+});
+
 /** S5 browse/search. Only published services are public. */
 catalogue.get('/services', async (c) => {
   const q = c.req.query();
+  const track = TRACKS.find((t) => t.id === q.track);
   const services = await listServices(c.env, {
     industry: q.industry,
     type: q.type,
     skill: q.skill,
+    anySkills: track?.skills,
     mode: q.mode,
     q: q.q?.slice(0, 80),
   });

@@ -103,7 +103,7 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 | A14 | Outcome verification | Verify or reject reported outcomes (FL4). | MVP | Built |
 | A15 | Communications | Templated email; later SMS and WhatsApp, bulk by segment. | MVP | Planned |
 | A16 | Moderation | Reports, suspensions, rating review. | MVP | Planned |
-| A17 | Reports | Basic summary counts now; later funnel, time-to-outcome, unmet demand. | MVP | Partial |
+| A17 | Reports | KPI tiles plus a live workflow-pipeline view (count per state for FL1–FL4, drawn from `flows.ts`). Later: funnel over time, time-to-outcome, unmet demand. | MVP | Partial |
 | A18 | Configuration (Super Admin) | Industries, domains, skills, role profiles, service types, weights. Seeded as data now; admin UI later. | MVP | Partial |
 
 ### Matching (M)
@@ -150,6 +150,9 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 | --- | --- | --- | --- | --- |
 | U1 | Confluence-style design language | Web: top bar, collapsible left "space" sidebar with page tree, breadcrumbs, page title with byline, uppercase status lozenges, info panels, blue brand on neutral surfaces. Mobile: same tokens, breadcrumb overlines, lozenges. Bridge keeps its own name and logo, with no Atlassian marks. | MVP | Built |
 | U2 | Partner colour flavour | Theme colours come from the partner (MFIRD) palette: ocean blue `#0273BE` brand, sun gold `#E8BD51` and sunset `#C58540` accents, cream `#FDF6CC` highlight. The partner logo itself is **not** used anywhere. | MVP | Built |
+| U3 | Light / dark mode | Every colour is a light/dark token pair; toggle in the top bar; follows the OS until the user picks, then remembers it; no flash on load. Dark values are their own validated steps, not an inversion. | MVP | Built |
+| U4 | Showcase motion and interactive UI | Animated gradient hero with live count-up stats (public `/api/stats`); track tiles; cards that lift with a cursor-following spotlight; per-type identity hue and icon (validated categorical palette, always shown with its label); seat progress bars; animated fit-score rings; staggered entrances, page transitions and shimmer skeletons. All motion is off under "reduce motion". | MVP | Built |
+| U5 | Command palette | Ctrl/⌘+K: role-aware pages, tracks and live service search, fully keyboard-driven. | MVP | Built |
 
 ---
 
@@ -266,6 +269,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-20 | Added U3 (dark mode), U4 (showcase motion, interactive cards, live stats, tracks), U5 (command palette); A17 gains the workflow-pipeline view. |
 | 2026-11-20 | Added T6: temporary one-click demo login for sample accounts, on locally and in production. |
 | 2026-11-20 | Sample data pack 2 (GenAI, Embedded, Cybersecurity, QA guardrails); all sample person names changed to Muslim names; N1 gains a Gmail SMTP driver and demo-inbox routing for sample accounts. |
 | 2026-11-20 | Added U2: theme colours from the partner palette (logo not used). |

@@ -66,6 +66,8 @@ export interface ServiceQuery {
   industry?: string;
   type?: string;
   skill?: string;
+  /** Any of these skills (track filter). */
+  anySkills?: readonly string[];
   mode?: string;
   q?: string;
   statuses?: string[];
@@ -86,6 +88,10 @@ export async function listServices(env: Env, f: ServiceQuery): Promise<ServiceSu
   if (f.type) (where.push('s.service_type = ?'), args.push(f.type));
   if (f.mode) (where.push('s.mode = ?'), args.push(f.mode));
   if (f.skill) (where.push('EXISTS (SELECT 1 FROM json_each(s.skills) WHERE value = ?)'), args.push(f.skill));
+  if (f.anySkills?.length) {
+    where.push(`EXISTS (SELECT 1 FROM json_each(s.skills) WHERE value IN (${f.anySkills.map(() => '?').join(',')}))`);
+    args.push(...f.anySkills);
+  }
   if (f.q) {
     where.push('(s.title LIKE ? OR s.summary LIKE ?)');
     args.push(`%${f.q}%`, `%${f.q}%`);
