@@ -9,7 +9,7 @@
 **Current phase:** Phase 1 (MVP, IT coordinated loop). Slices 1.1–1.5 are done.
 **Next task:** 1.6 Mobile seeker parity, then 1.7 API integration tests.
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
-**Blocked on the owner:** sign-in in production needs the `RESEND_API_KEY` secret and an `EMAIL_FROM` sender (DEPLOYMENT.md B4–B5), then the first-admin grant (B7).
+**Blocked on the owner:** production sign-in needs the `SMTP_PASS` secret (Gmail App Password, DEPLOYMENT.md B4a). `SMTP_USER` and `DEMO_INBOX` are already set.
 
 ### How to resume (human or AI session)
 
@@ -138,8 +138,28 @@ Technical:
 - **Repo.** Created the git repo (author `jameel-learner`). Removed the nested `apps/mobile/.git` left by the Expo
   generator. Git-ignored `.claude/`. Added `.gitattributes` with LF line endings.
 - **Verified:** `pnpm verify` passes and the web app renders with the new palette (checked in Chrome).
-- **Cloudflare (account jameel.outskill@gmail.com):** created D1 `bridge-db` (`791b1af2-…`, APAC), applied migration 0001,
+- **Cloudflare (owner's account):** created D1 `bridge-db` (`791b1af2-…`, APAC), applied migration 0001,
   loaded the seed, set the `OTP_PEPPER` secret and deployed to https://bridge.jameel-outskill.workers.dev.
   Verified live: health, catalogue (8 IT services) and SPA routes. OTP request correctly returns `email_unconfigured`
   until `RESEND_API_KEY` is set.
 - **GitHub:** pushed `main` to https://github.com/jameel-learner/marketplace.
+
+### 2026-11-20: Session 3 (scenario data, Muslim names, Gmail sign-in email)
+
+- **Sample data pack 2** (`seed/seed-2-scenarios.sql`): GenAI training and app builds, Embedded / IoT, Cybersecurity
+  and QA Guardrails. Adds 2 domains, 18 skills, 10 role profiles, 18 users, 21 offers, 16 services, 18 enrollments
+  and 6 outcomes. Every FL1 and FL3 state is now present, including rejected, dropped and waitlisted.
+- **Names:** every sample person now has a Muslim name, in the seeds, web and mobile sign-in screens, docs and tests.
+  The two companies were renamed to Noor Analytics and Al-Barakah Components.
+- **Email (N1, ADR-011):** added a Gmail SMTP driver over `cloudflare:sockets`. Sample-account codes are routed to
+  `DEMO_INBOX`. Clicking a sample account on the Sign in page now sends its code immediately and says where it went.
+- **Reloaded data:** local (`db:reset:local`) and Cloudflare (`db:reseed:remote`, after confirming 0 non-sample
+  users). Both now hold 41 users, 27 services, 39 offers, 30 enrollments and 10 outcomes.
+- **Cloudflare secrets set:** `DEMO_INBOX` and `SMTP_USER` (the owner's Gmail). **`SMTP_PASS` is still missing**: it is a
+  Gmail App Password only the owner can create (DEPLOYMENT.md B4a). Until it is set, production sign-in returns
+  `email_unconfigured`.
+- **Verified locally** against a fake SMTP server: SMTP exchange, demo routing for `admin@bridge.example`, sign-in
+  with the emailed code, and no redirect for a non-sample address. GenAI matches for Bilal rank GenAI services with
+  reasons. **Not verified:** a real Gmail send (needs `SMTP_PASS`).
+- **Privacy fix:** removed the owner's email, which had been written into this file in session 2. The repo is public,
+  so it remains in git history (commits 71de705..5cd90c6) unless history is rewritten.

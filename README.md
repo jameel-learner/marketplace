@@ -20,7 +20,7 @@ pnpm db:reset:local   # local D1 + sample data
 pnpm dev              # http://127.0.0.1:8787
 ```
 
-Sign in as `admin@bridge.example` (coordinator) or `ravi.kumar@example.com` (seeker). In development the 6-digit code
+Sign in as `admin@bridge.example` (coordinator) or `rizwan.khan@example.com` (seeker). In development the 6-digit code
 is shown on screen. More sample accounts are listed in [docs/FEATURES.md](docs/FEATURES.md#sample-data).
 
 ## Docs

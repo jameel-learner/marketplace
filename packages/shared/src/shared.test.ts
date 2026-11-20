@@ -28,7 +28,7 @@ describe('flows', () => {
 });
 
 describe('matching', () => {
-  const ravi: MatchSeeker = {
+  const rizwan: MatchSeeker = {
     goalType: 'job',
     targetSkillIds: ['playwright', 'api-testing', 'ci-cd'],
     level: 'intermediate',
@@ -50,7 +50,7 @@ describe('matching', () => {
   it('ranks the service covering the skill gaps first and explains why', () => {
     const sdet = { ...base, id: 'sdet', serviceType: 'program' as const, skillIds: ['playwright', 'api-testing'] };
     const bi = { ...base, id: 'bi', skillIds: ['power-bi'] };
-    const [first] = rankServices(ravi, [bi, sdet], { playwright: 'Playwright', 'api-testing': 'API testing' });
+    const [first] = rankServices(rizwan, [bi, sdet], { playwright: 'Playwright', 'api-testing': 'API testing' });
     expect(first?.serviceId).toBe('sdet');
     expect(first?.reasons[0]).toBe('Covers Playwright and API testing from your skill gaps');
   });
@@ -58,18 +58,18 @@ describe('matching', () => {
   it('drops full and mode-incompatible services', () => {
     const full = { ...base, id: 'full', seats: 10, seatsTaken: 10 };
     const onsite = { ...base, id: 'onsite', mode: 'in_person' as const };
-    expect(rankServices(ravi, [full, onsite])).toEqual([]);
+    expect(rankServices(rizwan, [full, onsite])).toEqual([]);
   });
 
   it('boosts income-generating services for urgent seekers', () => {
-    const job = scoreMatch(ravi, { ...base, id: 'job', serviceType: 'job_opening' });
-    const workshop = scoreMatch(ravi, { ...base, id: 'ws', serviceType: 'workshop' });
+    const job = scoreMatch(rizwan, { ...base, id: 'job', serviceType: 'job_opening' });
+    const workshop = scoreMatch(rizwan, { ...base, id: 'ws', serviceType: 'workshop' });
     expect(job.score).toBeGreaterThan(workshop.score);
     expect(job.reasons).toContain('Brings income soon, matching your urgency');
   });
 
   it('scores stay within 0-100', () => {
-    const r = scoreMatch(ravi, { ...base, id: 'x', serviceType: 'job_opening', skillIds: ravi.targetSkillIds, providerRating: 5 });
+    const r = scoreMatch(rizwan, { ...base, id: 'x', serviceType: 'job_opening', skillIds: rizwan.targetSkillIds, providerRating: 5 });
     expect(r.score).toBeLessThanOrEqual(100);
     expect(r.score).toBeGreaterThan(90);
   });

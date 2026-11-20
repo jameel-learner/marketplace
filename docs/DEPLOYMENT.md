@@ -59,9 +59,9 @@ Sign in with a sample account. The code appears on screen in a yellow "Developme
 | Email | Try this |
 | --- | --- |
 | `admin@bridge.example` | Coordinator console: offer inbox, seekers and matches, enrollments |
-| `ravi.kumar@example.com` | Seeker journey with recommendations |
-| `arjun.reddy@example.com` | Seeker with a pending recommendation to apply to |
-| `karthik.rao@example.com` | Provider with a service awaiting approval |
+| `rizwan.khan@example.com` | Seeker journey with recommendations |
+| `adil.rahman@example.com` | Seeker with a pending recommendation to apply to |
+| `kashif.raza@example.com` | Provider with a service awaiting approval |
 
 ### A5. Optional: live-reload web development
 
@@ -118,13 +118,15 @@ Then commit that change. The id is not a secret.
 
 ```bash
 pnpm db:migrate:remote    # applies migrations/*.sql to the Cloudflare D1
-pnpm db:seed:remote       # OPTIONAL: loads the fictional sample marketplace
+pnpm db:seed:remote       # OPTIONAL: loads the fictional sample marketplace (seed.sql + seed-2-scenarios.sql)
+# Later, to replace sample data with a fresh copy (ONLY while prod has no real users):
+# pnpm db:reseed:remote
 ```
 
 Skip the seed for a real launch. If you do load it, nobody can sign in as the sample accounts, because their
 `example.com` addresses cannot receive email. They exist only to populate the catalogue.
 
-### B4. Set up email (Resend)
+### B4. Set up email: Option B, Resend (alternative to Gmail)
 
 1. Sign up at https://resend.com and create an **API key** with "Sending access".
 2. To send to anyone, verify a domain in Resend (Domains → Add, then add the DNS records it shows).
@@ -132,6 +134,24 @@ Skip the seed for a real launch. If you do load it, nobody can sign in as the sa
 3. In `apps/api/wrangler.jsonc`, set `EMAIL_FROM`:
    - with your domain: `"Bridge <no-reply@yourdomain.com>"`;
    - for the first test: `"Bridge <onboarding@resend.dev>"`.
+
+### B4a. Set up email: Option A, Gmail (recommended for now)
+
+Sign-in codes are sent **from your Gmail address**. Gmail needs an *App Password*, which only you can create:
+
+1. Open https://myaccount.google.com/security with the Gmail account that will send the emails.
+2. Turn on **2-Step Verification** if it is off. App Passwords require it.
+3. Open https://myaccount.google.com/apppasswords, type the name `Bridge` and click **Create**.
+4. Copy the 16-character password (spaces don't matter). You won't see it again.
+5. From `apps/api`, store the three Gmail secrets:
+
+```bash
+npx wrangler secret put SMTP_USER     # your Gmail address (the sender)
+npx wrangler secret put SMTP_PASS     # the 16-character App Password from step 4
+npx wrangler secret put DEMO_INBOX    # inbox that receives codes for sample accounts (usually the same Gmail)
+```
+
+Secrets apply immediately; no redeploy is needed. Gmail allows about 500 emails a day, which is fine for a pilot.
 
 ### B5. Store the secrets in Cloudflare
 
@@ -242,7 +262,9 @@ jobs:
 | --- | --- |
 | `Ignored build scripts: esbuild, workerd` | Run `pnpm approve-builds` and approve both. |
 | `wrangler dev` says the assets directory is missing | Run `pnpm dev` from the root (it builds the web first), or `pnpm --filter @bridge/web build`. |
-| Sign-in in production returns "Email is not configured" | The `RESEND_API_KEY` secret is missing (B5). |
+| Sign-in in production returns "Email is not configured" | No email driver: set `SMTP_PASS` (Gmail, B4a; `SMTP_USER` alone is not enough) or `RESEND_API_KEY` (B4). Check with `npx wrangler secret list`. |
+| "Could not send email" with Gmail | Wrong App Password, 2-Step Verification off, or `SMTP_USER` is not the account that created the App Password. Run `npx wrangler tail` while signing in to see the SMTP error. |
+| A sample account says the code went to the demo inbox | By design: sample addresses cannot receive mail, so their codes go to `DEMO_INBOX`. |
 | The code email never arrives | The Resend domain is not verified, or `EMAIL_FROM` is not on a verified domain (B4). Check Resend → Logs. |
 | `no such table` in production | Migrations were not applied: `pnpm --filter @bridge/api db:migrate:remote`. |
 | The mobile app can't reach the API | Check `EXPO_PUBLIC_API_URL`. Android emulator → `10.0.2.2`. A phone needs your LAN IP and `--ip 0.0.0.0`. |

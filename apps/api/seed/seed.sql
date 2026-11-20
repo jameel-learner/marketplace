@@ -111,28 +111,28 @@ INSERT INTO role_profiles (id, industry_id, title, level, required_skills) VALUE
 -- ── Users and roles ────────────────────────────────────────────────────────
 INSERT INTO users (id, email, name) VALUES
 ('adm-super', 'super@bridge.example', 'Platform Owner'),
-('adm-it', 'admin@bridge.example', 'Asha Verma'),
-('adm-pilot', 'pilots@bridge.example', 'Kofi Mensah'),
-('pr-001', 'meera.iyer@example.com', 'Meera Iyer'),
-('pr-002', 'daniel.okafor@example.com', 'Daniel Okafor'),
-('pr-003', 'suresh.nair@example.com', 'Suresh Nair'),
-('pr-004', 'lina.haddad@example.com', 'Lina Haddad'),
-('pr-005', 'karthik.rao@example.com', 'Karthik Rao'),
-('pr-006', 'nova@example.com', 'Nova Analytics Pvt Ltd'),
-('pr-007', 'grace.liu@example.com', 'Grace Liu'),
-('pr-008', 'tomas.herrera@example.com', 'Tomás Herrera'),
-('pr-009', 'anjali.deshmukh@example.com', 'Anjali Deshmukh'),
-('pr-010', 'brightline@example.com', 'Brightline Components'),
-('sk-101', 'ravi.kumar@example.com', 'Ravi Kumar'),
-('sk-102', 'priya.menon@example.com', 'Priya Menon'),
-('sk-103', 'ankit.sharma@example.com', 'Ankit Sharma'),
+('adm-it', 'admin@bridge.example', 'Ayesha Siddiqui'),
+('adm-pilot', 'pilots@bridge.example', 'Imran Qureshi'),
+('pr-001', 'mariam.iqbal@example.com', 'Mariam Iqbal'),
+('pr-002', 'danish.khan@example.com', 'Danish Khan'),
+('pr-003', 'sohail.ahmed@example.com', 'Sohail Ahmed'),
+('pr-004', 'lubna.haddad@example.com', 'Lubna Haddad'),
+('pr-005', 'kashif.raza@example.com', 'Kashif Raza'),
+('pr-006', 'noor.analytics@example.com', 'Noor Analytics Pvt Ltd'),
+('pr-007', 'hina.farooqui@example.com', 'Hina Farooqui'),
+('pr-008', 'tariq.hussain@example.com', 'Tariq Hussain'),
+('pr-009', 'amina.shaikh@example.com', 'Amina Shaikh'),
+('pr-010', 'albarakah@example.com', 'Al-Barakah Components'),
+('sk-101', 'rizwan.khan@example.com', 'Rizwan Khan'),
+('sk-102', 'sana.mirza@example.com', 'Sana Mirza'),
+('sk-103', 'arif.mansuri@example.com', 'Arif Mansuri'),
 ('sk-104', 'fatima.sheikh@example.com', 'Fatima Sheikh'),
-('sk-105', 'john.mathew@example.com', 'John Mathew'),
-('sk-106', 'neha.gupta@example.com', 'Neha Gupta'),
-('sk-107', 'vikram.singh@example.com', 'Vikram Singh'),
-('sk-108', 'rahul.patil@example.com', 'Rahul Patil'),
-('sk-109', 'sunita.yadav@example.com', 'Sunita Yadav'),
-('sk-110', 'arjun.reddy@example.com', 'Arjun Reddy');
+('sk-105', 'junaid.malik@example.com', 'Junaid Malik'),
+('sk-106', 'nida.ansari@example.com', 'Nida Ansari'),
+('sk-107', 'waqar.ali@example.com', 'Waqar Ali'),
+('sk-108', 'rashid.pathan@example.com', 'Rashid Pathan'),
+('sk-109', 'shabana.yusuf@example.com', 'Shabana Yusuf'),
+('sk-110', 'adil.rahman@example.com', 'Adil Rahman');
 
 INSERT INTO user_roles (user_id, role, industry_id) VALUES
 ('adm-super', 'super_admin', '*'),
@@ -213,7 +213,7 @@ INSERT INTO offer_comments (id, offer_id, author_id, body) VALUES
 
 -- ── Services (FL2) ─────────────────────────────────────────────────────────
 INSERT INTO services (id, industry_id, service_type, title, summary, description, target_persona, prerequisites, skills, level, mode, schedule, duration, location, seats, cost_model, budget, status, created_by, published_at) VALUES
-('sv-201', 'it', 'program', 'QA to SDET Track', 'Twelve weekends from manual testing to a hired SDET: Playwright, API testing, CI, mock interviews and a real QA opening.', 'Built from three offers. Weeks 1-8: Playwright and API testing with Daniel Okafor. Weeks 9-10: CI/CD and a portfolio project. Weeks 11-12: two mock interviews with Lina Haddad. Graduates are shortlisted for a QA Engineer role at Suresh Nair''s startup.', 'Manual testers with 3+ years of experience', 'Comfortable writing test cases; basic programming helps', '["playwright","api-testing","ci-cd","selenium"]', 'intermediate', 'online', 'weekends', '12 weeks', NULL, 30, 'free', NULL, 'published', 'adm-it', '2026-08-04'),
+('sv-201', 'it', 'program', 'QA to SDET Track', 'Twelve weekends from manual testing to a hired SDET: Playwright, API testing, CI, mock interviews and a real QA opening.', 'Built from three offers. Weeks 1-8: Playwright and API testing with Danish Khan. Weeks 9-10: CI/CD and a portfolio project. Weeks 11-12: two mock interviews with Lubna Haddad. Graduates are shortlisted for a QA Engineer role at Sohail Ahmed''s startup.', 'Manual testers with 3+ years of experience', 'Comfortable writing test cases; basic programming helps', '["playwright","api-testing","ci-cd","selenium"]', 'intermediate', 'online', 'weekends', '12 weeks', NULL, 30, 'free', NULL, 'published', 'adm-it', '2026-08-04'),
 ('sv-202', 'it', 'training', 'Build GenAI Apps for Java Developers', 'Six evening sessions: LLM APIs, RAG and vector databases, taught by a Java developer who moved into ML.', 'Hands-on: each week ends with a working feature in a Spring Boot app. Final week covers evaluation and shipping.', 'Backend developers with 3+ years of Java', 'Java, REST APIs', '["genai-llm","rag","vector-db","java"]', 'intermediate', 'online', 'evenings', '6 weeks', NULL, 25, 'free', NULL, 'published', 'adm-it', '2026-09-01'),
 ('sv-203', 'it', 'training', 'Data Analyst Switch: SQL + Power BI', 'Eight weeks from zero to a portfolio dashboard, for people moving into data analytics.', 'SQL fundamentals, data modelling, Power BI and a capstone dashboard reviewed by a working data engineer.', 'Career switchers from support, operations or testing', 'None', '["sql","power-bi","statistics","data-literacy"]', 'beginner', 'online', 'evenings', '8 weeks', NULL, 40, 'free', NULL, 'published', 'adm-it', '2026-07-15'),
 ('sv-204', 'it', 'training', 'AWS Migration Bootcamp', 'Four intensive weeks migrating a real on-prem application to AWS, with 1:1 mentoring.', 'Lift-and-shift, then re-platform with containers and Terraform. Each learner gets three 1:1 mentoring calls.', 'Infrastructure and operations engineers', 'Linux administration', '["aws","terraform","docker"]', 'intermediate', 'online', 'weekdays', '4 weeks, intensive', NULL, 20, 'free', NULL, 'published', 'adm-it', '2026-10-01'),

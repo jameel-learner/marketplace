@@ -135,7 +135,7 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 | T3 | Anti-exploitation rules | No placement fees; gigs must state a budget; unpaid-gig reports trigger review. | MVP | Planned |
 | T4 | Conduct, report and block | Code of conduct, report/block, moderation queue. | MVP | Planned |
 | T5 | Data protection | Consent log, field-level privacy, export and delete (GDPR / DPDP). | MVP | Planned |
-| N1 | Transactional email | Email provider abstraction; OTP emails today. | MVP | Partial |
+| N1 | Transactional email | Driver abstraction: Gmail SMTP (App Password, sent over Cloudflare TCP sockets) or Resend. OTP emails today. Sample-account codes are routed to a demo inbox (`DEMO_INBOX`) so the owner can sign in as any seed account. | MVP | Partial |
 | N2 | Notification matrix | Status changes, recommendations, reminders, nudges, outcome check-ins. | Phase 2 | Planned |
 | CM1 | Survival Stories feed | Stories from providers and placed seekers. | Phase 2 | Planned |
 | CM2 | Ask-a-Practitioner forum | Moderated Q&A by domain. | Phase 2 | Planned |
@@ -220,28 +220,51 @@ Initial state: `reported` (S13).
 
 ## Sample data
 
-`apps/api/seed/seed.sql` loads a marketplace snapshot. All people and companies are fictional.
+Two seed files, loaded in order, hold the sample marketplace. All people and companies are fictional; person names
+are Muslim names.
+- `apps/api/seed/seed.sql`: core marketplace (classic IT, Civil and Manufacturing pilots).
+- `apps/api/seed/seed-2-scenarios.sql`: GenAI training and app builds, Embedded / IoT, Cybersecurity, and QA
+  Guardrails (testing LLM apps).
 
-- 3 industries (IT live; Civil and Manufacturing pilots with their own weights and intake fields).
-- 16 domains, 46 skills (4 cross-industry) and 12 role profiles.
-- 10 providers, 10 seekers and 3 admins.
-- 18 offers in every FL1 state, 11 services, 12 enrollments and 4 outcomes.
+| What | Count |
+| --- | --- |
+| Industries / domains / skills / role profiles | 3 / 18 / 64 / 22 |
+| Users (providers / seekers / admins) | 41 (18 / 20 / 3; two providers are also seekers) |
+| Offers (every FL1 state) | 39 |
+| Services (published, pending approval) | 27 (25, 2) |
+| Enrollments (every FL3 state) | 30 |
+| Outcomes (reported, verified, rejected) | 10 |
 
-**Sign-in accounts (OTP code shown on screen in development):**
+**Scenarios covered**
+
+| Scenario | Providers | Seekers | Services |
+| --- | --- | --- | --- |
+| GenAI training | Zainab Hashmi | Asma Javed, Zoya Kazmi, Sana Mirza | LLM Foundations and Prompt Engineering; RAG Apps in Python |
+| GenAI app build | Omar Abdullah, Hamza Siddiqui (Qalam AI Labs) | Bilal Chaudhry, Ibrahim Lodhi | 8-week build programme, 1:1 code reviews, GenAI App Developer roles, RAG chatbot gig |
+| QA guardrails | Rukhsar Begum | Mehwish Akhtar, Kamran Baig | Testing LLM Apps: Evals and Guardrails; AI Red-Teaming Lab; guardrail test-suite gig |
+| Embedded / IoT | Yusuf Patel, Nadia Karim | Faisal Nadeem, Huda Saleem | Embedded C + RTOS; Embedded Linux (pending approval); IoT soil-sensor firmware gig |
+| Cybersecurity | Salman Rizvi, Safeer Cyber Defense | Samina Qadri, Talha Usmani | Cloud Security Engineer Path; AppSec for Developers and Testers; AppSec/SOC roles; pentest gig |
+| Classic IT, Civil, Manufacturing | Mariam Iqbal, Danish Khan, Sohail Ahmed, Lubna Haddad, Kashif Raza, Hina Farooqui, Tariq Hussain, Amina Shaikh | Rizwan Khan, Arif Mansuri, Fatima Sheikh, Junaid Malik, Nida Ansari, Waqar Ali, Rashid Pathan, Shabana Yusuf, Adil Rahman | QA to SDET Track, Data Analyst Switch, AWS bootcamp, BIM, automation technician roles |
+
+**Signing in as a sample account:** click it on the Sign in page.
+- **Local:** the code is shown on screen.
+- **Production:** the code is emailed to the demo inbox (the `DEMO_INBOX` secret).
 
 | Email | Who |
 | --- | --- |
-| `admin@bridge.example` | Coordinator, IT |
-| `pilots@bridge.example` | Coordinator, Civil and Manufacturing |
+| `admin@bridge.example` | Ayesha Siddiqui, coordinator (IT) |
+| `pilots@bridge.example` | Imran Qureshi, coordinator (Civil and Manufacturing) |
 | `super@bridge.example` | Super Admin |
-| `ravi.kumar@example.com` | Seeker: laid-off QA lead, in the QA to SDET Track |
-| `arjun.reddy@example.com` | Seeker: fresh graduate with an open recommendation |
-| `meera.iyer@example.com` | Provider and seeker: cloud architect |
-| `karthik.rao@example.com` | Provider with a service awaiting approval |
+| `bilal.chaudhry@example.com` | GenAI app-build seeker |
+| `mehwish.akhtar@example.com` | QA-guardrails seeker |
+| `rukhsar.begum@example.com` | QA-guardrails provider (also a seeker) |
+| `yusuf.patel@example.com` | Embedded provider with a service awaiting approval |
+| `rizwan.khan@example.com` | Classic QA-to-SDET seeker |
 
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-11-20 | Sample data pack 2 (GenAI, Embedded, Cybersecurity, QA guardrails); all sample person names changed to Muslim names; N1 gains a Gmail SMTP driver and demo-inbox routing for sample accounts. |
 | 2026-11-20 | Added U2: theme colours from the partner palette (logo not used). |
 | 2026-11-20 | Created from the Claude Doc. Added stable IDs, flow tables (FL1–FL4, with `draft` offers and an explicit `approved` service state), U1 Confluence-style design, and statuses after the first build. |

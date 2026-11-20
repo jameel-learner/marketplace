@@ -37,13 +37,14 @@ auth.post('/otp/request', async (c) => {
     .bind(email, await otpHash(c.env, email, code), now + OTP_TTL_MS, now)
     .run();
 
-  const sent = await sendEmail(c.env, {
+  const result = await sendEmail(c.env, {
     to: email,
     subject: `Your Bridge sign-in code: ${code}`,
     text: `Your Bridge sign-in code is ${code}. It expires in 10 minutes. If you did not ask for it, ignore this email.`,
   });
-  // Development only: no email provider, so hand the code back to the client.
-  return c.json(sent ? { ok: true } : { ok: true, devCode: code });
+  // Development without an email driver: hand the code back to the client.
+  if (!result.sent) return c.json({ ok: true, devCode: code });
+  return c.json({ ok: true, deliveredTo: result.deliveredTo, demo: result.demo ?? false });
 });
 
 auth.post('/otp/verify', async (c) => {

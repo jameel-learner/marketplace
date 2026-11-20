@@ -15,6 +15,8 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 008 | 2026-11-20 | Confluence-inspired design language, Bridge branding only | Accepted |
 | 009 | 2026-11-20 | Docs are the source of truth; `@feature` tags plus `check:trace` keep code and docs linked | Accepted |
 | 010 | 2026-11-20 | pnpm isolated node_modules (pnpm 12 ignores `.npmrc`; Expo SDK 58 supports it) | Accepted |
+| 011 | 2026-11-20 | Gmail SMTP driver plus demo-inbox routing for sample accounts | Accepted |
+| 012 | 2026-11-20 | Sample data split into a core seed and scenario packs; reseed by wipe + reload | Accepted |
 
 ---
 
@@ -69,3 +71,19 @@ pnpm 12 reads settings only from `pnpm-workspace.yaml`, so the planned `node-lin
 The isolated layout works with Vite, wrangler and Expo SDK 58, so it was kept. `allowBuilds` in
 `pnpm-workspace.yaml` permits `esbuild` and `workerd` install scripts. *If* Metro ever fails to resolve a package,
 add `nodeLinker: hoisted` to `pnpm-workspace.yaml`.
+
+### ADR-011 Gmail SMTP and the demo inbox
+The owner asked for sign-in emails to be sent with their Gmail account, and for sample accounts to be usable on
+production. Sample addresses (`@example.com`, `@bridge.example`) cannot receive mail, so their codes go to the
+`DEMO_INBOX` secret. Only the inbox owner can sign in as a sample account, and nobody else gains access.
+Gmail is reached over Cloudflare TCP sockets (`cloudflare:sockets`, implicit TLS on 465) with a Gmail **App Password**
+(`SMTP_PASS`), which only the owner can create. Resend stays as an alternative driver.
+*Tested:* against a local fake SMTP server (full EHLO / AUTH / MAIL / RCPT / DATA exchange, demo routing, sign-in
+with the emailed code). Not yet tested against Gmail itself, because it needs the App Password.
+*Limits:* Gmail allows about 500 messages a day. Move to Resend with a verified domain before public launch.
+The owner's address lives only in Cloudflare secrets and the git-ignored `.dev.vars`, never in the public repo.
+
+### ADR-012 Seed packs
+`seed.sql` holds the core marketplace. Scenario packs (`seed-2-scenarios.sql`: GenAI, Embedded, Cyber, QA guardrails)
+add to it without editing it. `db:reseed:remote` runs `wipe.sql`, then the packs. That is only safe while
+production holds sample data; check for non-sample users first.

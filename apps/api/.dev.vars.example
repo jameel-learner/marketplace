@@ -4,3 +4,8 @@ APP_ENV=development
 ALLOWED_ORIGINS=http://localhost:5173,http://localhost:8081
 OTP_PEPPER=dev-pepper
 # RESEND_API_KEY=   # leave unset: OTP codes are returned in the API response in development
+SEED_EMAIL_DOMAINS=example.com,bridge.example
+# Optional, to test real email locally (leave unset to see codes on screen):
+# SMTP_USER=you@gmail.com
+# SMTP_PASS=<gmail app password>
+# DEMO_INBOX=you@gmail.com

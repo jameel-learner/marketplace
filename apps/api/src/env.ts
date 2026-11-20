@@ -8,6 +8,16 @@ export interface Env {
   EMAIL_FROM: string;
   RESEND_API_KEY?: string;
   OTP_PEPPER?: string;
+  /** Gmail / SMTP driver (secrets). SMTP_PASS is a Gmail App Password. */
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_SECURE?: 'on' | 'off' | 'starttls';
+  /** Comma-separated domains of sample accounts, e.g. "example.com,bridge.example". */
+  SEED_EMAIL_DOMAINS?: string;
+  /** Inbox that receives sign-in codes for sample accounts (secret: owner's address). */
+  DEMO_INBOX?: string;
 }
 
 export interface RoleGrant {

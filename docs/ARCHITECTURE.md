@@ -24,7 +24,7 @@ flowchart LR
     K[Worker 'bridge'<br/>Hono API /api/*<br/>apps/api]
     D[(D1 SQLite<br/>bridge-db)]
   end
-  R[Resend<br/>OTP email]
+  R[Gmail SMTP or Resend<br/>OTP email]
   S[[packages/shared<br/>types, zod schemas,<br/>flows.ts, matching.ts,<br/>api-client]]
   W -- "same origin, cookie" --> A
   W -- "/api/*" --> K
@@ -55,7 +55,9 @@ marketplace/                    pnpm workspace (pnpm 12, Node >= 22)
 ├─ apps/api/                    Cloudflare Worker
 │  ├─ wrangler.jsonc            Worker + static assets + D1 binding
 │  ├─ migrations/0001_init.sql  D1 schema
-│  ├─ seed/seed.sql             sample marketplace
+│  ├─ seed/seed.sql             sample marketplace (core)
+│  ├─ seed/seed-2-scenarios.sql GenAI, Embedded, Cyber, QA guardrails pack
+│  ├─ seed/wipe.sql             empties all tables (db:reseed:remote)
 │  └─ src/
 │     ├─ index.ts               app, CORS, session middleware, error handler
 │     ├─ env.ts                 bindings + session types
@@ -78,7 +80,7 @@ marketplace/                    pnpm workspace (pnpm 12, Node >= 22)
 | D1 | 5 GB storage, 5M rows read / day, 100k rows written / day | All data. Indexed by industry and status. List endpoints cap at 100–200 rows. |
 | R2 (later) | 10 GB | Offer letters, materials, avatars (Phase 2). |
 | Cron Triggers (later) | Included | Nudges, outcome check-ins (N2). |
-| Resend (external) | 3,000 emails / month | OTP emails only. Swappable behind `lib/email.ts`. |
+| Email (external) | Gmail SMTP about 500 / day, or Resend 3,000 / month | OTP emails only. Driver chosen by secrets in `lib/email.ts`; Gmail goes over Cloudflare TCP sockets (`cloudflare:sockets`, port 465 TLS). |
 
 Mobile binaries are built with **EAS** (Expo's free tier), not Cloudflare. `pnpm --filter @bridge/mobile export:web`
 also produces a static web build that could be hosted on Cloudflare Pages if ever needed.
@@ -86,7 +88,11 @@ also produces a static web build that could be hosted on Cloudflare Pages if eve
 ## 4. Request lifecycle and auth (P1, S1)
 
 1. `POST /api/auth/otp/request` stores `sha256(email:code:OTP_PEPPER)` with a 10-minute TTL and a 60-second resend
-   limit, then emails the code. In `APP_ENV=development` with no `RESEND_API_KEY`, the code is returned as `devCode`.
+   limit, then emails the code. Drivers: Gmail SMTP (`SMTP_USER` + `SMTP_PASS`) or Resend (`RESEND_API_KEY`).
+   In `APP_ENV=development` with no driver, the code is returned as `devCode`.
+   **Demo inbox:** an address on a `SEED_EMAIL_DOMAINS` domain (sample accounts) is delivered to the `DEMO_INBOX`
+   secret instead, and the response says so (`demo: true`, masked `deliveredTo`). Only the inbox owner can then sign
+   in as sample accounts.
 2. `POST /api/auth/otp/verify` allows 5 attempts. It creates the user on first sign-in and a 30-day session
    (random 32-byte token, stored hashed).
    - `client: "web"` → `HttpOnly; Secure; SameSite=Lax` cookie `bridge_session`.

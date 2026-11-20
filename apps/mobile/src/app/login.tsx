@@ -15,6 +15,7 @@ export default function LoginScreen() {
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [devCode, setDevCode] = useState<string | null>(null);
+  const [demoTo, setDemoTo] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,6 +35,7 @@ export default function LoginScreen() {
     run(async () => {
       const r = await api.requestOtp(email.trim());
       setDevCode(r.devCode ?? null);
+      setDemoTo(r.demo ? (r.deliveredTo ?? null) : null);
       setStep('code');
     });
 
@@ -54,11 +56,11 @@ export default function LoginScreen() {
             <ThemedText type="smallBold">Email</ThemedText>
             <Input autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} placeholder="you@example.com" />
             <Button title="Email me a code" disabled={busy || !email.includes('@')} onPress={request} />
-            <ThemedText type="small" themeColor="textSubtle">Try ravi.kumar@example.com from the sample data.</ThemedText>
+            <ThemedText type="small" themeColor="textSubtle">Try rizwan.khan@example.com from the sample data.</ThemedText>
           </>
         ) : (
           <>
-            <ThemedText>We sent a 6-digit code to {email}.</ThemedText>
+            <ThemedText>{demoTo ? `Sample account: the code was sent to the demo inbox ${demoTo}.` : `We sent a 6-digit code to ${email}.`}</ThemedText>
             {devCode && (
               <View style={[styles.dev, { backgroundColor: LozengeTones.moved.bg }]}>
                 <ThemedText style={{ color: LozengeTones.moved.fg }}>Development mode: code {devCode}</ThemedText>

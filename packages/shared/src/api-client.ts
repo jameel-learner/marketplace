@@ -86,7 +86,7 @@ export function createApiClient(opts: ApiClientOptions) {
   return {
     // Auth (P1, S1)
     requestOtp: (email: string) =>
-      request<{ ok: true; devCode?: string }>('POST', '/auth/otp/request', { email }),
+      request<{ ok: true; devCode?: string; deliveredTo?: string; demo?: boolean }>('POST', '/auth/otp/request', { email }),
     verifyOtp: (email: string, code: string, client: 'web' | 'mobile') =>
       request<{ me: Me; token?: string }>('POST', '/auth/otp/verify', { email, code, client }),
     logout: () => request<{ ok: true }>('POST', '/auth/logout'),
