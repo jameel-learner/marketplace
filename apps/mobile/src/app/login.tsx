@@ -1,5 +1,9 @@
-/** P1/S1 email OTP sign-in (mobile: bearer token in the keychain). */
-import { useQueryClient } from '@tanstack/react-query';
+/**
+ * P1/S1 email OTP sign-in (mobile: bearer token in the keychain).
+ * T6 (temporary): sample accounts sign in without a code while demo login is on.
+ * @feature P1 S1 T6
+ */
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -18,6 +22,9 @@ export default function LoginScreen() {
   const [demoTo, setDemoTo] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const config = useQuery({ queryKey: ['auth-config'], queryFn: api.authConfig });
+  const demo = config.data?.demoLogin ?? false;
+  const isSeed = (addr: string) => (config.data?.seedDomains ?? []).includes(addr.split('@')[1]?.toLowerCase() ?? '');
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -31,9 +38,18 @@ export default function LoginScreen() {
     }
   }
 
-  const request = () =>
+  const request = (address = email) =>
     run(async () => {
-      const r = await api.requestOtp(email.trim());
+      const addr = address.trim();
+      setEmail(addr);
+      if (demo && isSeed(addr)) {
+        const d = await api.demoLogin(addr, 'mobile');
+        if (d.token) await setToken(d.token);
+        qc.clear();
+        router.back();
+        return;
+      }
+      const r = await api.requestOtp(addr);
       setDevCode(r.devCode ?? null);
       setDemoTo(r.demo ? (r.deliveredTo ?? null) : null);
       setStep('code');
@@ -55,8 +71,11 @@ export default function LoginScreen() {
           <>
             <ThemedText type="smallBold">Email</ThemedText>
             <Input autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} placeholder="you@example.com" />
-            <Button title="Email me a code" disabled={busy || !email.includes('@')} onPress={request} />
-            <ThemedText type="small" themeColor="textSubtle">Try rizwan.khan@example.com from the sample data.</ThemedText>
+            <Button title="Email me a code" disabled={busy || !email.includes('@')} onPress={() => request()} />
+            <ThemedText type="small" themeColor="textSubtle">{demo ? 'Demo mode: sample accounts sign in without a code.' : 'Sample accounts:'}</ThemedText>
+            {['bilal.chaudhry@example.com', 'mehwish.akhtar@example.com', 'samina.qadri@example.com', 'rizwan.khan@example.com'].map((a) => (
+              <Button key={a} kind="subtle" title={a} disabled={busy} onPress={() => request(a)} />
+            ))}
           </>
         ) : (
           <>

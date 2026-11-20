@@ -135,6 +135,7 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 | T3 | Anti-exploitation rules | No placement fees; gigs must state a budget; unpaid-gig reports trigger review. | MVP | Planned |
 | T4 | Conduct, report and block | Code of conduct, report/block, moderation queue. | MVP | Planned |
 | T5 | Data protection | Consent log, field-level privacy, export and delete (GDPR / DPDP). | MVP | Planned |
+| T6 | Demo login for sample accounts (temporary) | While `DEMO_LOGIN = "on"`, clicking a sample account (`SEED_EMAIL_DOMAINS`) signs in with no code, so each dashboard can be explored. Refused for real addresses and super admins; every use is written to `audit_log`. Remove when the sign-in module is reworked with final SMTP details. | MVP | Built |
 | N1 | Transactional email | Driver abstraction: Gmail SMTP (App Password, sent over Cloudflare TCP sockets) or Resend. OTP emails today. Sample-account codes are routed to a demo inbox (`DEMO_INBOX`) so the owner can sign in as any seed account. | MVP | Partial |
 | N2 | Notification matrix | Status changes, recommendations, reminders, nudges, outcome check-ins. | Phase 2 | Planned |
 | CM1 | Survival Stories feed | Stories from providers and placed seekers. | Phase 2 | Planned |
@@ -246,9 +247,9 @@ are Muslim names.
 | Cybersecurity | Salman Rizvi, Safeer Cyber Defense | Samina Qadri, Talha Usmani | Cloud Security Engineer Path; AppSec for Developers and Testers; AppSec/SOC roles; pentest gig |
 | Classic IT, Civil, Manufacturing | Mariam Iqbal, Danish Khan, Sohail Ahmed, Lubna Haddad, Kashif Raza, Hina Farooqui, Tariq Hussain, Amina Shaikh | Rizwan Khan, Arif Mansuri, Fatima Sheikh, Junaid Malik, Nida Ansari, Waqar Ali, Rashid Pathan, Shabana Yusuf, Adil Rahman | QA to SDET Track, Data Analyst Switch, AWS bootcamp, BIM, automation technician roles |
 
-**Signing in as a sample account:** click it on the Sign in page.
-- **Local:** the code is shown on screen.
-- **Production:** the code is emailed to the demo inbox (the `DEMO_INBOX` secret).
+**Signing in as a sample account:** click it on the Sign in page. While demo login (T6) is on, which is the current
+setting locally and in production, you are signed in straight away with no code. With demo login off, the code is
+shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `super@bridge.example` always needs a code.
 
 | Email | Who |
 | --- | --- |
@@ -265,6 +266,7 @@ are Muslim names.
 
 | Date | Change |
 | --- | --- |
+| 2026-11-20 | Added T6: temporary one-click demo login for sample accounts, on locally and in production. |
 | 2026-11-20 | Sample data pack 2 (GenAI, Embedded, Cybersecurity, QA guardrails); all sample person names changed to Muslim names; N1 gains a Gmail SMTP driver and demo-inbox routing for sample accounts. |
 | 2026-11-20 | Added U2: theme colours from the partner palette (logo not used). |
 | 2026-11-20 | Created from the Claude Doc. Added stable IDs, flow tables (FL1–FL4, with `draft` offers and an explicit `approved` service state), U1 Confluence-style design, and statuses after the first build. |

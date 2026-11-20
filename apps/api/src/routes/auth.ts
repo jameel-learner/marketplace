@@ -1,7 +1,7 @@
-/** @feature P1 S1 */
-import { Hono } from 'hono';
+/** @feature P1 S1 T6 */
+import { Hono, type Context } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
-import { OtpRequestSchema, OtpVerifySchema, SESSION_COOKIE } from '@bridge/shared';
+import { DemoLoginSchema, OtpRequestSchema, OtpVerifySchema, SESSION_COOKIE } from '@bridge/shared';
 import type { AppEnv } from '../env';
 import {
   OTP_MAX_ATTEMPTS,
@@ -12,7 +12,7 @@ import {
   otpHash,
   randomCode,
 } from '../lib/auth';
-import { sendEmail } from '../lib/email';
+import { isSeedAddress, seedDomains, sendEmail } from '../lib/email';
 import { HttpError, body, newId } from '../lib/http';
 import { getMe } from '../lib/repo';
 
@@ -67,10 +67,14 @@ auth.post('/otp/verify', async (c) => {
     user = { id: newId('usr') };
     await c.env.DB.prepare('INSERT INTO users (id, email) VALUES (?, ?)').bind(user.id, email).run();
   }
-  const token = await createSession(c.env, user.id);
-  const me = await getMe(c.env, user.id);
+  return issueSession(c, user.id, input.client);
+});
 
-  if (input.client === 'mobile') return c.json({ me, token });
+/** Creates a session and returns it as a cookie (web) or token (mobile). */
+async function issueSession(c: Context<AppEnv>, userId: string, client: 'web' | 'mobile') {
+  const token = await createSession(c.env, userId);
+  const me = await getMe(c.env, userId);
+  if (client === 'mobile') return c.json({ me, token });
   setCookie(c, SESSION_COOKIE, token, {
     httpOnly: true,
     secure: c.env.APP_ENV !== 'development',
@@ -79,6 +83,40 @@ auth.post('/otp/verify', async (c) => {
     maxAge: SESSION_TTL_MS / 1000,
   });
   return c.json({ me });
+}
+
+/**
+ * T6 (temporary): what the sign-in screens may offer. Demo login is on only when
+ * DEMO_LOGIN = "on", and only for sample-account domains.
+ */
+auth.get('/config', (c) =>
+  c.json({
+    demoLogin: c.env.DEMO_LOGIN === 'on',
+    seedDomains: c.env.DEMO_LOGIN === 'on' ? seedDomains(c.env) : [],
+  }),
+);
+
+/**
+ * T6 (temporary): sign in as a sample account without a code, so each dashboard can be
+ * tried while real email is being set up. Refused for real addresses and for
+ * super admins. Turn off with DEMO_LOGIN = "off".
+ * @feature T6
+ */
+auth.post('/demo-login', async (c) => {
+  if (c.env.DEMO_LOGIN !== 'on') throw new HttpError(404, 'not_found', 'Demo login is turned off');
+  const input = await body(c, DemoLoginSchema);
+  const email = input.email.toLowerCase();
+  if (!isSeedAddress(c.env, email)) throw new HttpError(403, 'forbidden', 'Demo login only works for sample accounts');
+  const user = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: string }>();
+  if (!user) throw new HttpError(404, 'not_found', 'No sample account with that email');
+  const superAdmin = await c.env.DB.prepare("SELECT 1 AS x FROM user_roles WHERE user_id = ? AND role = 'super_admin'")
+    .bind(user.id)
+    .first();
+  if (superAdmin) throw new HttpError(403, 'forbidden', 'Demo login is not available for super admins');
+  await c.env.DB.prepare("INSERT INTO audit_log (actor_id, flow, entity_id, to_state, note) VALUES (?, 'auth', ?, 'demo_login', ?)")
+    .bind(user.id, user.id, c.req.header('CF-Connecting-IP') ?? null)
+    .run();
+  return issueSession(c, user.id, input.client);
 });
 
 auth.post('/logout', async (c) => {

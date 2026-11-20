@@ -26,6 +26,12 @@ export const OtpVerifySchema = z.object({
   client: z.enum(['web', 'mobile']).default('web'),
 });
 
+/** T6 (temporary): sample-account sign-in without a code. */
+export const DemoLoginSchema = z.object({
+  email: z.email().max(254),
+  client: z.enum(['web', 'mobile']).default('web'),
+});
+
 /** Onboarding: pick name, industry and self-serve roles. */
 export const OnboardingSchema = z.object({
   name: z.string().trim().min(2).max(80),

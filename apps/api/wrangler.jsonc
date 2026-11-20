@@ -29,7 +29,9 @@
     "ALLOWED_ORIGINS": "",
     "EMAIL_FROM": "Bridge <no-reply@bridge.example>",
     // Sample-account domains: their sign-in codes go to the DEMO_INBOX secret instead.
-    "SEED_EMAIL_DOMAINS": "example.com,bridge.example"
+    "SEED_EMAIL_DOMAINS": "example.com,bridge.example",
+    // TEMPORARY (T6): sample accounts sign in with one click, no code. Set to "off" once real email is set up.
+    "DEMO_LOGIN": "on"
   },
   // Secrets (set with `wrangler secret put`): OTP_PEPPER, DEMO_INBOX, and one email driver:
   //   Gmail SMTP: SMTP_USER + SMTP_PASS (Gmail App Password)   or   Resend: RESEND_API_KEY

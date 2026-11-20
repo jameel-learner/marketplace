@@ -9,3 +9,5 @@ SEED_EMAIL_DOMAINS=example.com,bridge.example
 # SMTP_USER=you@gmail.com
 # SMTP_PASS=<gmail app password>
 # DEMO_INBOX=you@gmail.com
+# Temporary (T6): sample accounts sign in with one click
+DEMO_LOGIN=on

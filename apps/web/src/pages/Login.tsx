@@ -1,7 +1,12 @@
-/** P1/S1 email OTP sign-in. Sample accounts send their code to the demo inbox (N1). */
+/**
+ * P1/S1 email OTP sign-in. Sample accounts send their code to the demo inbox (N1), or,
+ * while demo login is on (T6, temporary), sign in with one click and no code.
+ * @feature P1 S1 T6
+ */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Me } from '@bridge/shared';
 import { api } from '../api';
 import { ErrorNote, PageHeader, Panel } from '../components/ui';
 
@@ -59,6 +64,31 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const config = useQuery({ queryKey: ['auth-config'], queryFn: api.authConfig, staleTime: 5 * 60_000 });
+  const demo = config.data?.demoLogin ?? false;
+  const isSeed = (addr: string) => (config.data?.seedDomains ?? []).includes(addr.split('@')[1]?.toLowerCase() ?? '');
+
+  function landing(me: Me) {
+    qc.setQueryData(['me'], me);
+    const isAdmin = me.roles.includes('admin') || me.roles.includes('super_admin');
+    navigate(!me.name || me.roles.length === 0 ? '/onboarding' : isAdmin ? '/admin' : me.roles.includes('seeker') ? '/journey' : '/provider');
+  }
+
+  /** Sample account: one-click demo login when on, otherwise the normal code flow. */
+  async function signInAs(address: string) {
+    if (!demo || !isSeed(address)) return sendCode(address);
+    setBusy(true);
+    setError(null);
+    setEmail(address);
+    try {
+      const { me } = await api.demoLogin(address, 'web');
+      landing(me);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function sendCode(address: string) {
     setBusy(true);
@@ -84,9 +114,7 @@ export function LoginPage() {
     setError(null);
     try {
       const { me } = await api.verifyOtp(email, code, 'web');
-      qc.setQueryData(['me'], me);
-      const isAdmin = me.roles.includes('admin') || me.roles.includes('super_admin');
-      navigate(!me.name || me.roles.length === 0 ? '/onboarding' : isAdmin ? '/admin' : me.roles.includes('seeker') ? '/journey' : '/provider');
+      landing(me);
     } catch (err) {
       setError(err);
     } finally {
@@ -98,7 +126,7 @@ export function LoginPage() {
     <div className="mx-auto max-w-xl space-y-6">
       <PageHeader crumbs={[{ label: 'Sign in' }]} title="Sign in to Bridge" byline="No password: we email you a 6-digit code" />
       {step === 'email' ? (
-        <form onSubmit={(e) => (e.preventDefault(), sendCode(email))} className="card space-y-4">
+        <form onSubmit={(e) => (e.preventDefault(), signInAs(email))} className="card space-y-4">
           <div>
             <label className="label" htmlFor="email">Email</label>
             <input id="email" type="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -128,16 +156,21 @@ export function LoginPage() {
           <ErrorNote error={error} />
         </form>
       )}
+      {demo && (
+        <Panel tone="note">
+          <strong>Demo mode:</strong> sample accounts sign in without a code so each dashboard can be explored. Real email addresses still get a sign-in code.
+        </Panel>
+      )}
       <div className="card space-y-3 text-sm">
         <div>
           <p className="font-semibold">Sample accounts</p>
-          <p className="text-xs text-subtle">Click one to send its sign-in code. Sample-account codes go to the Bridge demo inbox.</p>
+          <p className="text-xs text-subtle">{demo ? "Click one to sign in straight away and see that person's dashboard." : 'Click one to send its sign-in code. Sample-account codes go to the Bridge demo inbox.'}</p>
         </div>
         {DEMO_ACCOUNTS.map((g) => (
           <div key={g.group}>
             <p className="overline mb-1">{g.group}</p>
             {g.accounts.map(([addr, label]) => (
-              <button key={addr} type="button" disabled={busy} className="block w-full rounded-[3px] px-1 py-0.5 text-left text-brand-700 hover:bg-hover disabled:opacity-50" onClick={() => sendCode(addr)}>
+              <button key={addr} type="button" disabled={busy} className="block w-full rounded-[3px] px-1 py-0.5 text-left text-brand-700 hover:bg-hover disabled:opacity-50" onClick={() => signInAs(addr)}>
                 {addr} <span className="text-muted">· {label}</span>
               </button>
             ))}

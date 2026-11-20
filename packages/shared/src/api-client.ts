@@ -90,6 +90,10 @@ export function createApiClient(opts: ApiClientOptions) {
     verifyOtp: (email: string, code: string, client: 'web' | 'mobile') =>
       request<{ me: Me; token?: string }>('POST', '/auth/otp/verify', { email, code, client }),
     logout: () => request<{ ok: true }>('POST', '/auth/logout'),
+    // T6 (temporary) demo login for sample accounts
+    authConfig: () => request<{ demoLogin: boolean; seedDomains: string[] }>('GET', '/auth/config'),
+    demoLogin: (email: string, client: 'web' | 'mobile') =>
+      request<{ me: Me; token?: string }>('POST', '/auth/demo-login', { email, client }),
 
     // Me
     me: () => request<{ me: Me | null }>('GET', '/me'),

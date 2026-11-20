@@ -100,7 +100,10 @@ also produces a static web build that could be hosted on Cloudflare Pages if eve
 3. Middleware on every `/api` request reads `Authorization: Bearer` or the cookie, then loads the user and role grants.
 4. Role checks: `requireRole(c, role, industryId?)`. Admin grants are scoped per industry, `super_admin` implies admin
    everywhere, and a grant with industry `*` covers all industries.
-5. CSRF: the cookie is `SameSite=Lax` and every mutation takes JSON. CORS allows only `ALLOWED_ORIGINS`, with credentials.
+5. **Temporary demo login (T6):** with `DEMO_LOGIN=on`, `POST /api/auth/demo-login {email}` issues a session for
+   a sample account without a code. It refuses non-sample domains and super admins, and logs each use to `audit_log`
+   (`flow = auth`). The sign-in screens read `GET /api/auth/config` to decide whether to offer it.
+6. CSRF: the cookie is `SameSite=Lax` and every mutation takes JSON. CORS allows only `ALLOWED_ORIGINS`, with credentials.
 
 ## 5. Flow engine (FL1–FL4)
 
@@ -133,6 +136,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | POST | `/auth/otp/request` | - | P1 S1 | routes/auth.ts |
 | POST | `/auth/otp/verify` | - | P1 S1 | routes/auth.ts |
 | POST | `/auth/logout` | user | P1 S1 | routes/auth.ts |
+| GET | `/auth/config` | - | T6 | routes/auth.ts |
+| POST | `/auth/demo-login` | - (sample accounts only, `DEMO_LOGIN=on`) | T6 | routes/auth.ts |
 | GET | `/me` | - | S1 | routes/me.ts |
 | PUT | `/me/onboarding` | user | S1 | routes/me.ts |
 | PUT | `/me/profile` | user | P2 | routes/me.ts |

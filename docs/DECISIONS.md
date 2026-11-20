@@ -17,6 +17,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 010 | 2026-11-20 | pnpm isolated node_modules (pnpm 12 ignores `.npmrc`; Expo SDK 58 supports it) | Accepted |
 | 011 | 2026-11-20 | Gmail SMTP driver plus demo-inbox routing for sample accounts | Accepted |
 | 012 | 2026-11-20 | Sample data split into a core seed and scenario packs; reseed by wipe + reload | Accepted |
+| 013 | 2026-11-20 | Temporary one-click demo login for sample accounts (T6) | Accepted (temporary) |
 
 ---
 
@@ -87,3 +88,12 @@ The owner's address lives only in Cloudflare secrets and the git-ignored `.dev.v
 `seed.sql` holds the core marketplace. Scenario packs (`seed-2-scenarios.sql`: GenAI, Embedded, Cyber, QA guardrails)
 add to it without editing it. `db:reseed:remote` runs `wipe.sql`, then the packs. That is only safe while
 production holds sample data; check for non-sample users first.
+
+### ADR-013 Temporary demo login (T6)
+The owner wants each sample account's dashboard viewable on production now, and will rework sign-in with final SMTP
+details later. Clicking a sample account therefore signs in with no code.
+*Guardrails:* it is behind the `DEMO_LOGIN` setting, which makes switching it off a one-line change. It works only
+for `SEED_EMAIL_DOMAINS` addresses that exist in the database, never for super admins, and every use is logged.
+*Accepted risk:* anyone with the URL can act as any sample provider, seeker or coordinator, including editing sample
+data through the coordinator console. That is acceptable only while production holds sample data. **Turn it off
+before inviting real users.**

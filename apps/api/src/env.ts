@@ -18,6 +18,8 @@ export interface Env {
   SEED_EMAIL_DOMAINS?: string;
   /** Inbox that receives sign-in codes for sample accounts (secret: owner's address). */
   DEMO_INBOX?: string;
+  /** T6 (temporary): "on" lets sample accounts sign in without a code. */
+  DEMO_LOGIN?: string;
 }
 
 export interface RoleGrant {

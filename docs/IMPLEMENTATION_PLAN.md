@@ -9,7 +9,8 @@
 **Current phase:** Phase 1 (MVP, IT coordinated loop). Slices 1.1–1.5 are done.
 **Next task:** 1.6 Mobile seeker parity, then 1.7 API integration tests.
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
-**Blocked on the owner:** production sign-in needs the `SMTP_PASS` secret (Gmail App Password, DEPLOYMENT.md B4a). `SMTP_USER` and `DEMO_INBOX` are already set.
+**Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
+**Blocked on the owner:** real-address sign-in needs the `SMTP_PASS` secret (Gmail App Password, DEPLOYMENT.md B4a). `SMTP_USER` and `DEMO_INBOX` are already set.
 
 ### How to resume (human or AI session)
 
@@ -163,3 +164,18 @@ Technical:
   reasons. **Not verified:** a real Gmail send (needs `SMTP_PASS`).
 - **Privacy fix:** removed the owner's email, which had been written into this file in session 2. The repo is public,
   so it remains in git history (commits 71de705..5cd90c6) unless history is rewritten.
+
+### 2026-11-20: Session 4 (temporary demo login, T6)
+
+- At the owner's request, added one-click sign-in for sample accounts with no code, locally and in production, so
+  each dashboard can be explored while sign-in is reworked later.
+  - `GET /api/auth/config` and `POST /api/auth/demo-login`.
+  - Web and mobile sign-in screens use them.
+  - Behind `DEMO_LOGIN = "on"` in `wrangler.jsonc`.
+  - Refused for real addresses and super admins; each use is logged to `audit_log` (flow `auth`).
+- **Verified locally:**
+  - A coordinator, a seeker and a provider+seeker each got a token or cookie; Bilal's journey loaded.
+  - Refusals returned the right errors: super admin 403, real address 403, unknown sample 404.
+  - Clicking Bilal on the Sign in page lands on his journey.
+- **Follow-up (when the sign-in module is reworked):** set `DEMO_LOGIN` to `"off"` (or delete T6), add `SMTP_PASS`,
+  and test a real Gmail send. Tracked in the open item below.

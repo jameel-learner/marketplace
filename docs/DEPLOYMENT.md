@@ -189,6 +189,15 @@ npx wrangler d1 execute bridge-db --remote --command \
 Sign out and in again. "Coordinate" now appears in the navigation. Grant other coordinators per industry the same way,
 with `'admin'` and `'it'` (or `'civil'`, `'manufacturing'`).
 
+### B7a. Temporary demo login (on by default for now)
+
+`DEMO_LOGIN` is `"on"` in `apps/api/wrangler.jsonc`. While it is on, clicking any sample account on the Sign in
+page signs you straight in (no code), so every dashboard can be explored. Real email addresses still get a code.
+`super@bridge.example` is excluded.
+
+**Before inviting real users, turn it off:** set `"DEMO_LOGIN": "off"` in `wrangler.jsonc` and run `pnpm deploy`.
+Anyone with the URL can act as a sample coordinator while it is on.
+
 ### B8. Optional: custom domain
 
 Cloudflare dashboard → Workers & Pages → `bridge` → Settings → Domains & Routes → Add a custom domain on a zone you

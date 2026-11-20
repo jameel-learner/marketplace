@@ -29,10 +29,13 @@ export interface SendResult {
   demo?: boolean;
 }
 
+export function seedDomains(env: Env): string[] {
+  return (env.SEED_EMAIL_DOMAINS ?? '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+}
+
 export function isSeedAddress(env: Env, email: string): boolean {
-  const domains = (env.SEED_EMAIL_DOMAINS ?? '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
   const domain = email.split('@')[1]?.toLowerCase() ?? '';
-  return domains.includes(domain);
+  return seedDomains(env).includes(domain);
 }
 
 export function maskEmail(email: string): string {
