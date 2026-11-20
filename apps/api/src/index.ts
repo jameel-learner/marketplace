@@ -1,0 +1,56 @@
+/**
+ * Bridge API Worker. Serves /api/* ; every other path is the web SPA, served
+ * by Workers Static Assets without invoking this code (wrangler.jsonc).
+ * Route map with feature IDs: docs/ARCHITECTURE.md.
+ */
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { getCookie } from 'hono/cookie';
+import { SESSION_COOKIE } from '@bridge/shared';
+import type { AppEnv } from './env';
+import { loadSession } from './lib/auth';
+import { HttpError } from './lib/http';
+import { admin } from './routes/admin';
+import { auth } from './routes/auth';
+import { catalogue } from './routes/catalogue';
+import { flows } from './routes/flows';
+import { me } from './routes/me';
+import { offers } from './routes/offers';
+
+const app = new Hono<AppEnv>().basePath('/api');
+
+// Native mobile apps send no Origin and need no CORS; this is for Expo web / Vite on other ports.
+app.use('*', async (c, next) => {
+  const allowed = c.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
+  return cors({
+    origin: (origin) => (allowed.includes(origin) ? origin : null),
+    credentials: true,
+    allowHeaders: ['Content-Type', 'Authorization'],
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  })(c, next);
+});
+
+// Session: bearer token (mobile) or HttpOnly cookie (web).
+app.use('*', async (c, next) => {
+  const header = c.req.header('Authorization');
+  const token = header?.startsWith('Bearer ') ? header.slice(7) : getCookie(c, SESSION_COOKIE);
+  c.set('user', token ? await loadSession(c.env, token) : null);
+  await next();
+});
+
+app.get('/health', (c) => c.json({ ok: true, env: c.env.APP_ENV }));
+app.route('/auth', auth);
+app.route('/me', me);
+app.route('/', catalogue);
+app.route('/offers', offers);
+app.route('/flows', flows);
+app.route('/admin', admin);
+
+app.notFound((c) => c.json({ error: { code: 'not_found', message: 'No such API route' } }, 404));
+app.onError((err, c) => {
+  if (err instanceof HttpError) return c.json({ error: { code: err.code, message: err.message } }, err.status);
+  console.error(err);
+  return c.json({ error: { code: 'internal', message: 'Something went wrong' } }, 500);
+});
+
+export default app;

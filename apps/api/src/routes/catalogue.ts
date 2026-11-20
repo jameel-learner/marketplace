@@ -1,0 +1,120 @@
+/** @feature S5 S7 C1 C2 C4 */
+import { Hono } from 'hono';
+import { ENROLLMENT_FLOW, type Industry, type IndustryConfig } from '@bridge/shared';
+import type { AppEnv } from '../env';
+import { HttpError, hasRole, newId, requireRole } from '../lib/http';
+import { getEnrollment, getService, getServiceDetail, isServiceProvider, json, listServices } from '../lib/repo';
+import { recordTransition } from '../lib/transitions';
+
+export const catalogue = new Hono<AppEnv>();
+
+const mapIndustry = (r: { id: string; name: string; status: string; config: string }): Industry => ({
+  id: r.id,
+  name: r.name,
+  status: r.status as Industry['status'],
+  config: json<IndustryConfig>(r.config, { enabledServiceTypes: [] }),
+});
+
+catalogue.get('/industries', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT * FROM industries WHERE status != 'draft' ORDER BY status = 'live' DESC, name",
+  ).all<{ id: string; name: string; status: string; config: string }>();
+  return c.json({ industries: results.map(mapIndustry) });
+});
+
+/** C2: taxonomy is data. Cross-industry skills (industry_id NULL) are included (C4). */
+catalogue.get('/industries/:id/taxonomy', async (c) => {
+  const id = c.req.param('id');
+  const industry = await c.env.DB.prepare('SELECT * FROM industries WHERE id = ?')
+    .bind(id)
+    .first<{ id: string; name: string; status: string; config: string }>();
+  if (!industry) throw new HttpError(404, 'not_found', 'Industry not found');
+  const [domains, skills, links, roles] = await c.env.DB.batch<Record<string, unknown>>([
+    c.env.DB.prepare('SELECT id, industry_id, name FROM domains WHERE industry_id = ? ORDER BY name').bind(id),
+    c.env.DB.prepare('SELECT id, industry_id, name, trend FROM skills WHERE industry_id = ? OR industry_id IS NULL ORDER BY name').bind(id),
+    c.env.DB.prepare('SELECT sd.skill_id, sd.domain_id FROM skill_domains sd JOIN domains d ON d.id = sd.domain_id WHERE d.industry_id = ?').bind(id),
+    c.env.DB.prepare('SELECT * FROM role_profiles WHERE industry_id = ? ORDER BY title').bind(id),
+  ]);
+  const domainsBySkill = new Map<string, string[]>();
+  for (const l of links!.results) {
+    const list = domainsBySkill.get(String(l.skill_id)) ?? [];
+    list.push(String(l.domain_id));
+    domainsBySkill.set(String(l.skill_id), list);
+  }
+  return c.json({
+    industry: mapIndustry(industry),
+    domains: domains!.results.map((d) => ({ id: d.id, industryId: d.industry_id, name: d.name })),
+    skills: skills!.results.map((s) => ({
+      id: s.id,
+      industryId: s.industry_id ?? null,
+      name: s.name,
+      trend: s.trend,
+      domainIds: domainsBySkill.get(String(s.id)) ?? [],
+    })),
+    roleProfiles: roles!.results.map((r) => ({
+      id: r.id,
+      industryId: r.industry_id,
+      title: r.title,
+      level: r.level,
+      requiredSkillIds: json<string[]>(r.required_skills, []),
+    })),
+  });
+});
+
+/** S5 browse/search. Only published services are public. */
+catalogue.get('/services', async (c) => {
+  const q = c.req.query();
+  const services = await listServices(c.env, {
+    industry: q.industry,
+    type: q.type,
+    skill: q.skill,
+    mode: q.mode,
+    q: q.q?.slice(0, 80),
+  });
+  return c.json({ services });
+});
+
+catalogue.get('/services/:id', async (c) => {
+  const user = c.get('user');
+  const service = await getServiceDetail(c.env, c.req.param('id'), user?.id ?? null);
+  if (!service) throw new HttpError(404, 'not_found', 'Service not found');
+  // Unpublished services are visible only to their industry's admins and their providers.
+  if (service.status !== 'published') {
+    const allowed =
+      hasRole(user, 'admin', service.industryId) || (user !== null && (await isServiceProvider(c.env, service.id, user.id)));
+    if (!allowed) throw new HttpError(404, 'not_found', 'Service not found');
+  }
+  return c.json({ service });
+});
+
+/** S7 enroll/apply. Creates FL3 at its initial state, or accepts an Admin recommendation. */
+catalogue.post('/services/:id/enroll', async (c) => {
+  const user = requireRole(c, 'seeker');
+  const service = await getService(c.env, c.req.param('id'));
+  if (!service || service.status !== 'published') throw new HttpError(404, 'not_found', 'Service not open for enrollment');
+  // A full service still takes applications: the Admin may waitlist. Seats are enforced on acceptance.
+  const existing = await c.env.DB.prepare('SELECT id, status FROM enrollments WHERE service_id = ? AND seeker_id = ?')
+    .bind(service.id, user.id)
+    .first<{ id: string; status: string }>();
+  if (existing) {
+    if (existing.status !== 'recommended') throw new HttpError(409, 'already_enrolled', 'You already applied');
+    await recordTransition(c.env, { flow: ENROLLMENT_FLOW, table: 'enrollments', id: existing.id, from: 'recommended', to: 'applied', actorId: user.id });
+    return c.json({ enrollment: await getEnrollment(c.env, existing.id) });
+  }
+  const id = newId('en');
+  await c.env.DB.batch([
+    c.env.DB.prepare('INSERT INTO enrollments (id, service_id, seeker_id, status) VALUES (?, ?, ?, ?)').bind(
+      id,
+      service.id,
+      user.id,
+      ENROLLMENT_FLOW.initial,
+    ),
+    c.env.DB.prepare('INSERT INTO audit_log (actor_id, flow, entity_id, from_state, to_state) VALUES (?, ?, ?, NULL, ?)').bind(
+      user.id,
+      ENROLLMENT_FLOW.id,
+      id,
+      ENROLLMENT_FLOW.initial,
+    ),
+  ]);
+  return c.json({ enrollment: await getEnrollment(c.env, id) }, 201);
+});

@@ -1,0 +1,150 @@
+/**
+ * Lifecycle state machines: the ONE implementation of every flow in Bridge.
+ *
+ * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL4).
+ * The transition tables there and the tables here must match: `pnpm check:trace`
+ * fails the build when they drift. Change both in the same commit.
+ *
+ * This file must stay dependency-free and use only erasable TypeScript syntax,
+ * because scripts/check-traceability.mjs imports it directly with Node.
+ *
+ * @feature FL1 FL2 FL3 FL4
+ */
+
+export type Actor = 'provider' | 'seeker' | 'admin';
+
+export interface Transition<S extends string> {
+  from: S;
+  to: S;
+  actors: readonly Actor[];
+}
+
+export interface Flow<S extends string> {
+  id: string;
+  featureId: string;
+  initial: S;
+  states: readonly S[];
+  transitions: readonly Transition<S>[];
+}
+
+/** FL1: a provider's raw offer, curated by an Admin. */
+export const OFFER_FLOW = {
+  id: 'offer',
+  featureId: 'FL1',
+  initial: 'draft',
+  states: ['draft', 'submitted', 'under_review', 'in_design', 'converted', 'declined'],
+  transitions: [
+    { from: 'draft', to: 'submitted', actors: ['provider'] },
+    { from: 'submitted', to: 'under_review', actors: ['admin'] },
+    { from: 'under_review', to: 'in_design', actors: ['admin'] },
+    { from: 'under_review', to: 'declined', actors: ['admin'] },
+    { from: 'in_design', to: 'converted', actors: ['admin'] },
+    { from: 'in_design', to: 'declined', actors: ['admin'] },
+  ],
+} as const satisfies Flow<string>;
+
+/** FL2: a curated service, from Admin draft to archive. */
+export const SERVICE_FLOW = {
+  id: 'service',
+  featureId: 'FL2',
+  initial: 'draft',
+  states: [
+    'draft',
+    'pending_approval',
+    'approved',
+    'published',
+    'enrollment_closed',
+    'in_delivery',
+    'completed',
+    'archived',
+  ],
+  transitions: [
+    { from: 'draft', to: 'pending_approval', actors: ['admin'] },
+    { from: 'pending_approval', to: 'draft', actors: ['provider', 'admin'] },
+    { from: 'pending_approval', to: 'approved', actors: ['provider'] },
+    { from: 'approved', to: 'published', actors: ['admin'] },
+    { from: 'published', to: 'enrollment_closed', actors: ['admin'] },
+    { from: 'published', to: 'in_delivery', actors: ['admin', 'provider'] },
+    { from: 'enrollment_closed', to: 'in_delivery', actors: ['admin', 'provider'] },
+    { from: 'in_delivery', to: 'completed', actors: ['admin', 'provider'] },
+    { from: 'completed', to: 'archived', actors: ['admin'] },
+  ],
+} as const satisfies Flow<string>;
+
+/** FL3: a seeker's enrollment in (or application to) a service. */
+export const ENROLLMENT_FLOW = {
+  id: 'enrollment',
+  featureId: 'FL3',
+  initial: 'applied',
+  states: [
+    'recommended',
+    'applied',
+    'accepted',
+    'waitlisted',
+    'rejected',
+    'in_progress',
+    'completed',
+    'dropped',
+  ],
+  transitions: [
+    { from: 'recommended', to: 'applied', actors: ['seeker'] },
+    { from: 'applied', to: 'accepted', actors: ['admin', 'provider'] },
+    { from: 'applied', to: 'waitlisted', actors: ['admin'] },
+    { from: 'applied', to: 'rejected', actors: ['admin', 'provider'] },
+    { from: 'waitlisted', to: 'accepted', actors: ['admin'] },
+    { from: 'accepted', to: 'in_progress', actors: ['admin', 'provider'] },
+    { from: 'accepted', to: 'dropped', actors: ['seeker', 'admin'] },
+    { from: 'in_progress', to: 'completed', actors: ['admin', 'provider'] },
+    { from: 'in_progress', to: 'dropped', actors: ['seeker', 'admin'] },
+  ],
+} as const satisfies Flow<string>;
+
+/** FL4: an outcome reported by a seeker or provider, verified by an Admin. */
+export const OUTCOME_FLOW = {
+  id: 'outcome',
+  featureId: 'FL4',
+  initial: 'reported',
+  states: ['reported', 'verified', 'rejected'],
+  transitions: [
+    { from: 'reported', to: 'verified', actors: ['admin'] },
+    { from: 'reported', to: 'rejected', actors: ['admin'] },
+  ],
+} as const satisfies Flow<string>;
+
+export const FLOWS = {
+  offer: OFFER_FLOW,
+  service: SERVICE_FLOW,
+  enrollment: ENROLLMENT_FLOW,
+  outcome: OUTCOME_FLOW,
+} as const;
+
+export type FlowId = keyof typeof FLOWS;
+export type OfferStatus = (typeof OFFER_FLOW.states)[number];
+export type ServiceStatus = (typeof SERVICE_FLOW.states)[number];
+export type EnrollmentStatus = (typeof ENROLLMENT_FLOW.states)[number];
+export type OutcomeStatus = (typeof OUTCOME_FLOW.states)[number];
+
+/** True when `actor` may move an entity of this flow from `from` to `to`. */
+export function canTransition(
+  flow: Flow<string>,
+  from: string,
+  to: string,
+  actor: Actor,
+): boolean {
+  return flow.transitions.some(
+    (t) => t.from === from && t.to === to && t.actors.includes(actor),
+  );
+}
+
+/** States `actor` can move to from `from`; drives which buttons the UIs show. */
+export function nextStates(flow: Flow<string>, from: string, actor: Actor): string[] {
+  return flow.transitions
+    .filter((t) => t.from === from && t.actors.includes(actor))
+    .map((t) => t.to);
+}
+
+/** Human label for a state key: "pending_approval" -> "Pending approval". */
+export function stateLabel(state: string): string {
+  const s = state.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

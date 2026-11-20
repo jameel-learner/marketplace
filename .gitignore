@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.log
+.expo/
+apps/mobile/ios/
+apps/mobile/android/
+.DS_Store
+.claude/

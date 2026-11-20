@@ -1,0 +1,144 @@
+/**
+ * Typed API client used by both web and mobile.
+ * Web: same-origin, session cookie (credentials: 'include').
+ * Mobile: bearer token supplied by `getToken`.
+ * Every route here is listed in docs/ARCHITECTURE.md (Route map).
+ */
+import type {
+  Enrollment,
+  Industry,
+  Journey,
+  Match,
+  Me,
+  Offer,
+  OfferComment,
+  Outcome,
+  ReportSummary,
+  SeekerNeed,
+  SeekerTriageRow,
+  ServiceDetail,
+  ServiceSummary,
+  Taxonomy,
+} from './types';
+import type {
+  OfferInput,
+  Onboarding,
+  OutcomeInput,
+  ProfileInput,
+  RecommendInput,
+  SeekerNeedInput,
+  ServiceInput,
+} from './schemas';
+import type { FlowId } from './flows';
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface ApiClientOptions {
+  /** '' for same-origin (web); full origin for mobile, e.g. https://bridge.example.workers.dev */
+  baseUrl: string;
+  getToken?: () => Promise<string | null> | string | null;
+}
+
+export interface ServiceFilters {
+  industry?: string;
+  type?: string;
+  skill?: string;
+  mode?: string;
+  q?: string;
+}
+
+export function createApiClient(opts: ApiClientOptions) {
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const token = opts.getToken ? await opts.getToken() : null;
+    if (token) headers.Authorization = `Bearer ${token}`;
+    // `credentials` is a browser option (web cookie session); typed loosely so the
+    // Worker's fetch types (which lack it) also accept this shared file.
+    const init = {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'include',
+    } as RequestInit;
+    const res = await fetch(`${opts.baseUrl}/api${path}`, init);
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      throw new ApiError(res.status, data?.error?.code ?? 'error', data?.error?.message ?? res.statusText);
+    }
+    return data as T;
+  }
+
+  const qs = (params: Record<string, string | undefined>) => {
+    const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== '');
+    return entries.length ? `?${new URLSearchParams(entries as [string, string][])}` : '';
+  };
+
+  return {
+    // Auth (P1, S1)
+    requestOtp: (email: string) =>
+      request<{ ok: true; devCode?: string }>('POST', '/auth/otp/request', { email }),
+    verifyOtp: (email: string, code: string, client: 'web' | 'mobile') =>
+      request<{ me: Me; token?: string }>('POST', '/auth/otp/verify', { email, code, client }),
+    logout: () => request<{ ok: true }>('POST', '/auth/logout'),
+
+    // Me
+    me: () => request<{ me: Me | null }>('GET', '/me'),
+    onboard: (input: Onboarding) => request<{ me: Me }>('PUT', '/me/onboarding', input),
+    updateProfile: (input: ProfileInput) => request<{ me: Me }>('PUT', '/me/profile', input),
+    saveNeed: (input: SeekerNeedInput) => request<{ need: SeekerNeed }>('POST', '/me/needs', input),
+    journey: () => request<Journey>('GET', '/me/journey'),
+    recommendations: () => request<{ matches: Match[] }>('GET', '/me/recommendations'),
+    reportOutcome: (input: OutcomeInput) => request<{ outcome: Outcome }>('POST', '/me/outcomes', input),
+
+    // Catalogue (S5, C2)
+    industries: () => request<{ industries: Industry[] }>('GET', '/industries'),
+    taxonomy: (industryId: string) => request<Taxonomy>('GET', `/industries/${industryId}/taxonomy`),
+    services: (f: ServiceFilters = {}) =>
+      request<{ services: ServiceSummary[] }>('GET', `/services${qs({ ...f })}`),
+    service: (id: string) => request<{ service: ServiceDetail }>('GET', `/services/${id}`),
+    enroll: (serviceId: string) =>
+      request<{ enrollment: Enrollment }>('POST', `/services/${serviceId}/enroll`),
+
+    // Provider (P3, P4, P5, P8)
+    myServices: () => request<{ services: ServiceSummary[] }>('GET', '/me/services'),
+    myOffers: () => request<{ offers: Offer[] }>('GET', '/offers/mine'),
+    createOffer: (input: OfferInput) => request<{ offer: Offer }>('POST', '/offers', input),
+    offerComments: (offerId: string) =>
+      request<{ comments: OfferComment[] }>('GET', `/offers/${offerId}/comments`),
+    addOfferComment: (offerId: string, body: string) =>
+      request<{ comment: OfferComment }>('POST', `/offers/${offerId}/comments`, { body }),
+
+    // Any flow transition (FL1-FL4), authorised by flows.ts
+    transition: (flow: FlowId, id: string, to: string, note?: string) =>
+      request<{ id: string; status: string }>('POST', `/flows/${flow}/${id}/transition`, { to, note }),
+
+    // Admin (A1, A3, A7, A9, A11, A14, A17)
+    adminOffers: (status?: string) => request<{ offers: Offer[] }>('GET', `/admin/offers${qs({ status })}`),
+    adminServices: (status?: string) =>
+      request<{ services: ServiceSummary[] }>('GET', `/admin/services${qs({ status })}`),
+    adminCreateService: (input: ServiceInput) =>
+      request<{ service: ServiceDetail }>('POST', '/admin/services', input),
+    adminSeekers: () => request<{ seekers: SeekerTriageRow[] }>('GET', '/admin/seekers'),
+    adminSeekerMatches: (seekerId: string) =>
+      request<{ need: SeekerNeed | null; matches: Match[] }>('GET', `/admin/seekers/${seekerId}/matches`),
+    adminRecommend: (input: RecommendInput) =>
+      request<{ enrollment: Enrollment }>('POST', '/admin/recommendations', input),
+    adminEnrollments: (status?: string) =>
+      request<{ enrollments: Enrollment[] }>('GET', `/admin/enrollments${qs({ status })}`),
+    adminOutcomes: (status?: string) =>
+      request<{ outcomes: Outcome[] }>('GET', `/admin/outcomes${qs({ status })}`),
+    adminReport: () => request<ReportSummary>('GET', '/admin/reports/summary'),
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

@@ -1,0 +1,249 @@
+# Bridge: Deployment guide (local and production)
+
+A step-by-step guide to running Bridge on your machine and deploying it to the **Cloudflare free tier**, plus mobile
+builds. It assumes Windows (Git Bash or PowerShell) but works the same on macOS and Linux.
+
+| | Local | Production |
+| --- | --- | --- |
+| API + web | `wrangler dev` on http://127.0.0.1:8787 | Cloudflare Worker `bridge` → `https://bridge.<your-subdomain>.workers.dev` |
+| Database | Local D1 (SQLite file under `apps/api/.wrangler/`) | Cloudflare D1 `bridge-db` |
+| Sign-in email | Not sent; the 6-digit code is shown on screen | Sent through Resend |
+| Mobile | Expo Go / simulator against your machine | EAS build against the Worker URL |
+
+---
+
+## Part A: Local run
+
+### A1. Prerequisites (once)
+
+1. **Node.js 22 or newer**: `node -v`.
+2. **pnpm**: `corepack enable` then `corepack prepare pnpm@latest --activate`, or `npm i -g pnpm`. Check with `pnpm -v`.
+3. **Git**: `git --version`.
+4. Mobile only: the **Expo Go** app on your phone, or Android Studio / Xcode simulators.
+
+### A2. Get the code and install
+
+```bash
+git clone https://github.com/jameel-learner/marketplace.git
+cd marketplace
+pnpm install
+```
+
+`pnpm-workspace.yaml` already allows the two packages that need install scripts (`esbuild`, `workerd`).
+If pnpm still says *"Ignored build scripts"*, run `pnpm approve-builds` and approve them.
+
+### A3. Create the local database with sample data
+
+```bash
+pnpm db:reset:local
+```
+
+This does four things:
+- creates `apps/api/.dev.vars` from `.dev.vars.example` (development mode, allowed origins);
+- deletes any old local D1 data;
+- applies `apps/api/migrations/*.sql`;
+- loads `apps/api/seed/seed.sql`.
+
+Run it again any time you want a clean slate.
+
+### A4. Start the app
+
+```bash
+pnpm dev
+```
+
+This builds the web app, then starts the Worker. Open **http://127.0.0.1:8787**.
+
+Sign in with a sample account. The code appears on screen in a yellow "Development mode" box.
+
+| Email | Try this |
+| --- | --- |
+| `admin@bridge.example` | Coordinator console: offer inbox, seekers and matches, enrollments |
+| `ravi.kumar@example.com` | Seeker journey with recommendations |
+| `arjun.reddy@example.com` | Seeker with a pending recommendation to apply to |
+| `karthik.rao@example.com` | Provider with a service awaiting approval |
+
+### A5. Optional: live-reload web development
+
+In a second terminal, with `pnpm dev` still running:
+
+```bash
+pnpm dev:web          # http://localhost:5173, hot reload; /api is proxied to :8787
+```
+
+### A6. Optional: mobile app locally
+
+```bash
+cp apps/mobile/.env.example apps/mobile/.env
+# edit EXPO_PUBLIC_API_URL:
+#   iOS simulator / web:   http://localhost:8787
+#   Android emulator:      http://10.0.2.2:8787
+#   Physical phone:        http://<your PC's LAN IP>:8787  (run the API with: pnpm --filter @bridge/api dev -- --ip 0.0.0.0)
+pnpm dev:mobile       # scan the QR code with Expo Go, or press a / i / w
+```
+
+### A7. Before committing
+
+```bash
+pnpm verify           # typecheck + tests + docs/code traceability check
+```
+
+---
+
+## Part B: Production on Cloudflare (free tier)
+
+You need:
+- a Cloudflare account (free);
+- a Resend account (free, 3,000 emails/month), for sign-in emails;
+- optionally, a domain of your own to send email from.
+
+### B1. Log in to Cloudflare from the CLI
+
+```bash
+cd apps/api
+npx wrangler login        # opens the browser; sign in to Cloudflare and click "Allow"
+npx wrangler whoami       # confirm the account email and note the Account ID
+```
+
+### B2. Create the production database
+
+```bash
+npx wrangler d1 create bridge-db
+```
+
+Copy the printed `database_id` into `apps/api/wrangler.jsonc`, replacing `00000000-0000-0000-0000-000000000000`.
+Then commit that change. The id is not a secret.
+
+### B3. Create the schema (and, optionally, the sample data)
+
+```bash
+pnpm db:migrate:remote    # applies migrations/*.sql to the Cloudflare D1
+pnpm db:seed:remote       # OPTIONAL: loads the fictional sample marketplace
+```
+
+Skip the seed for a real launch. If you do load it, nobody can sign in as the sample accounts, because their
+`example.com` addresses cannot receive email. They exist only to populate the catalogue.
+
+### B4. Set up email (Resend)
+
+1. Sign up at https://resend.com and create an **API key** with "Sending access".
+2. To send to anyone, verify a domain in Resend (Domains → Add, then add the DNS records it shows).
+   Without a verified domain, Resend only delivers to your own Resend account address. That is enough for a first test.
+3. In `apps/api/wrangler.jsonc`, set `EMAIL_FROM`:
+   - with your domain: `"Bridge <no-reply@yourdomain.com>"`;
+   - for the first test: `"Bridge <onboarding@resend.dev>"`.
+
+### B5. Store the secrets in Cloudflare
+
+```bash
+npx wrangler secret put RESEND_API_KEY     # paste the Resend key when prompted
+npx wrangler secret put OTP_PEPPER         # paste any long random string, e.g. the output of:
+                                           #   node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"
+```
+
+Secrets are never stored in the repo. `.dev.vars` is git-ignored.
+
+### B6. Deploy
+
+```bash
+cd ../..                  # repo root
+pnpm deploy               # builds apps/web, then deploys the Worker with the web assets
+```
+
+Wrangler prints the URL, e.g. `https://bridge.<your-subdomain>.workers.dev`. Check it:
+
+```bash
+curl https://bridge.<your-subdomain>.workers.dev/api/health    # {"ok":true,"env":"production"}
+```
+
+### B7. Make yourself the first admin
+
+Sign in once on the live site with your own email so your user exists. Then grant yourself the Super Admin role:
+
+```bash
+cd apps/api
+npx wrangler d1 execute bridge-db --remote --command \
+  "INSERT INTO user_roles (user_id, role, industry_id) SELECT id, 'super_admin', '*' FROM users WHERE email = 'YOUR-EMAIL'"
+```
+
+Sign out and in again. "Coordinate" now appears in the navigation. Grant other coordinators per industry the same way,
+with `'admin'` and `'it'` (or `'civil'`, `'manufacturing'`).
+
+### B8. Optional: custom domain
+
+Cloudflare dashboard → Workers & Pages → `bridge` → Settings → Domains & Routes → Add a custom domain on a zone you
+own. Also add that origin to `ALLOWED_ORIGINS` in `wrangler.jsonc` only if a *different* origin (such as Expo web)
+must call the API.
+
+### B9. Recommended before public launch
+
+- Cloudflare dashboard → Security → WAF → **Rate limiting rule**: path starts with `/api/auth/`, about 10 requests per minute per IP (free tier allows one rule).
+- Turn on **Workers Logs** (already set by `observability.enabled`) and look at the Worker's Logs tab after deploys.
+
+### B10. Updating production later
+
+```bash
+git pull
+pnpm verify
+# if you added a migration file:
+pnpm --filter @bridge/api db:migrate:remote
+pnpm deploy
+```
+
+Rollback: Cloudflare dashboard → Workers & Pages → `bridge` → Deployments → pick the previous version → Rollback.
+D1 has Time Travel (point-in-time restore; 7 days of history on the free plan, 30 on paid):
+`npx wrangler d1 time-travel restore bridge-db --timestamp <ISO time>`.
+
+---
+
+## Part C: Mobile app builds (Expo EAS)
+
+1. `npm i -g eas-cli` (or use `npx eas-cli@latest`), then `eas login` with your Expo account (free).
+2. In `apps/mobile/eas.json`, replace both `https://bridge.YOUR-SUBDOMAIN.workers.dev` values with your Worker URL.
+3. `cd apps/mobile && eas init` (links the project and writes the project id into `app.json`).
+4. Test build for your devices: `eas build --profile preview --platform android`. Then install from the link it prints.
+5. Store builds: `eas build --profile production`, then `eas submit`. This needs Google Play / Apple developer accounts.
+
+The mobile app talks to the same Worker. No extra Cloudflare setup is needed: native apps don't use CORS, and sign-in
+returns a token that is stored in the device keychain.
+
+---
+
+## Part D: Optional: deploy automatically from GitHub
+
+Add `.github/workflows/deploy.yml` (a template is below) and two repository secrets:
+- `CLOUDFLARE_API_TOKEN`: Cloudflare dashboard → My Profile → API Tokens → template **"Edit Cloudflare Workers"**, plus *D1: Edit*.
+- `CLOUDFLARE_ACCOUNT_ID`: from `wrangler whoami`.
+
+```yaml
+name: deploy
+on: { push: { branches: [main] } }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+      - run: pnpm --filter @bridge/api db:migrate:remote
+        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' }
+      - run: pnpm deploy
+        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' }
+```
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Ignored build scripts: esbuild, workerd` | Run `pnpm approve-builds` and approve both. |
+| `wrangler dev` says the assets directory is missing | Run `pnpm dev` from the root (it builds the web first), or `pnpm --filter @bridge/web build`. |
+| Sign-in in production returns "Email is not configured" | The `RESEND_API_KEY` secret is missing (B5). |
+| The code email never arrives | The Resend domain is not verified, or `EMAIL_FROM` is not on a verified domain (B4). Check Resend → Logs. |
+| `no such table` in production | Migrations were not applied: `pnpm --filter @bridge/api db:migrate:remote`. |
+| The mobile app can't reach the API | Check `EXPO_PUBLIC_API_URL`. Android emulator → `10.0.2.2`. A phone needs your LAN IP and `--ip 0.0.0.0`. |
+| "Please wait a minute before requesting another code" | The OTP resend limit is 60 s per email, by design. |

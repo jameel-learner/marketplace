@@ -1,0 +1,71 @@
+# Bridge: Decision log (ADRs)
+
+Each entry records a decision, why it was made, and what it rules out. Decisions are **appended**, never rewritten.
+To reverse one, add a new ADR that supersedes it and mark the old one "Superseded by ADR-0xx".
+
+| ADR | Date | Decision | Status |
+| --- | --- | --- | --- |
+| 001 | 2026-11-20 | pnpm monorepo: `apps/api`, `apps/web`, `apps/mobile`, `packages/shared` | Accepted |
+| 002 | 2026-11-20 | One Cloudflare Worker serves the API and the web SPA (static assets) | Accepted |
+| 003 | 2026-11-20 | D1 with hand-written SQL migrations and a thin repo layer, no ORM | Accepted |
+| 004 | 2026-11-20 | Passwordless email OTP with opaque hashed sessions | Accepted |
+| 005 | 2026-11-20 | Resend for email behind `lib/email.ts`; dev mode returns the OTP | Accepted |
+| 006 | 2026-11-20 | Flows as data in `packages/shared/src/flows.ts`, one transition endpoint | Accepted |
+| 007 | 2026-11-20 | Mobile covers seekers (browse, journey, enroll); provider and admin work stay on web | Accepted |
+| 008 | 2026-11-20 | Confluence-inspired design language, Bridge branding only | Accepted |
+| 009 | 2026-11-20 | Docs are the source of truth; `@feature` tags plus `check:trace` keep code and docs linked | Accepted |
+| 010 | 2026-11-20 | pnpm isolated node_modules (pnpm 12 ignores `.npmrc`; Expo SDK 58 supports it) | Accepted |
+
+---
+
+### ADR-001 Monorepo with a shared package
+Web, mobile and API share types, validation, flows and matching. One package (`@bridge/shared`, TypeScript source
+consumed directly by Vite, Metro and wrangler) means a change is made once. No build step for shared code.
+
+### ADR-002 One Worker for API + web
+Same origin means no CORS for the web app and a cookie session that just works. On the free tier, static asset
+requests do not count as Worker invocations (`run_worker_first: ["/api/*"]`), so the 100k/day limit applies to API
+calls only. One deploy command. *Rules out:* independent web and API release cadences. Splitting into Pages plus a
+Worker later is easy.
+
+### ADR-003 D1 + plain SQL
+D1 is the free-tier relational store. Plain SQL keeps queries visible and cheap (no ORM runtime in a 10 ms CPU budget).
+JSON columns hold small id arrays (skills, availability), queried with `json_each`. *Revisit* if the schema grows past
+about 30 tables.
+
+### ADR-004 Email OTP, no passwords
+Strong password hashing (PBKDF2, scrypt) costs tens of ms of CPU and would breach the free-tier 10 ms limit. A weak
+hash would be unsafe. OTP also suits the audience: people in a stressful transition, many not technical. Sessions
+are 32 random bytes, stored as SHA-256. Web uses an HttpOnly cookie; mobile uses a bearer token in the keychain.
+*Later:* LinkedIn sign-in for providers (P1 verification).
+
+### ADR-005 Email via Resend
+Cloudflare Email Workers cannot send to arbitrary recipients. Resend's free tier is 3,000 emails/month over plain
+`fetch`. Without a key in development, the API returns `devCode`. In production it fails with 503 rather than
+silently skipping.
+
+### ADR-006 Flows as data
+The lifecycle is the core of the product (curation → publish → enroll → deliver → outcome) and will change often.
+Flows defined as data let the API authorise, the UIs render buttons, the tests check consistency and the docs stay
+identical (`check:trace`). *Rule:* never write `UPDATE … SET status` outside `recordTransition`. The service
+builder's `in_design → converted` batch is the one documented exception, done atomically with service creation.
+
+### ADR-007 Mobile scope
+Seekers are the mobile audience (browsing, checking status, acting on recommendations). Curation and matching need
+wide screens. Provider basics on mobile are Phase 2.
+
+### ADR-008 Design language
+The user asked for the look and feel of Atlassian Confluence. Bridge adopts the *style* (top bar, left space sidebar
+with page tree, breadcrumbs, page title + byline, lozenges, info panels, ADS-like colour tokens and 3 px radii).
+It does not copy Atlassian's logos, product names or proprietary fonts, so Bridge never looks like an Atlassian product.
+
+### ADR-009 Docs as source of truth
+FEATURES.md owns IDs, statuses and flow tables. Code carries `@feature` tags. `scripts/check-traceability.mjs` fails
+the build on drift. IMPLEMENTATION_PLAN.md owns task status and the session log, so any session (human or AI) can
+resume with full context.
+
+### ADR-010 pnpm isolated install
+pnpm 12 reads settings only from `pnpm-workspace.yaml`, so the planned `node-linker=hoisted` in `.npmrc` was ignored.
+The isolated layout works with Vite, wrangler and Expo SDK 58, so it was kept. `allowBuilds` in
+`pnpm-workspace.yaml` permits `esbuild` and `workerd` install scripts. *If* Metro ever fails to resolve a package,
+add `nodeLinker: hoisted` to `pnpm-workspace.yaml`.

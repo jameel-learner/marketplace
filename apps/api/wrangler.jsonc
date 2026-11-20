@@ -1,0 +1,32 @@
+// Bridge: ONE Worker serves the API (/api/*) and the web SPA (static assets).
+// Free tier: static asset requests are free and do not invoke the Worker;
+// only /api/* runs code (100k requests/day, 10 ms CPU each). See docs/ARCHITECTURE.md.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "bridge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bridge-db",
+      // Replace with the id printed by `wrangler d1 create bridge-db` before the first deploy.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "APP_ENV": "production",
+    // Comma-separated extra origins allowed to call the API with credentials (e.g. Expo web dev).
+    "ALLOWED_ORIGINS": "",
+    "EMAIL_FROM": "Bridge <no-reply@bridge.example>"
+  },
+  // Secrets (set with `wrangler secret put`): RESEND_API_KEY, OTP_PEPPER
+  "observability": { "enabled": true }
+}

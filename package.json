@@ -1,0 +1,21 @@
+{
+  "name": "bridge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Bridge: industry resilience marketplace (web, mobile, API on Cloudflare)",
+  "packageManager": "pnpm@12.18.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm --filter @bridge/web build && pnpm --filter @bridge/api dev",
+    "dev:web": "pnpm --filter @bridge/web dev",
+    "dev:api": "pnpm --filter @bridge/api dev",
+    "dev:mobile": "pnpm --filter @bridge/mobile start",
+    "db:reset:local": "pnpm --filter @bridge/api db:reset:local",
+    "build": "pnpm --filter @bridge/web build",
+    "deploy": "pnpm --filter @bridge/web build && pnpm --filter @bridge/api deploy",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "check:trace": "node scripts/check-traceability.mjs",
+    "verify": "pnpm typecheck && pnpm test && pnpm check:trace"
+  }
+}

@@ -1,0 +1,139 @@
+# Bridge: Phased implementation plan
+
+> Use this file to **resume development at any time without losing context**. It records what is done, what is
+> next, and every decision taken along the way (decisions are detailed in [DECISIONS.md](DECISIONS.md)).
+> Feature IDs refer to [FEATURES.md](FEATURES.md), the source of truth. Code locations are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## ▶ Resume here
+
+**Current phase:** Phase 1 (MVP, IT coordinated loop). Slices 1.1–1.5 are done.
+**Next task:** 1.6 Mobile seeker parity, then 1.7 API integration tests.
+**Blocked on the owner:** 1.11 first Cloudflare deploy (needs a Cloudflare account login, a D1 id and a Resend key).
+
+### How to resume (human or AI session)
+
+1. Read this section, then the latest entry in the [Session log](#session-log).
+2. `pnpm install` → `pnpm db:reset:local` → `pnpm dev` → open http://127.0.0.1:8787. Sign in with `admin@bridge.example`;
+   the OTP is shown on screen in development.
+3. `pnpm verify` must pass before you start and before you stop.
+4. Pick the next unchecked task below. When behaviour changes, update FEATURES.md (status, flows, changelog),
+   ARCHITECTURE.md (routes, tables) and add `@feature` tags. `pnpm check:trace` tells you what you missed.
+5. Before you stop: tick tasks, move "Resume here" and append a Session log entry with decisions and open questions.
+
+---
+
+## Phase 0: Foundation ✅
+
+Exit criteria (met): the monorepo builds, the local Worker serves the API and web, D1 is seeded, and docs are linked by `check:trace`.
+
+- [x] 0.1 pnpm monorepo, shared TS config. Features: (infra)
+- [x] 0.2 `@bridge/shared`: constants, types, zod schemas, flows, matching, API client, tests. Features: FL1 FL2 FL3 FL4 M1 M3
+- [x] 0.3 D1 schema `0001_init.sql` for the whole MVP domain. Features: C1 C2
+- [x] 0.4 Sample data `seed/seed.sql` (3 industries, 23 users, 18 offers, 11 services). Features: A18 C4
+- [x] 0.5 Worker skeleton: Hono, sessions, CORS, errors, static assets + SPA fallback.
+- [x] 0.6 Web app skeleton (Vite, React Router, TanStack Query, Tailwind 4).
+- [x] 0.7 Mobile app skeleton (Expo SDK 58, expo-router, secure token storage).
+- [x] 0.8 Docs: FEATURES, ARCHITECTURE, IMPLEMENTATION_PLAN, DECISIONS, CLAUDE.md; `scripts/check-traceability.mjs`.
+
+## Phase 1: MVP, IT coordinated loop (in progress)
+
+Exit criteria (from FEATURES): 50 providers, 500 seekers, 20 services and 25 verified outcomes in IT, on the
+Cloudflare free tier.
+
+- [x] 1.1 Email OTP auth, onboarding, roles. Features: P1 S1
+- [x] 1.2 Taxonomy + catalogue browse/search, web and mobile. Features: C1 C2 C4 S5
+- [x] 1.3 Seeker journey (web): intake, explained recommendations, enroll/apply, journey, outcome reporting. Features: S2 S6 S7 S8 S13 M1 M3
+- [x] 1.4 Provider (web): offers, submit, co-design thread, approve/send back services. Features: P3 P4 P5 P8
+- [x] 1.5 Coordinator console (web): inbox, transitions, service builder, publish, triage, matches + recommend, enrollments, outcome verification, summary. Features: A1 A2 A3 A6 A7 A8 A9 A11 A14 A17
+- [x] 1.5a Confluence-style UI on web and mobile. Features: U1
+- [ ] 1.6 Mobile seeker parity: intake form, outcome report, pull-to-refresh, empty states. Features: S2 S13
+- [ ] 1.7 API integration tests with `@cloudflare/vitest-pool-workers` (auth, each flow, permissions); add to `pnpm verify`.
+- [ ] 1.8 Launch hardening: rate-limit rule on `/api/auth/*`, profile edit UI, privacy controls, conduct/report, anti-exploitation checks on gigs. Features: P2 S15 T3 T4 T5
+- [ ] 1.9 Email notifications on key transitions (recommended, accepted/waitlisted, service published, outcome verified). Features: A15 N1 N2
+- [ ] 1.10 Delivery basics: provider applicant review + shortlist, provider records outcomes, coordinator chat request, simple session list. Features: P7 P10 A10 S9 S11 A13
+- [ ] 1.11 First deploy: `wrangler d1 create`, migrate, secrets, `pnpm deploy`; EAS preview build pointing at the Worker. (Needs the owner's accounts.)
+- [ ] 1.12 Provider verification v1 (work-email domain check) and badge. Features: P1 T1
+
+## Phase 2: Scale and intelligence
+
+- [ ] 2.1 Gap analysis + skill self-assessment. Features: S3 S4
+- [ ] 2.2 Learned ranking, reverse matching, unmet-demand report. Features: M2 M4 M5 A5
+- [ ] 2.3 Programs and journey plans. Features: A4 A12
+- [ ] 2.4 Two-way blind ratings, impact dashboard, recognition. Features: T2 P11 P12
+- [ ] 2.5 Community: stories, forum, cohort circles, peer circles. Features: CM1 CM2 CM4 S12
+- [ ] 2.6 Portfolio + certificates, pay-it-forward invite. Features: S10 S14
+- [ ] 2.7 Calendar + progress views; R2 for materials. Features: P6 P9
+- [ ] 2.8 Dynamic forms from industry config; configuration UI. Features: C3 A18
+- [ ] 2.9 KPI reporting (placement rate, time to outcome, earnings). Features: K1 A17
+- [ ] 2.10 Mobile provider basics; WhatsApp/SMS. Features: N2
+
+## Phase 3: Multi-industry and ecosystem
+
+- [ ] 3.1 Civil and Manufacturing go live via the new-industry checklist. Features: C5
+- [ ] 3.2 Organisation accounts. Features: P13
+- [ ] 3.3 Events, partnerships, regional languages. Features: CM3
+
+---
+
+## Decisions taken along the way
+
+The summary is below; full reasoning is in [DECISIONS.md](DECISIONS.md).
+
+- One Worker serves API and web; static assets are free (ADR-002).
+- Email OTP, no passwords, to fit the 10 ms CPU budget (ADR-004).
+- Flows are data in `flows.ts`; one transition endpoint; UIs render `nextStates` (ADR-006).
+- FL1 gained a `draft` state and FL2 an explicit `approved` state, so provider sign-off is a recorded step (FEATURES changelog 2026-11-20).
+- Mobile is seeker-focused; provider and admin work stay on web (ADR-007).
+- Confluence-style design with Bridge's own branding (ADR-008).
+- pnpm isolated installs, build scripts allowed for esbuild/workerd (ADR-010).
+
+## Open questions (owner to decide)
+
+From FEATURES.md:
+- Funding model.
+- Paid premium services, or volunteer-only?
+- Who the Admins are at launch.
+- First geography.
+- Escrow for freelance payments.
+- Outcome-verification depth.
+- Build vs integrate LMS / meeting tools.
+
+Technical:
+- Production domain and email sender (needed for Resend).
+- Whether to keep `*.workers.dev` for launch.
+
+---
+
+## Session log
+
+### 2026-11-20: Session 1 (Phase 0 + Phase 1 slices 1.1–1.5a)
+
+- Built the monorepo, shared package, D1 schema and seed, the Worker API (auth, me, catalogue, offers, flows, admin),
+  the web app (all MVP pages) and the mobile app (catalogue, service, login, journey, account).
+- A laptop restart interrupted `pnpm install`. The re-run hit pnpm 12's build-script approval (fixed with
+  `allowBuilds`) and pnpm 12 ignoring `.npmrc` (kept isolated installs, ADR-010).
+- Mid-session the owner asked for a Confluence look and feel. Applied it to both apps (U1, ADR-008).
+- Expo SDK 58 API differences found: `Stack` comes from `expo-router/stack`, and `Link` from `expo-router/link`.
+  The mobile code uses `router.push`.
+- **Verified:**
+  - `pnpm verify` passes: typecheck on all 4 packages, 7 shared unit tests, traceability.
+  - The web production build succeeds.
+  - Local Worker smoke test passed: OTP sign-in; recommendations with reasons; triage order; admin recommend →
+    seeker apply → admin accept. The seeker accept attempt got 403. The illegal `pending_approval → published` got 403.
+    Provider approve → admin publish succeeded. A non-admin on an admin route got 403.
+  - Web UI checked in Chrome: home, sign-in and coordinator console (overview and seekers with matches), no console errors.
+- **Not verified:**
+  - The mobile app has not been run on a device or simulator; it is only typechecked.
+  - Nothing is deployed to Cloudflare yet.
+
+### 2026-11-20: Session 2 (theme colours, deployment guide, GitHub, Cloudflare)
+
+- **U2 palette.** Took the theme colours from the partner (MFIRD) logo palette: ocean blue `#0273BE` brand, sun gold
+  `#E8BD51` and sunset `#C58540` accents, cream `#FDF6CC`. The logo itself is not used anywhere, as the owner asked.
+  The colours were sampled from the image file. Applied to web tokens, favicon, header accent strip, note panels,
+  mobile theme and app.json.
+- **DEPLOYMENT.md.** Added a step-by-step guide covering local, Cloudflare production, EAS mobile, optional GitHub
+  Actions deploy and troubleshooting.
+- **Repo.** Created the git repo (author `jameel-learner`). Removed the nested `apps/mobile/.git` left by the Expo
+  generator. Git-ignored `.claude/`. Added `.gitattributes` with LF line endings.
+- **Verified:** `pnpm verify` passes and the web app renders with the new palette (checked in Chrome).

@@ -1,0 +1,6 @@
+# Local development only. Copied to .dev.vars (git-ignored) on first `pnpm dev`.
+APP_ENV=development
+# Lets Expo web (8081) and Vite (5173) call the local API directly.
+ALLOWED_ORIGINS=http://localhost:5173,http://localhost:8081
+OTP_PEPPER=dev-pepper
+# RESEND_API_KEY=   # leave unset: OTP codes are returned in the API response in development
