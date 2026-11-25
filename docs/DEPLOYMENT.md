@@ -225,12 +225,30 @@ D1 has Time Travel (point-in-time restore; 7 days of history on the free plan, 3
 
 ---
 
+### B11. Upgrade an existing database (2026-11-25 flowchart release)
+
+The flowchart release adds migration `0002_flowchart.sql` and the additive sample pack `seed-3-flowchart.sql`.
+On a production database that already has packs 1 and 2, run once:
+
+```bash
+pnpm --filter @bridge/api db:migrate:remote   # applies 0002 (new columns and tables only)
+pnpm --filter @bridge/api db:seed3:remote     # costs, companies, franchises, needs, portfolios, batches and projects
+pnpm deploy
+```
+
+Run `db:seed3:remote` once. A second run stops at the first duplicate id. To start the sample data over, use
+`db:reseed:remote` (it wipes and reloads all three packs; never on a database with real users).
+
 ## Part C: Mobile app builds (Expo EAS)
 
 1. `npm i -g eas-cli` (or use `npx eas-cli@latest`), then `eas login` with your Expo account (free).
-2. In `apps/mobile/eas.json`, replace both `https://bridge.YOUR-SUBDOMAIN.workers.dev` values with your Worker URL.
-3. `cd apps/mobile && eas init` (links the project and writes the project id into `app.json`).
-4. Test build for your devices: `eas build --profile preview --platform android`. Then install from the link it prints.
+2. `apps/mobile/eas.json` sets `EXPO_PUBLIC_API_URL` to the production Worker for the `preview` and `production`
+   profiles. If your Worker URL changes, update it there (it is baked into the app at build time).
+3. `cd apps/mobile && eas init` (links the project and writes the project id into `app.json`; commit that change).
+4. APK for sideloading: `eas build --profile preview --platform android`. The `preview` profile has
+   `android.buildType: "apk"`, so the result is an installable `.apk`. The build runs on Expo's free cloud
+   (queue of a few minutes up to about an hour). Open the link or QR code it prints on the phone, download, and allow
+   "install unknown apps" for the browser when Android asks.
 5. Store builds: `eas build --profile production`, then `eas submit`. This needs Google Play / Apple developer accounts.
 
 The mobile app talks to the same Worker. No extra Cloudflare setup is needed: native apps don't use CORS, and sign-in
@@ -276,5 +294,6 @@ jobs:
 | A sample account says the code went to the demo inbox | By design: sample addresses cannot receive mail, so their codes go to `DEMO_INBOX`. |
 | The code email never arrives | The Resend domain is not verified, or `EMAIL_FROM` is not on a verified domain (B4). Check Resend → Logs. |
 | `no such table` in production | Migrations were not applied: `pnpm --filter @bridge/api db:migrate:remote`. |
+| EAS says "SDK < 41", asks for a new application id, or fails in "Install dependencies" | You ran `eas` from the repo root. Always run it from `apps/mobile`, and delete any `eas.json`/`app.json` it generated at the root. |
 | The mobile app can't reach the API | Check `EXPO_PUBLIC_API_URL`. Android emulator → `10.0.2.2`. A phone needs your LAN IP and `--ip 0.0.0.0`. |
 | "Please wait a minute before requesting another code" | The OTP resend limit is 60 s per email, by design. |

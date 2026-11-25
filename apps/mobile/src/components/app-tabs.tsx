@@ -17,7 +17,7 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="journey">
-        <NativeTabs.Trigger.Label>My journey</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Recipient</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/home.png')} renderingMode="template" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="account">

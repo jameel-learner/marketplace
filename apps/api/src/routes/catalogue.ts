@@ -1,6 +1,9 @@
 /** @feature S5 S7 C1 C2 C4 U4 */
 import { Hono } from 'hono';
-import { ENROLLMENT_FLOW, TRACKS, type Industry, type IndustryConfig } from '@bridge/shared';
+import { ENROLLMENT_FLOW, LISTING_TYPES, TRACKS, type Industry, type IndustryConfig } from '@bridge/shared';
+
+/** SQL list of company-listing types, built from the shared constant (closed vocabulary, not user input). */
+const LISTING_SQL = LISTING_TYPES.map((t) => `'${t}'`).join(',');
 import type { AppEnv } from '../env';
 import { HttpError, hasRole, newId, requireRole } from '../lib/http';
 import { getEnrollment, getService, getServiceDetail, isServiceProvider, json, listServices } from '../lib/repo';
@@ -68,13 +71,18 @@ catalogue.get('/industries/:id/taxonomy', async (c) => {
 catalogue.get('/stats', async (c) => {
   const db = c.env.DB;
   const one = (sql: string) => db.prepare(sql).first<{ n: number }>().then((r) => r?.n ?? 0);
-  const [providers, seekers, services, outcomes, industries, placements] = await Promise.all([
+  const [providers, seekers, services, outcomes, industries, placements, offerings, listings, batches, projects] = await Promise.all([
     one("SELECT COUNT(DISTINCT user_id) AS n FROM user_roles WHERE role = 'provider'"),
     one("SELECT COUNT(DISTINCT user_id) AS n FROM user_roles WHERE role = 'seeker'"),
     one("SELECT COUNT(*) AS n FROM services WHERE status = 'published'"),
     one("SELECT COUNT(*) AS n FROM outcomes WHERE status = 'verified'"),
     one("SELECT COUNT(*) AS n FROM industries WHERE status != 'draft'"),
     one("SELECT COUNT(*) AS n FROM outcomes WHERE status = 'verified' AND kind IN ('hired','gig_completed')"),
+    // Flowchart counts (U4, A19): published offerings vs company listings, live batches vs projects.
+    one(`SELECT COUNT(*) AS n FROM services WHERE status = 'published' AND service_type NOT IN (${LISTING_SQL})`),
+    one(`SELECT COUNT(*) AS n FROM services WHERE status = 'published' AND service_type IN (${LISTING_SQL})`),
+    one("SELECT COUNT(*) AS n FROM deliveries WHERE kind = 'batch' AND status IN ('planned','in_progress')"),
+    one("SELECT COUNT(*) AS n FROM deliveries WHERE kind = 'project' AND status IN ('planned','in_progress')"),
   ]);
   const tracks = await Promise.all(
     TRACKS.map(async (t) => ({
@@ -90,7 +98,7 @@ catalogue.get('/stats', async (c) => {
     })),
   );
   c.header('Cache-Control', 'public, max-age=60');
-  return c.json({ providers, seekers, publishedServices: services, verifiedOutcomes: outcomes, placements, industries, tracks });
+  return c.json({ providers, seekers, publishedServices: services, verifiedOutcomes: outcomes, placements, industries, tracks, offerings, listings, batches, projects });
 });
 
 /** S5 browse/search. Only published services are public. */

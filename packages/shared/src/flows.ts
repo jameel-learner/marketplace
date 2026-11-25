@@ -1,14 +1,17 @@
 /**
  * Lifecycle state machines: the ONE implementation of every flow in Bridge.
  *
- * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL4).
+ * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL5).
  * The transition tables there and the tables here must match: `pnpm check:trace`
  * fails the build when they drift. Change both in the same commit.
  *
  * This file must stay dependency-free and use only erasable TypeScript syntax,
  * because scripts/check-traceability.mjs imports it directly with Node.
  *
- * @feature FL1 FL2 FL3 FL4
+ * Actor codes are internal: provider = Donor, seeker = Recipient, admin = Facilitator
+ * in the UI (ROLE_LABELS, ADR-015).
+ *
+ * @feature FL1 FL2 FL3 FL4 FL5
  */
 
 export type Actor = 'provider' | 'seeker' | 'admin';
@@ -111,11 +114,29 @@ export const OUTCOME_FLOW = {
   ],
 } as const satisfies Flow<string>;
 
+/**
+ * FL5: a training batch or a project to execute. Facilitators finalize matched
+ * recipients into it (A19); the donor delivering the service runs it.
+ */
+export const DELIVERY_FLOW = {
+  id: 'delivery',
+  featureId: 'FL5',
+  initial: 'planned',
+  states: ['planned', 'in_progress', 'completed', 'cancelled'],
+  transitions: [
+    { from: 'planned', to: 'in_progress', actors: ['admin', 'provider'] },
+    { from: 'planned', to: 'cancelled', actors: ['admin'] },
+    { from: 'in_progress', to: 'completed', actors: ['admin', 'provider'] },
+    { from: 'in_progress', to: 'cancelled', actors: ['admin'] },
+  ],
+} as const satisfies Flow<string>;
+
 export const FLOWS = {
   offer: OFFER_FLOW,
   service: SERVICE_FLOW,
   enrollment: ENROLLMENT_FLOW,
   outcome: OUTCOME_FLOW,
+  delivery: DELIVERY_FLOW,
 } as const;
 
 export type FlowId = keyof typeof FLOWS;
@@ -123,6 +144,7 @@ export type OfferStatus = (typeof OFFER_FLOW.states)[number];
 export type ServiceStatus = (typeof SERVICE_FLOW.states)[number];
 export type EnrollmentStatus = (typeof ENROLLMENT_FLOW.states)[number];
 export type OutcomeStatus = (typeof OUTCOME_FLOW.states)[number];
+export type DeliveryStatus = (typeof DELIVERY_FLOW.states)[number];
 
 /** True when `actor` may move an entity of this flow from `from` to `to`. */
 export function canTransition(

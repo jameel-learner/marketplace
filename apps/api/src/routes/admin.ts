@@ -1,19 +1,33 @@
-/** Admin / Coordinator console API. @feature A1 A3 A7 A8 A9 A11 A14 A17 */
+/** Facilitator console API (admin role). @feature A1 A3 A7 A8 A9 A11 A14 A17 A19 */
 import { Hono } from 'hono';
-import { OFFER_FLOW, RecommendSchema, SERVICE_FLOW, ServiceSchema, ENROLLMENT_FLOW } from '@bridge/shared';
-import type { AppEnv, SessionUser } from '../env';
+import {
+  DELIVERY_FLOW,
+  DeliveryMembersSchema,
+  DeliverySchema,
+  ENROLLMENT_FLOW,
+  MilestoneSchema,
+  OFFER_FLOW,
+  RecommendSchema,
+  SERVICE_FLOW,
+  ServiceSchema,
+  deliveryKindFor,
+  type ServiceType,
+} from '@bridge/shared';
+import type { AppEnv, Env, SessionUser } from '../env';
 import { HttpError, adminIndustries, body, hasRole, newId, requireRole } from '../lib/http';
 import {
   ENROLLMENT_SELECT,
   OFFER_SELECT,
-  getActiveNeed,
+  getActiveNeeds,
+  getDelivery,
   getEnrollment,
   getServiceDetail,
   listServices,
+  loadDeliveries,
   mapEnrollment,
   mapOffer,
   mapOutcome,
-  matchesFor,
+  matchesForNeeds,
 } from '../lib/repo';
 
 export const admin = new Hono<AppEnv>();
@@ -105,7 +119,8 @@ admin.get('/seekers', async (c) => {
        FROM users u
        JOIN user_roles r ON r.user_id = u.id AND r.role = 'seeker'
        JOIN profiles p ON p.user_id = u.id
-       LEFT JOIN seeker_needs n ON n.user_id = u.id AND n.active = 1
+       LEFT JOIN seeker_needs n ON n.id = (
+         SELECT id FROM seeker_needs WHERE user_id = u.id AND active = 1 ORDER BY horizon = 'short' DESC, created_at DESC LIMIT 1)
       WHERE ${s.sql}
       ORDER BY CASE n.urgency WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END, active, u.name`,
   )
@@ -128,9 +143,10 @@ admin.get('/seekers', async (c) => {
 admin.get('/seekers/:id/matches', async (c) => {
   const user = c.get('user')!;
   const seekerId = c.req.param('id');
-  const need = await getActiveNeed(c.env, seekerId);
+  const needs = await getActiveNeeds(c.env, seekerId);
+  const need = needs.short ?? needs.long;
   if (need && !hasRole(user, 'admin', need.industryId)) throw new HttpError(403, 'forbidden', 'Not an admin for this industry');
-  return c.json({ need, matches: need ? await matchesFor(c.env, need, seekerId) : [] });
+  return c.json({ need, needs, matches: await matchesForNeeds(c.env, needs, seekerId) });
 });
 
 /** A9 recommend: creates an enrollment in "recommended"; the seeker applies from their journey. */
@@ -141,8 +157,8 @@ admin.post('/recommendations', async (c) => {
   if (!service || service.status !== 'published') throw new HttpError(404, 'not_found', 'Service is not published');
   if (!hasRole(user, 'admin', service.industryId)) throw new HttpError(403, 'forbidden', 'Not an admin for this industry');
   if (service.myEnrollment) throw new HttpError(409, 'already_enrolled', 'Seeker is already linked to this service');
-  const need = await getActiveNeed(c.env, input.seekerId);
-  const fit = need ? (await matchesFor(c.env, need, input.seekerId)).find((m) => m.serviceId === service.id)?.score ?? null : null;
+  const matches = await matchesForNeeds(c.env, await getActiveNeeds(c.env, input.seekerId), input.seekerId);
+  const fit = matches.find((m) => m.serviceId === service.id)?.score ?? null;
   const id = newId('en');
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -163,10 +179,117 @@ admin.get('/enrollments', async (c) => {
   const where = [s.sql];
   const args = [...s.args];
   if (status) (where.push('e.status = ?'), args.push(status));
+  const service = c.req.query('service');
+  if (service) (where.push('e.service_id = ?'), args.push(service));
+  // A19 finalize queue: accepted or started, not yet placed in a batch or project.
+  if (c.req.query('unassigned') === '1') where.push("e.delivery_id IS NULL AND e.status IN ('accepted','in_progress')");
   const { results } = await c.env.DB.prepare(`${ENROLLMENT_SELECT} WHERE ${where.join(' AND ')} ORDER BY e.updated_at DESC LIMIT 200`)
     .bind(...args)
     .all();
   return c.json({ enrollments: results.map(mapEnrollment) });
+});
+
+// ── A19: finalize matches into training batches and projects (FL5) ─────────
+
+/** Places enrollments into a delivery. Only accepted or started, unplaced enrollments of the same service move. */
+async function placeEnrollments(env: Env, deliveryId: string, serviceId: string, enrollmentIds: string[]) {
+  if (enrollmentIds.length === 0) return;
+  const marks = enrollmentIds.map(() => '?').join(',');
+  const res = await env.DB.prepare(
+    `UPDATE enrollments SET delivery_id = ?, updated_at = datetime('now')
+      WHERE id IN (${marks}) AND service_id = ? AND delivery_id IS NULL AND status IN ('accepted','in_progress')`,
+  )
+    .bind(deliveryId, ...enrollmentIds, serviceId)
+    .run();
+  if (res.meta.changes !== enrollmentIds.length) {
+    throw new HttpError(409, 'not_placeable', 'Some recipients are not accepted for this service, or are already in a batch or project');
+  }
+}
+
+async function deliveryScope(env: Env, user: SessionUser, id: string) {
+  const d = await env.DB.prepare('SELECT service_id, industry_id, status FROM deliveries WHERE id = ?')
+    .bind(id)
+    .first<{ service_id: string; industry_id: string; status: string }>();
+  if (!d) throw new HttpError(404, 'not_found', 'Batch or project not found');
+  if (!hasRole(user, 'admin', d.industry_id)) throw new HttpError(403, 'forbidden', 'Not a facilitator for this industry');
+  if (d.status === 'completed' || d.status === 'cancelled') throw new HttpError(409, 'closed', `This batch or project is ${d.status}`);
+  return d;
+}
+
+admin.get('/deliveries', async (c) => {
+  const user = c.get('user')!;
+  const s = scope(user, 'd.industry_id');
+  const where = [s.sql];
+  const args: string[] = [...s.args];
+  const kind = c.req.query('kind');
+  if (kind) (where.push('d.kind = ?'), args.push(kind));
+  return c.json({ deliveries: await loadDeliveries(c.env, where.join(' AND '), args, true) });
+});
+
+/** Create a training batch (offerings) or a project (company listings) with its timeline and members. */
+admin.post('/deliveries', async (c) => {
+  const user = c.get('user')!;
+  const input = await body(c, DeliverySchema);
+  const sv = await c.env.DB.prepare('SELECT industry_id, service_type, status FROM services WHERE id = ?')
+    .bind(input.serviceId)
+    .first<{ industry_id: string; service_type: ServiceType; status: string }>();
+  if (!sv) throw new HttpError(404, 'not_found', 'Service not found');
+  if (!hasRole(user, 'admin', sv.industry_id)) throw new HttpError(403, 'forbidden', 'Not a facilitator for this industry');
+  if (!['published', 'enrollment_closed', 'in_delivery'].includes(sv.status)) {
+    throw new HttpError(409, 'not_live', 'Only a published service can run a batch or project');
+  }
+  const id = newId('dl');
+  const db = c.env.DB;
+  await db.batch([
+    db.prepare(
+      `INSERT INTO deliveries (id, service_id, industry_id, kind, title, starts_on, ends_on, notes, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(id, input.serviceId, sv.industry_id, deliveryKindFor(sv.service_type), input.title, input.startsOn, input.endsOn,
+      input.notes ?? null, DELIVERY_FLOW.initial, user.id),
+    ...(input.milestones ?? []).map((m, i) =>
+      db.prepare('INSERT INTO delivery_milestones (id, delivery_id, title, due_on, position) VALUES (?, ?, ?, ?, ?)').bind(
+        newId('ms'), id, m.title, m.dueOn, i,
+      ),
+    ),
+    db.prepare('INSERT INTO audit_log (actor_id, flow, entity_id, from_state, to_state) VALUES (?, ?, ?, NULL, ?)').bind(
+      user.id, DELIVERY_FLOW.id, id, DELIVERY_FLOW.initial,
+    ),
+  ]);
+  try {
+    await placeEnrollments(c.env, id, input.serviceId, input.enrollmentIds ?? []);
+  } catch (err) {
+    // Keep the create atomic from the caller's point of view: no empty batch left behind.
+    await db.batch([
+      db.prepare('DELETE FROM delivery_milestones WHERE delivery_id = ?').bind(id),
+      db.prepare('UPDATE enrollments SET delivery_id = NULL WHERE delivery_id = ?').bind(id),
+      db.prepare('DELETE FROM deliveries WHERE id = ?').bind(id),
+      db.prepare("DELETE FROM audit_log WHERE flow = 'delivery' AND entity_id = ?").bind(id),
+    ]);
+    throw err;
+  }
+  return c.json({ delivery: await getDelivery(c.env, id, true) }, 201);
+});
+
+admin.post('/deliveries/:id/members', async (c) => {
+  const user = c.get('user')!;
+  const id = c.req.param('id');
+  const d = await deliveryScope(c.env, user, id);
+  const { enrollmentIds } = await body(c, DeliveryMembersSchema);
+  await placeEnrollments(c.env, id, d.service_id, enrollmentIds);
+  return c.json({ delivery: await getDelivery(c.env, id, true) });
+});
+
+admin.post('/deliveries/:id/milestones', async (c) => {
+  const user = c.get('user')!;
+  const id = c.req.param('id');
+  await deliveryScope(c.env, user, id);
+  const m = await body(c, MilestoneSchema);
+  const n = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM delivery_milestones WHERE delivery_id = ?').bind(id).first<{ n: number }>();
+  if ((n?.n ?? 0) >= 20) throw new HttpError(409, 'limit', 'A timeline holds up to 20 milestones');
+  await c.env.DB.prepare('INSERT INTO delivery_milestones (id, delivery_id, title, due_on, position) VALUES (?, ?, ?, ?, ?)')
+    .bind(newId('ms'), id, m.title, m.dueOn, n?.n ?? 0)
+    .run();
+  return c.json({ delivery: await getDelivery(c.env, id, true) }, 201);
 });
 
 /** A14 outcomes to verify. */
@@ -205,19 +328,27 @@ admin.get('/reports/summary', async (c) => {
     return Object.fromEntries(results.map((r) => [r.status, r.n]));
   };
   const sv = scope(user, 'sv.industry_id');
-  const [offerStates, serviceStates, enrollmentStates, outcomeStates] = await Promise.all([
+  const d = scope(user, 'industry_id');
+  const [offerStates, serviceStates, enrollmentStates, outcomeStates, deliveryStates, finalize] = await Promise.all([
     byState(`SELECT status, COUNT(*) AS n FROM offers WHERE ${s.sql} GROUP BY status`, s.args),
     byState(`SELECT status, COUNT(*) AS n FROM services WHERE ${s.sql} GROUP BY status`, s.args),
     byState(`SELECT e.status, COUNT(*) AS n FROM enrollments e JOIN services sv ON sv.id = e.service_id WHERE ${sv.sql} GROUP BY e.status`, sv.args),
     byState(`SELECT o.status, COUNT(*) AS n FROM outcomes o JOIN profiles p ON p.user_id = o.seeker_id WHERE ${p.sql} GROUP BY o.status`, p.args),
+    byState(`SELECT status, COUNT(*) AS n FROM deliveries WHERE ${d.sql} GROUP BY status`, d.args),
+    q(
+      `SELECT COUNT(*) AS n FROM enrollments e JOIN services sv ON sv.id = e.service_id
+        WHERE e.delivery_id IS NULL AND e.status IN ('accepted','in_progress') AND ${sv.sql}`,
+      sv.args,
+    ),
   ]);
   return c.json({
-    pipeline: { offer: offerStates, service: serviceStates, enrollment: enrollmentStates, outcome: outcomeStates },
+    pipeline: { offer: offerStates, service: serviceStates, enrollment: enrollmentStates, outcome: outcomeStates, delivery: deliveryStates },
     providers: providers?.n ?? 0,
     seekers: seekers?.n ?? 0,
     publishedServices: published?.n ?? 0,
     enrollments: enrollments?.n ?? 0,
     verifiedOutcomes: verified?.n ?? 0,
     offersAwaitingReview: awaiting?.n ?? 0,
+    awaitingFinalize: finalize?.n ?? 0,
   });
 });

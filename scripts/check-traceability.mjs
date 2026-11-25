@@ -27,7 +27,7 @@ for (const line of features.split('\n')) {
   if (cells.length < 4 || !ID.test(cells[1] ?? '')) continue;
   status.set(cells[1], cells[cells.length - 2]);
 }
-for (const fl of ['FL1', 'FL2', 'FL3', 'FL4']) status.set(fl, 'Built');
+for (const fl of ['FL1', 'FL2', 'FL3', 'FL4', 'FL5']) status.set(fl, 'Built');
 
 const tags = new Map(); // id -> [files]
 const SKIP = new Set(['node_modules', 'dist', '.wrangler', '.expo', 'ios', 'android']);

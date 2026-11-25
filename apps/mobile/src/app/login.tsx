@@ -73,7 +73,7 @@ export default function LoginScreen() {
             <Input autoCapitalize="none" keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} placeholder="you@example.com" />
             <Button title="Email me a code" disabled={busy || !email.includes('@')} onPress={() => request()} />
             <ThemedText type="small" themeColor="textSubtle">{demo ? 'Demo mode: sample accounts sign in without a code.' : 'Sample accounts:'}</ThemedText>
-            {['bilal.chaudhry@example.com', 'mehwish.akhtar@example.com', 'samina.qadri@example.com', 'rizwan.khan@example.com'].map((a) => (
+            {['bilal.chaudhry@example.com', 'mehwish.akhtar@example.com', 'samina.qadri@example.com', 'rizwan.khan@example.com', 'junaid.malik@example.com'].map((a) => (
               <Button key={a} kind="subtle" title={a} disabled={busy} onPress={() => request(a)} />
             ))}
           </>

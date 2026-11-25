@@ -1,7 +1,7 @@
 /** Shared UI kit. Colours come only from theme tokens (U3). @feature U1 U3 U4 */
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
-import { SERVICE_TYPE_LABELS, SERVICE_TYPES, stateLabel, type ServiceSummary, type ServiceType } from '@bridge/shared';
+import { COST_MODEL_LABELS, SERVICE_TYPE_LABELS, SERVICE_TYPES, stateLabel, type ServiceSummary, type ServiceType } from '@bridge/shared';
 import { stagger, trackSpotlight, useCountUp } from '../lib/motion';
 
 // ── Lozenges ────────────────────────────────────────────────────────────────
@@ -12,6 +12,7 @@ const STATE_TONE: Record<string, 'success' | 'inprogress' | 'moved' | 'removed' 
   applied: 'moved', submitted: 'moved', pending_approval: 'moved', reported: 'moved', waitlisted: 'moved',
   rejected: 'removed', declined: 'removed', dropped: 'removed',
   recommended: 'new', high: 'removed', medium: 'moved', low: 'default',
+  planned: 'new', cancelled: 'removed',
 };
 export const toneOf = (status: string) => STATE_TONE[status] ?? 'default';
 
@@ -116,9 +117,14 @@ const TYPE_ICON: Record<ServiceType, string> = {
   mock_interview: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3M19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
   workshop: 'M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z',
   program: 'M12 2l10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5',
+  franchise: 'M3 9l1.5-5h15L21 9M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5',
 };
 
-export const typeHue = (t: ServiceType) => `var(--t-${SERVICE_TYPES.indexOf(t) + 1})`;
+/**
+ * Eight validated identity hues (ADR-014). The ninth type, franchise, shares the job-opening hue:
+ * both are company listings (ADR-015), and a hue never appears without its label and icon.
+ */
+export const typeHue = (t: ServiceType) => `var(--t-${(t === 'franchise' ? SERVICE_TYPES.indexOf('job_opening') : SERVICE_TYPES.indexOf(t)) + 1})`;
 
 export function Icon({ d, className = 'h-4 w-4', style }: { d: string; className?: string; style?: CSSProperties }) {
   return (
@@ -155,7 +161,8 @@ function CostPill({ s }: { s: ServiceSummary }) {
   if (s.costModel === 'paid_gig') return <span className="rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold text-sun-700">{s.budget}</span>;
   if (s.costModel === 'salaried') return <span className="lz-inprogress rounded-full px-2 py-0.5 text-xs font-semibold">Full-time role</span>;
   if (s.costModel === 'free') return <span className="lz-success rounded-full px-2 py-0.5 text-xs font-semibold">Free</span>;
-  return <span className="chip">{stateLabel(s.costModel)}</span>;
+  if (s.costModel === 'investment') return <span className="lz-new rounded-full px-2 py-0.5 text-xs font-semibold">Franchise</span>;
+  return <span className="chip">{COST_MODEL_LABELS[s.costModel]}</span>;
 }
 
 export function ServiceCard({ service: s, skillNames, index = 0 }: { service: ServiceSummary; skillNames: Record<string, string>; index?: number }) {
@@ -269,4 +276,12 @@ export const ICONS = {
   globe: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   route: 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4M6 15V9a4 4 0 0 1 4-4h6M18 9v6a4 4 0 0 1-4 4H8',
+  gift: 'M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7',
+  hand: 'M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-3a2 2 0 0 0-4 0',
+  calendar: 'M3 6h18v15H3zM16 3v6M8 3v6M3 11h18',
+  building: 'M3 21h18M5 21V5l7-3v19M19 21V9l-7-3M9 9h.01M9 13h.01M9 17h.01M15 13h.01M15 17h.01',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
+  flag: 'M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1',
+  trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
 };

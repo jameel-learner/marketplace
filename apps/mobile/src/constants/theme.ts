@@ -58,6 +58,7 @@ export const STATE_TONE: Record<string, keyof typeof LozengeTones> = {
   applied: 'moved', submitted: 'moved', pending_approval: 'moved', reported: 'moved', waitlisted: 'moved',
   rejected: 'removed', declined: 'removed', dropped: 'removed',
   recommended: 'new', draft: 'default', archived: 'default', enrollment_closed: 'default',
+  planned: 'new', cancelled: 'removed',
 };
 
 export const Fonts = Platform.select({

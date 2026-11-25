@@ -6,8 +6,10 @@
 
 ## ▶ Resume here
 
-**Current phase:** Phase 1 (MVP, IT coordinated loop). Slices 1.1–1.5 are done.
-**Next task:** 1.6 Mobile seeker parity, then 1.7 API integration tests.
+**Current phase:** Phase 1 (MVP, IT coordinated loop). Slices 1.1–1.5 and 1.5b (flowchart alignment) are done.
+**Structure:** the app follows the agreed marketplace flowchart (FEATURES.md §1, ADR-015): Donor / Recipient / Facilitator pages, training batches and projects with timelines (FL5).
+**Next task:** 1.6 Mobile recipient parity (needs per horizon, portfolio), then 1.7 API integration tests (cover the 22 smoke checks listed in Session 6).
+**Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
 **Blocked on the owner:** real-address sign-in needs the `SMTP_PASS` secret (Gmail App Password, DEPLOYMENT.md B4a). `SMTP_USER` and `DEMO_INBOX` are already set.
@@ -48,7 +50,8 @@ Cloudflare free tier.
 - [x] 1.4 Provider (web): offers, submit, co-design thread, approve/send back services. Features: P3 P4 P5 P8
 - [x] 1.5 Coordinator console (web): inbox, transitions, service builder, publish, triage, matches + recommend, enrollments, outcome verification, summary. Features: A1 A2 A3 A6 A7 A8 A9 A11 A14 A17
 - [x] 1.5a Confluence-style UI on web and mobile. Features: U1
-- [ ] 1.6 Mobile seeker parity: intake form, outcome report, pull-to-refresh, empty states. Features: S2 S13
+- [x] 1.5b Align to the marketplace flowchart: landing "Who are you?", donor page (profile, offerings with cost, company listings incl. franchises), recipient page (personal details, portfolio, short/long-term needs), facilitator finalize into training batches and projects with timelines. Features: P14 P15 S16 S17 A19 U6 FL5
+- [ ] 1.6 Mobile recipient parity: intake form per horizon, portfolio, outcome report, pull-to-refresh, empty states. Features: S2 S13 S16 S17
 - [ ] 1.7 API integration tests with `@cloudflare/vitest-pool-workers` (auth, each flow, permissions); add to `pnpm verify`.
 - [ ] 1.8 Launch hardening: rate-limit rule on `/api/auth/*`, profile edit UI, privacy controls, conduct/report, anti-exploitation checks on gigs. Features: P2 S15 T3 T4 T5
 - [ ] 1.9 Email notifications on key transitions (recommended, accepted/waitlisted, service published, outcome verified). Features: A15 N1 N2
@@ -87,6 +90,7 @@ The summary is below; full reasoning is in [DECISIONS.md](DECISIONS.md).
 - FL1 gained a `draft` state and FL2 an explicit `approved` state, so provider sign-off is a recorded step (FEATURES changelog 2026-11-20).
 - Mobile is seeker-focused; provider and admin work stay on web (ADR-007).
 - Confluence-style design with Bridge's own branding (ADR-008).
+- The agreed flowchart drives the structure; UI says Donor / Recipient / Facilitator while codes stay provider / seeker / admin; batches and projects are one `deliveries` entity with flow FL5 (ADR-015).
 - pnpm isolated installs, build scripts allowed for esbuild/workerd (ADR-010).
 
 ## Open questions (owner to decide)
@@ -197,3 +201,32 @@ Technical:
 - **Verified in Chrome (local):** home (light and dark), services track page with card hover, Bilal's journey with
   rings, command palette search, coordinator overview with pipelines (dark and light). No console errors checked
   this session. Mobile is unchanged: it already follows the OS theme.
+
+### 2026-11-25: Session 6 (aligned to the marketplace flowchart)
+
+- **Input:** the team's finalised flowchart (landing "Who are you?" → donor / recipient pages → facilitators → training
+  batches and projects, each with a timeline). Recorded in FEATURES.md §1 and ADR-015.
+- **Schema:** migration `0002_flowchart.sql` (additive): offer cost and company, profile organisation, need horizon,
+  `portfolio_items`, `deliveries` + `delivery_milestones`, `enrollments.delivery_id`.
+- **Shared:** `ROLE_LABELS`, `OFFERING_TYPES` / `LISTING_TYPES`, `franchise` type, cost models per family,
+  need horizons, a "Start my own business" goal, portfolio kinds, flow **FL5** (`DELIVERY_FLOW`). 14 unit tests.
+- **API:** portfolio CRUD, needs per horizon, merged matching with a `horizon` per match, offer family/cost validation,
+  `/deliveries/mine`, milestone toggle, facilitator finalize endpoints, FL5 in the generic transition endpoint,
+  triage fixed to one row per recipient, report gains the FL5 pipeline and `awaitingFinalize`, public stats gain
+  offerings / listings / batches / projects.
+- **Web:** new pages `/donor`, `/recipient`, `/facilitate` (old URLs redirect); landing choice carried through sign-in
+  and onboarding; live flowchart on the home page; shared timeline card (`components/Delivery.tsx`).
+- **Mobile:** tab renamed "Recipient"; shows both needs, matches with horizon, batches and projects with progress.
+- **Data:** `seed-3-flowchart.sql` (additive): costs and companies, 3 franchises (2 live), 7 long-term needs,
+  11 portfolio items, 13 batches/projects with 46 milestones.
+- **Bug caught in testing:** the ISO-date regex lost its backslashes when written by a script, so every timeline was
+  refused. Fixed and covered by a new unit test.
+- **Verified:** `pnpm verify` (typecheck all packages, 14 tests, traceability: 85 features, 5 flows match). Local API
+  smoke test, 22 checks (needs per horizon, portfolio, permissions, family/cost rules, finalize, duplicate placement,
+  date validation, FL5 moves, milestone toggle, report, triage). Chrome (local): landing + flowchart, recipient
+  sign-in via "Who are you?", recipient page, donor page (listings, project timelines), facilitator overview and
+  finalize from the UI, dark mode; no console errors.
+- **Not verified:** production (not deployed this session), mobile on a device or EAS build, the edit forms for
+  personal details and donor profile (rendered, not submitted), adding a milestone from the UI.
+- **Known gaps:** two milestones on the same day draw on top of each other on the timeline; donors cannot yet see a
+  recipient's portfolio (A10 shortlist).

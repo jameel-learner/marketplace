@@ -1,14 +1,14 @@
-/** Web route map. Keep in sync with docs/ARCHITECTURE.md "Web routes". */
-import { createBrowserRouter } from 'react-router';
+/** Web route map, following the marketplace flowchart (@feature U6). Keep in sync with docs/ARCHITECTURE.md "Web routes". */
+import { createBrowserRouter, Navigate } from 'react-router';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/Home';
 import { ServicesPage } from './pages/Services';
 import { ServiceDetailPage } from './pages/ServiceDetail';
 import { LoginPage } from './pages/Login';
 import { OnboardingPage } from './pages/Onboarding';
-import { JourneyPage } from './pages/Journey';
-import { ProviderPage } from './pages/Provider';
-import { AdminPage } from './pages/Admin';
+import { RecipientPage } from './pages/Recipient';
+import { DonorPage } from './pages/Donor';
+import { FacilitatorPage } from './pages/Facilitator';
 import { NotFoundPage } from './pages/NotFound';
 
 export const router = createBrowserRouter([
@@ -20,9 +20,13 @@ export const router = createBrowserRouter([
       { path: '/services/:id', element: <ServiceDetailPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/onboarding', element: <OnboardingPage /> },
-      { path: '/journey', element: <JourneyPage /> },
-      { path: '/provider', element: <ProviderPage /> },
-      { path: '/admin', element: <AdminPage /> },
+      { path: '/recipient', element: <RecipientPage /> },
+      { path: '/donor', element: <DonorPage /> },
+      { path: '/facilitate', element: <FacilitatorPage /> },
+      // Earlier URLs keep working (ADR-015).
+      { path: '/journey', element: <Navigate to="/recipient" replace /> },
+      { path: '/provider', element: <Navigate to="/donor" replace /> },
+      { path: '/admin', element: <Navigate to="/facilitate" replace /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

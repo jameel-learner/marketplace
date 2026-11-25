@@ -5,6 +5,7 @@
  * Every route here is listed in docs/ARCHITECTURE.md (Route map).
  */
 import type {
+  Delivery,
   Enrollment,
   Industry,
   Journey,
@@ -14,6 +15,7 @@ import type {
   Offer,
   OfferComment,
   Outcome,
+  PortfolioItem,
   ReportSummary,
   SeekerNeed,
   SeekerTriageRow,
@@ -22,9 +24,12 @@ import type {
   Taxonomy,
 } from './types';
 import type {
+  DeliveryInput,
+  MilestoneInput,
   OfferInput,
   Onboarding,
   OutcomeInput,
+  PortfolioItemInput,
   ProfileInput,
   RecommendInput,
   SeekerNeedInput,
@@ -105,6 +110,15 @@ export function createApiClient(opts: ApiClientOptions) {
     journey: () => request<Journey>('GET', '/me/journey'),
     recommendations: () => request<{ matches: Match[] }>('GET', '/me/recommendations'),
     reportOutcome: (input: OutcomeInput) => request<{ outcome: Outcome }>('POST', '/me/outcomes', input),
+    // Recipient portfolio (S16)
+    portfolio: () => request<{ items: PortfolioItem[] }>('GET', '/me/portfolio'),
+    addPortfolioItem: (input: PortfolioItemInput) => request<{ item: PortfolioItem }>('POST', '/me/portfolio', input),
+    removePortfolioItem: (id: string) => request<{ ok: true }>('DELETE', `/me/portfolio/${id}`),
+
+    // Training batches and projects (A19, FL5): mine as recipient or delivering donor
+    myDeliveries: () => request<{ deliveries: Delivery[] }>('GET', '/deliveries/mine'),
+    toggleMilestone: (deliveryId: string, milestoneId: string) =>
+      request<{ delivery: Delivery }>('POST', `/deliveries/${deliveryId}/milestones/${milestoneId}/toggle`),
 
     // Catalogue (S5, C2)
     stats: () => request<MarketplaceStats>('GET', '/stats'),
@@ -125,11 +139,11 @@ export function createApiClient(opts: ApiClientOptions) {
     addOfferComment: (offerId: string, body: string) =>
       request<{ comment: OfferComment }>('POST', `/offers/${offerId}/comments`, { body }),
 
-    // Any flow transition (FL1-FL4), authorised by flows.ts
+    // Any flow transition (FL1-FL5), authorised by flows.ts
     transition: (flow: FlowId, id: string, to: string, note?: string) =>
       request<{ id: string; status: string }>('POST', `/flows/${flow}/${id}/transition`, { to, note }),
 
-    // Admin (A1, A3, A7, A9, A11, A14, A17)
+    // Facilitator console (A1, A3, A7, A9, A11, A14, A17, A19)
     adminOffers: (status?: string) => request<{ offers: Offer[] }>('GET', `/admin/offers${qs({ status })}`),
     adminServices: (status?: string) =>
       request<{ services: ServiceSummary[] }>('GET', `/admin/services${qs({ status })}`),
@@ -137,11 +151,20 @@ export function createApiClient(opts: ApiClientOptions) {
       request<{ service: ServiceDetail }>('POST', '/admin/services', input),
     adminSeekers: () => request<{ seekers: SeekerTriageRow[] }>('GET', '/admin/seekers'),
     adminSeekerMatches: (seekerId: string) =>
-      request<{ need: SeekerNeed | null; matches: Match[] }>('GET', `/admin/seekers/${seekerId}/matches`),
+      request<{ need: SeekerNeed | null; needs: Journey['needs']; matches: Match[] }>('GET', `/admin/seekers/${seekerId}/matches`),
     adminRecommend: (input: RecommendInput) =>
       request<{ enrollment: Enrollment }>('POST', '/admin/recommendations', input),
-    adminEnrollments: (status?: string) =>
-      request<{ enrollments: Enrollment[] }>('GET', `/admin/enrollments${qs({ status })}`),
+    adminEnrollments: (status?: string, opts: { serviceId?: string; unassigned?: boolean } = {}) =>
+      request<{ enrollments: Enrollment[] }>(
+        'GET',
+        `/admin/enrollments${qs({ status, service: opts.serviceId, unassigned: opts.unassigned ? '1' : undefined })}`,
+      ),
+    adminDeliveries: (kind?: string) => request<{ deliveries: Delivery[] }>('GET', `/admin/deliveries${qs({ kind })}`),
+    adminCreateDelivery: (input: DeliveryInput) => request<{ delivery: Delivery }>('POST', '/admin/deliveries', input),
+    adminAddDeliveryMembers: (deliveryId: string, enrollmentIds: string[]) =>
+      request<{ delivery: Delivery }>('POST', `/admin/deliveries/${deliveryId}/members`, { enrollmentIds }),
+    adminAddMilestone: (deliveryId: string, input: MilestoneInput) =>
+      request<{ delivery: Delivery }>('POST', `/admin/deliveries/${deliveryId}/milestones`, input),
     adminOutcomes: (status?: string) =>
       request<{ outcomes: Outcome[] }>('GET', `/admin/outcomes${qs({ status })}`),
     adminReport: () => request<ReportSummary>('GET', '/admin/reports/summary'),

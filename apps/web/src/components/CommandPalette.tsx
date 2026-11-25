@@ -44,10 +44,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     const pages: Item[] = [
       { id: 'p-home', label: 'Overview', hint: 'Page', to: '/', icon: ICONS.home },
       { id: 'p-services', label: 'All services', hint: 'Page', to: '/services', icon: ICONS.services },
-      ...(roles.includes('seeker') ? [{ id: 'p-journey', label: 'My journey', hint: 'Page', to: '/journey', icon: ICONS.journey }] : []),
-      ...(roles.includes('provider') ? [{ id: 'p-provider', label: 'Provide: my offers', hint: 'Page', to: '/provider', icon: ICONS.provide }] : []),
+      ...(roles.includes('seeker') ? [{ id: 'p-recipient', label: 'Recipient page', hint: 'Details, portfolio, needs, batches and projects', to: '/recipient', icon: ICONS.hand }] : []),
+      ...(roles.includes('provider') ? [{ id: 'p-donor', label: 'Donor page', hint: 'Offerings and company listings', to: '/donor', icon: ICONS.gift }] : []),
       ...(roles.includes('admin') || roles.includes('super_admin')
-        ? [{ id: 'p-admin', label: 'Coordinator console', hint: 'Page', to: '/admin', icon: ICONS.coordinate }]
+        ? [{ id: 'p-facilitate', label: 'Facilitator console', hint: 'Match, then finalize batches and projects', to: '/facilitate', icon: ICONS.coordinate }]
         : []),
       ...(!me ? [{ id: 'p-login', label: 'Sign in', hint: 'Page', to: '/login', icon: ICONS.lock }] : []),
       ...TRACKS.map((t) => ({ id: `t-${t.id}`, label: `${t.label} track`, hint: t.blurb, to: `/services?track=${t.id}`, icon: ICONS.route })),

@@ -49,10 +49,11 @@ export interface MatchResult {
 
 /** How well each service type serves each goal (0-1). */
 const GOAL_FIT: Record<GoalType, Partial<Record<ServiceType, number>>> = {
-  job: { job_opening: 1, mock_interview: 0.9, career_coaching: 0.8, program: 0.8, training: 0.5, workshop: 0.4, mentoring: 0.6, freelance_project: 0.5 },
-  upskill: { training: 1, program: 0.9, workshop: 0.8, mentoring: 0.8, freelance_project: 0.3, mock_interview: 0.2, career_coaching: 0.3, job_opening: 0.2 },
-  switch: { program: 1, training: 0.9, mentoring: 0.8, workshop: 0.7, career_coaching: 0.7, freelance_project: 0.6, mock_interview: 0.5, job_opening: 0.5 },
-  freelance: { freelance_project: 1, mentoring: 0.5, training: 0.4, workshop: 0.4, program: 0.4, career_coaching: 0.3, mock_interview: 0.2, job_opening: 0.3 },
+  job: { job_opening: 1, mock_interview: 0.9, career_coaching: 0.8, program: 0.8, training: 0.5, workshop: 0.4, mentoring: 0.6, freelance_project: 0.5, franchise: 0.2 },
+  upskill: { training: 1, program: 0.9, workshop: 0.8, mentoring: 0.8, freelance_project: 0.3, mock_interview: 0.2, career_coaching: 0.3, job_opening: 0.2, franchise: 0.1 },
+  switch: { program: 1, training: 0.9, mentoring: 0.8, workshop: 0.7, career_coaching: 0.7, freelance_project: 0.6, mock_interview: 0.5, job_opening: 0.5, franchise: 0.4 },
+  freelance: { freelance_project: 1, mentoring: 0.5, training: 0.4, workshop: 0.4, program: 0.4, career_coaching: 0.3, mock_interview: 0.2, job_opening: 0.3, franchise: 0.5 },
+  business: { franchise: 1, mentoring: 0.7, freelance_project: 0.6, program: 0.6, training: 0.5, workshop: 0.5, career_coaching: 0.4, job_opening: 0.1, mock_interview: 0.1 },
 };
 
 const SCHEDULE_WORDS: Record<Schedule, string> = {
@@ -110,7 +111,7 @@ export function scoreMatch(
 
   const providerQuality = s.providerRating === null ? 0.6 : Math.min(1, s.providerRating / 5);
   if (s.providerRating !== null && s.providerRating >= 4.7) {
-    reasons.push(`Highly rated provider (${s.providerRating.toFixed(1)})`);
+    reasons.push(`Highly rated donor (${s.providerRating.toFixed(1)})`);
   }
 
   const total =

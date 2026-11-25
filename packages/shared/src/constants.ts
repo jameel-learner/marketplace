@@ -6,6 +6,16 @@
 
 export const ROLES = ['seeker', 'provider', 'admin', 'super_admin'] as const;
 export type Role = (typeof ROLES)[number];
+/**
+ * What each role is called in the UI, from the marketplace flowchart (ADR-015).
+ * Role codes, flow actors and database values keep their original names.
+ */
+export const ROLE_LABELS: Record<Role, string> = {
+  seeker: 'Recipient',
+  provider: 'Donor',
+  admin: 'Facilitator',
+  super_admin: 'Super admin',
+};
 /** Roles a user may pick for themselves during onboarding. */
 export const SELF_SERVE_ROLES = ['seeker', 'provider'] as const;
 
@@ -18,6 +28,7 @@ export const SERVICE_TYPES = [
   'mock_interview',
   'workshop',
   'program',
+  'franchise',
 ] as const;
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 
@@ -30,18 +41,53 @@ export const SERVICE_TYPE_LABELS: Record<ServiceType, string> = {
   mock_interview: 'Mock interview',
   workshop: 'Workshop',
   program: 'Program',
+  franchise: 'Franchise',
+};
+
+/**
+ * The donor page has two families (flowchart): Offerings (training modules and other
+ * help, with a cost) and Company listings (job opportunities, gigs, franchises).
+ */
+export const OFFERING_TYPES = ['training', 'workshop', 'program', 'mentoring', 'career_coaching', 'mock_interview'] as const satisfies readonly ServiceType[];
+export const LISTING_TYPES = ['job_opening', 'freelance_project', 'franchise'] as const satisfies readonly ServiceType[];
+export type OfferFamily = 'offering' | 'listing';
+export function familyOf(type: ServiceType): OfferFamily {
+  return (LISTING_TYPES as readonly ServiceType[]).includes(type) ? 'listing' : 'offering';
+}
+
+/** What facilitators finalize matches into (A19): offerings run as batches, listings as projects. */
+export const DELIVERY_KINDS = ['batch', 'project'] as const;
+export type DeliveryKind = (typeof DELIVERY_KINDS)[number];
+export const DELIVERY_KIND_LABELS: Record<DeliveryKind, string> = { batch: 'Training batch', project: 'Project' };
+export const deliveryKindFor = (type: ServiceType): DeliveryKind => (familyOf(type) === 'listing' ? 'project' : 'batch');
+
+/** A recipient keeps one active need per horizon (S17). */
+export const NEED_HORIZONS = ['short', 'long'] as const;
+export type NeedHorizon = (typeof NEED_HORIZONS)[number];
+export const NEED_HORIZON_LABELS: Record<NeedHorizon, string> = { short: 'Short term', long: 'Long term' };
+
+/** Recipient portfolio (S16). */
+export const PORTFOLIO_KINDS = ['project', 'certificate', 'work', 'publication', 'link'] as const;
+export type PortfolioKind = (typeof PORTFOLIO_KINDS)[number];
+export const PORTFOLIO_KIND_LABELS: Record<PortfolioKind, string> = {
+  project: 'Project',
+  certificate: 'Certificate',
+  work: 'Work sample',
+  publication: 'Publication',
+  link: 'Link',
 };
 
 /** Service types that bring income: boosted for urgent seekers (M1). */
 export const INCOME_SERVICE_TYPES: readonly ServiceType[] = ['job_opening', 'freelance_project'];
 
-export const GOAL_TYPES = ['job', 'upskill', 'switch', 'freelance'] as const;
+export const GOAL_TYPES = ['job', 'upskill', 'switch', 'freelance', 'business'] as const;
 export type GoalType = (typeof GOAL_TYPES)[number];
 export const GOAL_TYPE_LABELS: Record<GoalType, string> = {
   job: 'Find a job',
   upskill: 'Upskill in my domain',
   switch: 'Switch domain',
   freelance: 'Find freelance work',
+  business: 'Start my own business',
 };
 
 export const SEEKER_STATUSES = [
@@ -77,8 +123,21 @@ export type Schedule = (typeof SCHEDULES)[number];
 export const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const COST_MODELS = ['free', 'stipend', 'paid_gig', 'salaried'] as const;
+export const COST_MODELS = ['free', 'fee', 'stipend', 'paid_gig', 'salaried', 'investment'] as const;
 export type CostModel = (typeof COST_MODELS)[number];
+export const COST_MODEL_LABELS: Record<CostModel, string> = {
+  free: 'Free',
+  fee: 'Fee',
+  stipend: 'Stipend',
+  paid_gig: 'Paid gig',
+  salaried: 'Salaried role',
+  investment: 'Franchise investment',
+};
+/** Cost models that make sense for each donor family. */
+export const COST_MODELS_BY_FAMILY: Record<OfferFamily, readonly CostModel[]> = {
+  offering: ['free', 'fee', 'stipend'],
+  listing: ['salaried', 'paid_gig', 'investment'],
+};
 
 export const OUTCOME_KINDS = ['hired', 'gig_completed', 'certified', 'skill_verified'] as const;
 export type OutcomeKind = (typeof OUTCOME_KINDS)[number];

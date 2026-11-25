@@ -1,10 +1,13 @@
 /** D1 queries and row -> DTO mappers. Routes stay thin; SQL lives here. */
 import {
+  NEED_HORIZONS,
   rankServices,
+  type Delivery,
   type Enrollment,
   type IndustryConfig,
   type Match,
   type Me,
+  type NeedHorizon,
   type Offer,
   type Outcome,
   type Role,
@@ -158,6 +161,7 @@ export async function getMe(env: Env, userId: string): Promise<Me | null> {
       providerType: (u.provider_type ?? null) as Me['profile']['providerType'],
       survivalStory: str(u.survival_story),
       weeklyHours: num(u.weekly_hours),
+      organisation: str(u.organisation),
       verified: Number(u.verified ?? 0) === 1,
     },
   };
@@ -169,6 +173,7 @@ export function mapNeed(r: Row): SeekerNeed {
   return {
     id: String(r.id),
     industryId: String(r.industry_id),
+    horizon: (r.horizon === 'long' ? 'long' : 'short') as NeedHorizon,
     goalType: r.goal_type as SeekerNeed['goalType'],
     targetRoleId: str(r.target_role_id),
     targetSkillIds: json<string[]>(r.target_skills, []),
@@ -181,13 +186,25 @@ export function mapNeed(r: Row): SeekerNeed {
   };
 }
 
-export async function getActiveNeed(env: Env, userId: string): Promise<SeekerNeed | null> {
-  const r = await env.DB.prepare(
-    'SELECT * FROM seeker_needs WHERE user_id = ? AND active = 1 ORDER BY created_at DESC LIMIT 1',
+/** S17: the active short-term and long-term needs of a recipient. */
+export async function getActiveNeeds(env: Env, userId: string): Promise<Record<NeedHorizon, SeekerNeed | null>> {
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM seeker_needs WHERE user_id = ? AND active = 1 ORDER BY created_at DESC LIMIT 10',
   )
     .bind(userId)
-    .first<Row>();
-  return r ? mapNeed(r) : null;
+    .all<Row>();
+  const out: Record<NeedHorizon, SeekerNeed | null> = { short: null, long: null };
+  for (const r of results) {
+    const n = mapNeed(r);
+    out[n.horizon] ??= n;
+  }
+  return out;
+}
+
+/** The need that drives urgency and triage: short term first, else long term. */
+export async function getActiveNeed(env: Env, userId: string): Promise<SeekerNeed | null> {
+  const needs = await getActiveNeeds(env, userId);
+  return needs.short ?? needs.long;
 }
 
 export const ENROLLMENT_SELECT = `
@@ -207,6 +224,7 @@ export function mapEnrollment(r: Row): Enrollment {
     status: r.status as Enrollment['status'],
     fitScore: num(r.fit_score),
     adminNote: str(r.admin_note),
+    deliveryId: str(r.delivery_id),
     updatedAt: String(r.updated_at),
   };
 }
@@ -244,10 +262,75 @@ export function mapOffer(r: Row): Offer {
     capacity: num(r.capacity),
     mode: r.mode as Offer['mode'],
     availability: str(r.availability),
+    costModel: (r.cost_model ?? 'free') as Offer['costModel'],
+    costNote: str(r.cost_note),
+    company: str(r.company),
     status: r.status as Offer['status'],
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
   };
+}
+
+// ── Training batches and projects (A19, FL5) ────────────────────────────────
+
+export const DELIVERY_SELECT = `
+  SELECT d.*, s.title AS service_title, s.service_type,
+    (SELECT COUNT(*) FROM enrollments e WHERE e.delivery_id = d.id) AS member_count,
+    (SELECT group_concat(u.name, '|') FROM service_providers sp JOIN users u ON u.id = sp.user_id WHERE sp.service_id = d.service_id) AS donor_names
+  FROM deliveries d JOIN services s ON s.id = d.service_id`;
+
+/**
+ * Loads deliveries with their milestones (and members when `withMembers`).
+ * Three queries in total, whatever the number of deliveries (free-tier friendly).
+ */
+export async function loadDeliveries(env: Env, where: string, args: unknown[], withMembers: boolean | ((r: Row) => boolean)): Promise<Delivery[]> {
+  const { results } = await env.DB.prepare(`${DELIVERY_SELECT} WHERE ${where} ORDER BY d.starts_on DESC LIMIT 100`)
+    .bind(...args)
+    .all<Row>();
+  if (results.length === 0) return [];
+  const ids = results.map((r) => String(r.id));
+  const marks = ids.map(() => '?').join(',');
+  const [ms, members] = await Promise.all([
+    env.DB.prepare(`SELECT * FROM delivery_milestones WHERE delivery_id IN (${marks}) ORDER BY due_on, position`).bind(...ids).all<Row>(),
+    env.DB.prepare(
+      `SELECT e.id, e.seeker_id, e.delivery_id, u.name FROM enrollments e JOIN users u ON u.id = e.seeker_id
+        WHERE e.delivery_id IN (${marks}) ORDER BY u.name`,
+    )
+      .bind(...ids)
+      .all<Row>(),
+  ]);
+  return results.map((r) => {
+    const id = String(r.id);
+    const show = typeof withMembers === 'function' ? withMembers(r) : withMembers;
+    return {
+      id,
+      serviceId: String(r.service_id),
+      serviceTitle: String(r.service_title),
+      serviceType: r.service_type as Delivery['serviceType'],
+      industryId: String(r.industry_id),
+      kind: r.kind === 'project' ? 'project' : 'batch',
+      title: String(r.title),
+      startsOn: String(r.starts_on),
+      endsOn: String(r.ends_on),
+      notes: str(r.notes),
+      status: r.status as Delivery['status'],
+      milestones: ms.results
+        .filter((m) => m.delivery_id === id)
+        .map((m) => ({ id: String(m.id), title: String(m.title), dueOn: String(m.due_on), doneAt: str(m.done_at) })),
+      memberCount: Number(r.member_count ?? 0),
+      members: show
+        ? members.results
+            .filter((m) => m.delivery_id === id)
+            .map((m) => ({ enrollmentId: String(m.id), seekerId: String(m.seeker_id), name: str(m.name) }))
+        : null,
+      donorNames: r.donor_names ? String(r.donor_names).split('|') : [],
+    };
+  });
+}
+
+export async function getDelivery(env: Env, id: string, withMembers: boolean): Promise<Delivery | null> {
+  const [d] = await loadDeliveries(env, 'd.id = ?', [id], withMembers);
+  return d ?? null;
 }
 
 // ── Matching (M1) ───────────────────────────────────────────────────────────
@@ -267,6 +350,23 @@ export async function matchesFor(env: Env, need: SeekerNeed, seekerId: string): 
   const byId = new Map(candidates.map((s) => [s.id, s]));
   return ranked.map((m) => {
     const s = byId.get(m.serviceId)!;
-    return { serviceId: s.id, title: s.title, serviceType: s.serviceType, score: m.score, reasons: m.reasons };
+    return { serviceId: s.id, title: s.title, serviceType: s.serviceType, score: m.score, reasons: m.reasons, horizon: need.horizon };
   });
+}
+
+/**
+ * S17: rank against every active need (short and long term). A service that fits
+ * both keeps its best score and the horizon it fits best.
+ */
+export async function matchesForNeeds(env: Env, needs: Record<NeedHorizon, SeekerNeed | null>, seekerId: string): Promise<Match[]> {
+  const best = new Map<string, Match>();
+  for (const h of NEED_HORIZONS) {
+    const need = needs[h];
+    if (!need) continue;
+    for (const m of await matchesFor(env, need, seekerId)) {
+      const prev = best.get(m.serviceId);
+      if (!prev || m.score > prev.score) best.set(m.serviceId, m);
+    }
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score);
 }

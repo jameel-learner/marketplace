@@ -19,6 +19,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 012 | 2026-11-20 | Sample data split into a core seed and scenario packs; reseed by wipe + reload | Accepted |
 | 013 | 2026-11-20 | Temporary one-click demo login for sample accounts (T6) | Accepted (temporary) |
 | 014 | 2026-11-20 | Token-based theming, a validated categorical palette for service types, motion that respects reduced-motion | Accepted |
+| 015 | 2026-11-25 | Structure the app on the agreed marketplace flowchart (donor / recipient / facilitator, batches and projects) | Accepted |
 
 ---
 
@@ -112,3 +113,23 @@ corporate and robust.
   always printed; lozenges carry text.
 - **"Robust" is shown with real data:** the home-page engineering strip and the coordinator pipeline view are computed
   from `flows.ts` and live counts, not copywriting.
+
+### ADR-015 Structure the app on the agreed marketplace flowchart
+The team agreed a flowchart for the marketplace: a landing page asking "Who are you?"; a donor page (details and
+profile, Offerings with cost, Company listings including franchises); a recipient page (personal details, portfolio,
+short-term and long-term needs); facilitators who match and finalize; and two outcomes, training batches and projects
+to execute, each with its own timeline.
+- **Names in the UI, codes unchanged.** The UI says Donor, Recipient and Facilitator (`ROLE_LABELS`). Role codes,
+  flow actors and database values stay `provider`, `seeker` and `admin`. Renaming them would rewrite every flow
+  table, the audit history and live sessions for no user benefit. Old URLs redirect.
+- **Two donor families, derived from the service type.** `OFFERING_TYPES` and `LISTING_TYPES` split the existing
+  types; `franchise` is a new listing type. The cost model must suit the family (validated in the API).
+- **Franchise shares the job-opening hue.** The validated categorical palette has 8 slots (ADR-014) and a 9th hue is
+  never generated. Both are company listings, and the hue never appears without its label and icon.
+- **Batches and projects are one entity (`deliveries`, flow FL5)**, with `kind` derived from the service type, so
+  the timeline, permissions and audit are written once. Enrollments point at the delivery they were finalized into.
+  Recipients see their batch without other members' names (dignity and privacy principle).
+- **Needs have a horizon** rather than a second table. Matching ranks against both needs and keeps each service's
+  best score, labelled with the horizon it serves. A "Start my own business" goal makes franchises rank for the people
+  they are meant for.
+- **Additive migration (0002) and an additive seed pack (3)**, so production can be upgraded without a wipe.

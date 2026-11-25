@@ -105,14 +105,15 @@ also produces a static web build that could be hosted on Cloudflare Pages if eve
    (`flow = auth`). The sign-in screens read `GET /api/auth/config` to decide whether to offer it.
 6. CSRF: the cookie is `SameSite=Lax` and every mutation takes JSON. CORS allows only `ALLOWED_ORIGINS`, with credentials.
 
-## 5. Flow engine (FL1–FL4)
+## 5. Flow engine (FL1–FL5)
 
 Flows are data in `packages/shared/src/flows.ts`: `states`, `initial` and `transitions` (each with `from`, `to` and
 the `actors` allowed).
 
 - **API:** a single endpoint, `POST /api/flows/:flow/:id/transition {to, note}` (`routes/flows.ts`). It works out which
   actors the caller is *for this entity*: owner provider, service provider, the seeker, or admin of the entity's
-  industry. It then asks `canTransition`, runs guards (seat limit on accept) and calls `recordTransition`.
+  industry. Actor codes are internal; the UI calls them Donor (`provider`), Recipient (`seeker`) and Facilitator
+  (`admin`) (`ROLE_LABELS`, ADR-015). It then asks `canTransition`, runs guards (seat limit on accept) and calls `recordTransition`.
 - **`recordTransition`** (`lib/transitions.ts`) runs `UPDATE … WHERE id = ? AND status = ?`. A changed row gives
   409 `stale_state`. Every move writes an `audit_log` row (actor, flow, from, to, note).
 - **UIs** never hard-code buttons. They render `nextStates(flow, status, actor)`.
@@ -140,55 +141,72 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | POST | `/auth/demo-login` | - (sample accounts only, `DEMO_LOGIN=on`) | T6 | routes/auth.ts |
 | GET | `/me` | - | S1 | routes/me.ts |
 | PUT | `/me/onboarding` | user | S1 | routes/me.ts |
-| PUT | `/me/profile` | user | P2 | routes/me.ts |
-| POST | `/me/needs` | seeker | S2 | routes/me.ts |
-| GET | `/me/journey` | user | S8 | routes/me.ts |
-| GET | `/me/recommendations` | user | S6 M1 M3 | routes/me.ts |
+| PUT | `/me/profile` | user (name, details; donors add `organisation`) | P2 S8 | routes/me.ts |
+| POST | `/me/needs` | seeker (`horizon`: short or long; replaces that horizon's active need) | S2 S17 | routes/me.ts |
+| GET | `/me/journey` | user (`needs.short`, `needs.long`, enrollments, outcomes) | S8 S17 | routes/me.ts |
+| GET | `/me/recommendations` | user (ranked against both needs; each match carries `horizon`) | S6 S17 M1 M3 | routes/me.ts |
+| GET / POST | `/me/portfolio` | user (max 30 items) | S16 | routes/me.ts |
+| DELETE | `/me/portfolio/:id` | owner | S16 | routes/me.ts |
 | POST | `/me/outcomes` | seeker | S13 FL4 | routes/me.ts |
 | GET | `/me/services` | provider | P5 P8 | routes/me.ts |
 | GET | `/industries` | - | C1 | routes/catalogue.ts |
 | GET | `/industries/:id/taxonomy` | - | C2 C4 | routes/catalogue.ts |
-| GET | `/stats` | - (aggregate counts only) | U4 | routes/catalogue.ts |
+| GET | `/stats` | - (aggregate counts only, incl. offerings, listings, live batches and projects) | U4 U6 | routes/catalogue.ts |
 | GET | `/services?industry&type&skill&track&mode&q` | - | S5 U4 | routes/catalogue.ts |
 | GET | `/services/:id` | - (unpublished: admin / provider) | S5 | routes/catalogue.ts |
 | POST | `/services/:id/enroll` | seeker | S7 FL3 | routes/catalogue.ts |
 | GET | `/offers/mine` | provider | P3 | routes/offers.ts |
-| POST | `/offers` | provider | P3 FL1 | routes/offers.ts |
+| POST | `/offers` | provider (`costModel` must suit the family; listings get `company`) | P3 P14 P15 FL1 | routes/offers.ts |
 | GET / POST | `/offers/:id/comments` | owner provider or admin | P4 | routes/offers.ts |
-| POST | `/flows/:flow/:id/transition` | per flows.ts | FL1–FL4 P5 A2 A6 A11 A14 | routes/flows.ts |
+| POST | `/flows/:flow/:id/transition` | per flows.ts | FL1–FL5 P5 A2 A6 A11 A14 A19 | routes/flows.ts |
+| GET | `/deliveries/mine` | user (recipients: batches they are in, no member names; donors: batches of services they deliver) | A19 S8 P8 | routes/deliveries.ts |
+| POST | `/deliveries/:id/milestones/:mid/toggle` | admin of the industry or delivering donor | A19 | routes/deliveries.ts |
 | GET | `/admin/offers?status` | admin | A1 | routes/admin.ts |
 | GET | `/admin/services?status` | admin | A6 | routes/admin.ts |
 | POST | `/admin/services` | admin | A3 | routes/admin.ts |
 | GET | `/admin/seekers` | admin | A7 | routes/admin.ts |
 | GET | `/admin/seekers/:id/matches` | admin | A8 A9 | routes/admin.ts |
 | POST | `/admin/recommendations` | admin | A9 FL3 | routes/admin.ts |
-| GET | `/admin/enrollments?status` | admin | A11 | routes/admin.ts |
+| GET | `/admin/enrollments?status&service&unassigned=1` | admin (`unassigned`: the finalize queue) | A11 A19 | routes/admin.ts |
+| GET | `/admin/deliveries?kind` | admin | A19 | routes/admin.ts |
+| POST | `/admin/deliveries` | admin (published service; kind from the service type; milestones; enrollments) | A19 FL5 | routes/admin.ts |
+| POST | `/admin/deliveries/:id/members` | admin | A19 | routes/admin.ts |
+| POST | `/admin/deliveries/:id/milestones` | admin (max 20) | A19 | routes/admin.ts |
 | GET | `/admin/outcomes?status` | admin | A14 | routes/admin.ts |
-| GET | `/admin/reports/summary` | admin (includes `pipeline`: count per state per flow) | A17 | routes/admin.ts |
+| GET | `/admin/reports/summary` | admin (includes `pipeline`: count per state per flow, and `awaitingFinalize`) | A17 A19 | routes/admin.ts |
 
 Errors are always `{ "error": { "code", "message" } }`. The codes are `unauthenticated` 401, `forbidden` 403,
-`not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` 409, `too_soon` 429
+`not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` / `not_placeable` /
+`not_live` / `closed` / `limit` 409, `too_soon` 429
 and `email_unconfigured` 503.
 
 ## 7. Web routes (apps/web/src/router.tsx)
 
 | Path | Page | Features |
 | --- | --- | --- |
-| `/` | Home (space overview) | U1 |
-| `/services` | Catalogue, filters in the URL (`?type=…&q=…`) | S5 |
+The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
+
+| Path | Page | Features |
+| --- | --- | --- |
+| `/` | Landing: "Who are you?" (donor / recipient), the flowchart with live counts, tracks, open services | U4 U6 |
+| `/services` | Catalogue, filters in the URL (`?type=…&q=…`); sidebar groups Offerings and Company listings | S5 |
 | `/services/:id` | Service page + enroll / apply | S5 S7 |
-| `/login` | Email OTP | P1 S1 |
-| `/onboarding` | Name, industry, roles | S1 |
-| `/journey` | Intake, recommendations, my services, outcomes | S2 S6 S7 S8 S13 |
-| `/provider` | Offers, co-design thread, services I deliver and approve | P3 P4 P5 P8 |
-| `/admin` | Overview, offer inbox and builder, services, seekers and matches, enrollments, outcomes | A1–A3 A6–A9 A11 A14 A17 |
+| `/login?as=donor\|recipient` | Email OTP; the landing choice is carried through | P1 S1 U6 |
+| `/onboarding?as=…` | "Who are you?" (donor, recipient or both), name, industry | S1 U6 |
+| `/recipient` | Personal details, portfolio, short- and long-term needs, matches, my batches and projects, my services, outcomes | S2 S6 S7 S8 S13 S16 S17 |
+| `/donor` | Details and profile, Offerings, Company listings, co-design thread, services to approve, batches and projects I run | P2 P3 P4 P5 P8 P14 P15 |
+| `/facilitate` | Overview (flow strip, KPIs, FL1–FL5 pipelines), donor offers and builder, services, match recipients, enrollments, batches and projects (finalize queue, timelines), outcomes | A1–A3 A6–A9 A11 A14 A17 A19 |
+| `/journey`, `/provider`, `/admin` | Redirect to `/recipient`, `/donor`, `/facilitate` | — |
+
+Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline), `components/MarketplaceFlow.tsx`
+(landing choice and flowchart).
 
 ## 8. Mobile routes (apps/mobile/src/app, expo-router)
 
 | File | Screen | Features |
 | --- | --- | --- |
 | `(tabs)/index.tsx` | Services catalogue | S5 |
-| `(tabs)/journey.tsx` | My journey (goal, matches, services, outcomes) | S6 S7 S8 |
+| `(tabs)/journey.tsx` | Recipient page: short- and long-term needs, matches, batches and projects, services, outcomes (tab label "Recipient") | S6 S7 S8 S17 A19 |
 | `(tabs)/account.tsx` | Account, sign out | S1 |
 | `service/[id].tsx` | Service page + enroll / apply | S5 S7 |
 | `login.tsx` (modal) | Email OTP, token saved to the keychain | P1 S1 |
@@ -196,7 +214,7 @@ and `email_unconfigured` 503.
 Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `Stack` comes from
 `expo-router/stack`, tabs from `expo-router/native-tabs` (native) and `expo-router/ui` (web).
 
-## 9. Data model (D1, migrations/0001_init.sql)
+## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql)
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
@@ -204,16 +222,18 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | domains, skills, skill_domains, role_profiles | Taxonomy (C2). `skills.industry_id NULL` = cross-industry (C4) | |
 | users, user_roles | Identity and role grants; `user_roles.industry_id` scopes admins | role ∈ seeker, provider, admin, super_admin |
 | otp_codes, sessions | Auth; only hashes are stored | |
-| profiles, user_skills | P2 / S2 profile data, provider rating | |
-| seeker_needs | S2 intake; one `active` per user | target_skills JSON, availability JSON |
-| offers, offer_comments | FL1 and P4 thread | status |
+| profiles, user_skills | P2 / S2 profile data, provider rating | organisation (donor's company) |
+| seeker_needs | S2 intake; one `active` per user **per horizon** (S17) | horizon (short, long), target_skills JSON, availability JSON |
+| portfolio_items | S16 recipient portfolio | kind, title, url |
+| offers, offer_comments | FL1 and P4 thread; offerings and company listings (P14, P15) | status, cost_model, cost_note, company |
 | services, service_offers, service_providers | FL2; many offers → one service, many providers | status, seats, skills JSON |
-| enrollments | FL3; unique (service, seeker) | status, recommended_by, fit_score |
+| enrollments | FL3; unique (service, seeker) | status, recommended_by, fit_score, delivery_id (A19) |
+| deliveries, delivery_milestones | FL5: training batches (offerings) and projects (listings), with a milestone timeline (A19) | kind, starts_on, ends_on, status; milestones: due_on, done_at |
 | outcomes | FL4 | kind, amount, status, verified_by |
 | ratings | T2 (table only, Phase 2) | |
 | audit_log | Every flow transition | flow, entity_id, from_state, to_state |
 
-Schema changes go in a **new** numbered migration (`0002_…sql`). Never edit an applied migration.
+Schema changes go in a **new** numbered migration (`0003_…sql` next). Never edit an applied migration.
 
 ## 10. Design system (U1)
 

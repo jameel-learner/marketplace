@@ -13,6 +13,7 @@ import { HttpError } from './lib/http';
 import { admin } from './routes/admin';
 import { auth } from './routes/auth';
 import { catalogue } from './routes/catalogue';
+import { deliveries } from './routes/deliveries';
 import { flows } from './routes/flows';
 import { me } from './routes/me';
 import { offers } from './routes/offers';
@@ -44,6 +45,7 @@ app.route('/me', me);
 app.route('/', catalogue);
 app.route('/offers', offers);
 app.route('/flows', flows);
+app.route('/deliveries', deliveries);
 app.route('/admin', admin);
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'No such API route' } }, 404));

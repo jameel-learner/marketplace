@@ -1,5 +1,5 @@
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import { createApiClient } from '@bridge/shared';
+import { createApiClient, type Me, type ProfileInput } from '@bridge/shared';
 
 /** Same origin in dev (Vite proxy) and prod (one Worker): cookie session, no token. */
 export const api = createApiClient({ baseUrl: '' });
@@ -23,6 +23,37 @@ export function useTaxonomy(industryId: string | null | undefined) {
 
 export function useIndustries() {
   return useQuery({ queryKey: ['industries'], queryFn: () => api.industries().then((r) => r.industries), staleTime: 10 * 60_000 });
+}
+
+/** Batches and projects I am in (recipient) or deliver (donor). A19 */
+export function useMyDeliveries(enabled = true) {
+  return useQuery({ queryKey: ['deliveries', 'mine'], queryFn: api.myDeliveries, enabled });
+}
+
+/**
+ * The profile PUT replaces every field, so edits start from the full current profile.
+ * That way a user who is both donor and recipient never loses the other page's fields.
+ */
+export function profileInput(me: Me): ProfileInput {
+  const p = me.profile;
+  return {
+    name: me.name ?? undefined,
+    headline: p.headline,
+    location: p.location,
+    yearsExperience: p.yearsExperience,
+    currentStatus: p.currentStatus,
+    providerType: p.providerType,
+    survivalStory: p.survivalStory,
+    weeklyHours: p.weeklyHours,
+    organisation: p.organisation,
+  };
+}
+
+/** Where a signed-in user lands, following the flowchart (ADR-015). */
+export function homeFor(me: Me): string {
+  if (!me.name || me.roles.length === 0) return '/onboarding';
+  if (me.roles.includes('admin') || me.roles.includes('super_admin')) return '/facilitate';
+  return me.roles.includes('seeker') ? '/recipient' : '/donor';
 }
 
 /** id -> name lookup for skills of an industry. */

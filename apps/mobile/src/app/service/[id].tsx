@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { SERVICE_TYPE_LABELS, stateLabel } from '@bridge/shared';
+import { COST_MODEL_LABELS, SERVICE_TYPE_LABELS, stateLabel } from '@bridge/shared';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chip, ErrorText, Loading, Lozenge } from '@/components/ui';
@@ -49,7 +49,7 @@ export default function ServiceScreen() {
           <Button title={isJob ? 'Apply' : 'Enroll'} disabled={enroll.isPending} onPress={() => enroll.mutate()} />
         ) : null}
         <ErrorText error={enroll.error} />
-        <ThemedText type="small" themeColor="textSubtle">A coordinator reviews every application and confirms your place.</ThemedText>
+        <ThemedText type="small" themeColor="textSubtle">A facilitator reviews every application, confirms your place and adds you to a batch or project.</ThemedText>
       </Card>
 
       <Card>
@@ -58,7 +58,7 @@ export default function ServiceScreen() {
         {s.duration && <Detail label="Duration" value={s.duration} />}
         {s.location && <Detail label="Location" value={s.location} />}
         {s.seats !== null && <Detail label="Seats" value={`${Math.max(0, s.seats - s.seatsTaken)} of ${s.seats} left`} />}
-        <Detail label="Cost" value={s.costModel === 'paid_gig' ? `Paid gig: ${s.budget}` : stateLabel(s.costModel)} />
+        <Detail label="Cost" value={s.budget ? `${COST_MODEL_LABELS[s.costModel]}: ${s.budget}` : COST_MODEL_LABELS[s.costModel]} />
       </Card>
 
       <ThemedText style={{ lineHeight: 22 }}>{s.description}</ThemedText>

@@ -1,6 +1,6 @@
-/** Provider offers and the co-design thread. @feature P3 P4 */
+/** Donor offerings and company listings, and the co-design thread. @feature P3 P4 P14 P15 */
 import { Hono } from 'hono';
-import { CommentSchema, OFFER_FLOW, OfferSchema } from '@bridge/shared';
+import { COST_MODELS_BY_FAMILY, COST_MODEL_LABELS, CommentSchema, OFFER_FLOW, OfferSchema, familyOf } from '@bridge/shared';
 import type { AppEnv, Env, SessionUser } from '../env';
 import { HttpError, body, hasRole, newId, requireRole, requireUser } from '../lib/http';
 import { OFFER_SELECT, mapOffer } from '../lib/repo';
@@ -19,14 +19,20 @@ offers.get('/mine', async (c) => {
 offers.post('/', async (c) => {
   const user = requireRole(c, 'provider');
   const input = await body(c, OfferSchema);
-  const profile = await c.env.DB.prepare('SELECT industry_id FROM profiles WHERE user_id = ?')
+  const profile = await c.env.DB.prepare('SELECT industry_id, organisation FROM profiles WHERE user_id = ?')
     .bind(user.id)
-    .first<{ industry_id: string | null }>();
+    .first<{ industry_id: string | null; organisation: string | null }>();
   if (!profile?.industry_id) throw new HttpError(409, 'onboarding_required', 'Finish onboarding first');
+  // P14/P15: offerings are free, fee-based or pay a stipend; listings pay a salary or a gig fee, or need an investment.
+  const family = familyOf(input.serviceType);
+  if (!COST_MODELS_BY_FAMILY[family].includes(input.costModel)) {
+    throw new HttpError(422, 'invalid', `costModel: "${COST_MODEL_LABELS[input.costModel]}" does not apply to this type`);
+  }
+  const company = family === 'listing' ? input.company || profile.organisation || null : null;
   const id = newId('of');
   await c.env.DB.prepare(
-    `INSERT INTO offers (id, provider_id, industry_id, service_type, title, description, skills, capacity, mode, availability, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO offers (id, provider_id, industry_id, service_type, title, description, skills, capacity, mode, availability, cost_model, cost_note, company, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -39,6 +45,9 @@ offers.post('/', async (c) => {
       input.capacity ?? null,
       input.mode,
       input.availability ?? null,
+      input.costModel,
+      input.costNote ?? null,
+      company,
       OFFER_FLOW.initial,
     )
     .run();

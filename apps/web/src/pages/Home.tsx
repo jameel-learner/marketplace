@@ -1,8 +1,13 @@
-/** Space overview / landing page. @feature U4 */
+/**
+ * Landing page (flowchart: "Landing page · Who are you?"): the donor / recipient choice,
+ * the marketplace flow drawn with live counts, tracks, open services and the engineering strip.
+ * @feature U4 U6 A19
+ */
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_MATCH_WEIGHTS, FLOWS, TRACKS } from '@bridge/shared';
-import { api, useMe, useSkillNames } from '../api';
+import { api, homeFor, useMe, useSkillNames } from '../api';
+import { MarketplaceFlow, WhoAreYou } from '../components/MarketplaceFlow';
 import { ICONS, Icon, Loading, SectionHeading, ServiceCard } from '../components/ui';
 import { stagger, trackSpotlight, useCountUp } from '../lib/motion';
 
@@ -17,11 +22,6 @@ const TRACK_ICON: Record<string, string> = {
 /** Track hues reuse the validated categorical slots (fixed order). */
 const TRACK_HUE = ['var(--t-1)', 'var(--t-7)', 'var(--t-8)', 'var(--t-3)', 'var(--t-2)', 'var(--t-5)'];
 
-const STEPS = [
-  { title: 'Tell us where you stand', body: 'Laid off, at risk, switching domain or freelancing: a two-minute intake captures your goal and skill gaps.', icon: ICONS.journey },
-  { title: 'A coordinator lines up your path', body: 'Explainable matching ranks training, mentoring, jobs and gigs. A human coordinator recommends the best fit.', icon: ICONS.coordinate },
-  { title: 'Learn from people who made it', body: 'Every service is run by a practitioner who survived the same disruption, and every outcome is verified.', icon: ICONS.heart },
-];
 
 function HeroStat({ label, value }: { label: string; value: number | undefined }) {
   const n = useCountUp(value);
@@ -68,22 +68,21 @@ export function HomePage() {
             </h1>
             <p className="max-w-xl text-[16px] leading-7 text-white/80">
               Bridge pairs professionals hit by automation with practitioners who already made the leap, through curated
-              training, mentoring, job openings and paid freelance work, all coordinated by humans.
+              training, mentoring, jobs, paid gigs and franchises, matched and run as batches and projects by human facilitators.
             </p>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                to={me ? (me.roles.includes('seeker') ? '/journey' : me.roles.includes('provider') ? '/provider' : '/admin') : '/login'}
-                className="btn h-10 bg-white px-5 text-[15px] font-semibold text-[#024f86] shadow-lg hover:-translate-y-0.5 hover:shadow-xl"
-              >
-                {me ? 'Continue your journey →' : 'Get started →'}
-              </Link>
-              <Link to="/services" className="btn h-10 border border-white/30 bg-white/10 px-5 text-[15px] font-semibold text-white backdrop-blur-sm hover:bg-white/20">Browse services</Link>
-            </div>
+            <WhoAreYou />
+            <p className="text-xs text-white/70">
+              {me ? (
+                <>Signed in as {me.name ?? me.email}. <Link to={homeFor(me)} className="font-semibold text-white underline-offset-2 hover:underline">Open my page →</Link></>
+              ) : (
+                <>Facilitator? <Link to="/login" className="font-semibold text-white underline-offset-2 hover:underline">Sign in</Link> · or <Link to="/services" className="font-semibold text-white underline-offset-2 hover:underline">browse services</Link> first</>
+              )}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <HeroStat label="Published services" value={s?.publishedServices} />
-            <HeroStat label="Practitioners giving back" value={s?.providers} />
-            <HeroStat label="People being helped" value={s?.seekers} />
+            <HeroStat label="Donors giving back" value={s?.providers} />
+            <HeroStat label="Recipients being helped" value={s?.seekers} />
             <HeroStat label="Verified outcomes" value={s?.verifiedOutcomes} />
           </div>
         </div>
@@ -112,21 +111,9 @@ export function HomePage() {
         })}
       </div>
 
-      {/* ── How it works ─────────────────────────────────────────────────── */}
-      <SectionHeading>How it works</SectionHeading>
-      <ol className="relative grid gap-4 md:grid-cols-3">
-        <span className="absolute left-[16%] right-[16%] top-9 hidden h-0.5 bg-gradient-to-r from-brand-700 via-[#0b8fb0] to-sun-400 opacity-40 md:block" aria-hidden="true" />
-        {STEPS.map((st, i) => (
-          <li key={st.title} className="card animate-in relative text-center" style={stagger(i, 90)}>
-            <span className="relative mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-brand-700 to-[#0b8fb0] text-white shadow-md ring-4 ring-card">
-              <Icon d={st.icon} className="h-5 w-5" />
-            </span>
-            <p className="overline">Step {i + 1}</p>
-            <h3 className="mt-1 font-semibold">{st.title}</h3>
-            <p className="mt-1 text-sm text-muted">{st.body}</p>
-          </li>
-        ))}
-      </ol>
+      {/* ── How Bridge works: the marketplace flowchart, with live counts ── */}
+      <SectionHeading aside={<span className="text-xs text-subtle">Live counts from the running marketplace</span>}>How Bridge works</SectionHeading>
+      <MarketplaceFlow stats={s} />
 
       {/* ── Open now ─────────────────────────────────────────────────────── */}
       <SectionHeading aside={<Link to="/services" className="page-link text-sm">View all services →</Link>}>Open now</SectionHeading>

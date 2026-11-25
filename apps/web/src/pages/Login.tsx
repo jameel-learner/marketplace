@@ -1,60 +1,67 @@
 /**
  * P1/S1 email OTP sign-in. Sample accounts send their code to the demo inbox (N1), or,
  * while demo login is on (T6, temporary), sign in with one click and no code.
- * @feature P1 S1 T6
+ * @feature P1 S1 T6 U6
  */
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@bridge/shared';
-import { api } from '../api';
+import { api, homeFor } from '../api';
 import { ErrorNote, PageHeader, Panel } from '../components/ui';
 
 /** Grouped by scenario so each part of the marketplace can be tried in one click. */
 const DEMO_ACCOUNTS: { group: string; accounts: [string, string][] }[] = [
   {
-    group: 'Coordinators',
+    group: 'Facilitators',
     accounts: [
-      ['admin@bridge.example', 'Ayesha Siddiqui, IT coordinator'],
+      ['admin@bridge.example', 'Ayesha Siddiqui, IT facilitator'],
       ['pilots@bridge.example', 'Imran Qureshi, Civil and Manufacturing pilots'],
     ],
   },
   {
     group: 'GenAI',
     accounts: [
-      ['bilal.chaudhry@example.com', 'Seeker: laid-off Java dev building GenAI apps'],
-      ['ibrahim.lodhi@example.com', 'Seeker: graduate with a paid RAG gig'],
-      ['zainab.hashmi@example.com', 'Provider: GenAI trainer (LLM foundations, RAG)'],
-      ['omar.abdullah@example.com', 'Provider: 8-week GenAI app build programme'],
+      ['bilal.chaudhry@example.com', 'Recipient: laid-off Java dev building GenAI apps'],
+      ['ibrahim.lodhi@example.com', 'Recipient: graduate with a paid RAG gig'],
+      ['zainab.hashmi@example.com', 'Donor: GenAI trainer (LLM foundations, RAG)'],
+      ['hamza.siddiqui@example.com', 'Donor: Qalam AI Labs listings (jobs, gig, franchise)'],
+      ['omar.abdullah@example.com', 'Donor: 8-week GenAI app build programme'],
     ],
   },
   {
     group: 'QA guardrails',
     accounts: [
-      ['mehwish.akhtar@example.com', 'Seeker: QA analyst switching to LLM QA'],
-      ['kamran.baig@example.com', 'Seeker: manual tester to AI red teaming'],
-      ['rukhsar.begum@example.com', 'Provider: evals and guardrails trainer'],
+      ['mehwish.akhtar@example.com', 'Recipient: QA analyst switching to LLM QA'],
+      ['kamran.baig@example.com', 'Recipient: manual tester to AI red teaming'],
+      ['rukhsar.begum@example.com', 'Donor: evals and guardrails trainer'],
     ],
   },
   {
     group: 'Embedded and cybersecurity',
     accounts: [
-      ['faisal.nadeem@example.com', 'Seeker: automotive firmware engineer'],
-      ['samina.qadri@example.com', 'Seeker: network admin to cloud security'],
-      ['yusuf.patel@example.com', 'Provider: Embedded C + RTOS (service awaiting approval)'],
-      ['salman.rizvi@example.com', 'Provider: cloud security and AppSec'],
+      ['faisal.nadeem@example.com', 'Recipient: automotive firmware engineer'],
+      ['samina.qadri@example.com', 'Recipient: network admin to cloud security'],
+      ['yusuf.patel@example.com', 'Donor: Embedded C + RTOS (service awaiting approval)'],
+      ['salman.rizvi@example.com', 'Donor: cloud security and AppSec'],
     ],
   },
   {
     group: 'Classic IT',
     accounts: [
-      ['rizwan.khan@example.com', 'Seeker: laid-off QA lead on the SDET track'],
-      ['mariam.iqbal@example.com', 'Provider and seeker: cloud architect'],
+      ['rizwan.khan@example.com', 'Recipient: laid-off QA lead on the SDET track'],
+      ['junaid.malik@example.com', 'Recipient: .NET freelancer launching a franchise'],
+      ['mariam.iqbal@example.com', 'Donor and recipient: cloud architect'],
     ],
   },
 ];
 
 export function LoginPage() {
+  // Sample accounts matching the landing-page choice are listed first.
+  const rank = (g: (typeof DEMO_ACCOUNTS)[number]) => {
+    const want = as === 'donor' ? 'Donor' : as === 'recipient' ? 'Recipient' : null;
+    return want ? g.accounts.filter(([, l]) => l.startsWith(want)).length : 0;
+  };
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
@@ -64,14 +71,20 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const as = params.get('as') === 'donor' ? 'donor' : params.get('as') === 'recipient' ? 'recipient' : null;
   const config = useQuery({ queryKey: ['auth-config'], queryFn: api.authConfig, staleTime: 5 * 60_000 });
   const demo = config.data?.demoLogin ?? false;
   const isSeed = (addr: string) => (config.data?.seedDomains ?? []).includes(addr.split('@')[1]?.toLowerCase() ?? '');
 
+  /** Follows the landing-page choice when the account has that role; new accounts carry it into onboarding. */
   function landing(me: Me) {
     qc.setQueryData(['me'], me);
-    const isAdmin = me.roles.includes('admin') || me.roles.includes('super_admin');
-    navigate(!me.name || me.roles.length === 0 ? '/onboarding' : isAdmin ? '/admin' : me.roles.includes('seeker') ? '/journey' : '/provider');
+    const home = homeFor(me);
+    if (home === '/onboarding') return navigate(as ? `/onboarding?as=${as}` : '/onboarding');
+    if (as === 'donor' && me.roles.includes('provider')) return navigate('/donor');
+    if (as === 'recipient' && me.roles.includes('seeker')) return navigate('/recipient');
+    navigate(home);
   }
 
   /** Sample account: one-click demo login when on, otherwise the normal code flow. */
@@ -124,7 +137,11 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      <PageHeader crumbs={[{ label: 'Sign in' }]} title="Sign in to Bridge" byline="No password: we email you a 6-digit code" />
+      <PageHeader
+        crumbs={[{ label: 'Sign in' }]}
+        title={as === 'donor' ? 'Sign in as a donor' : as === 'recipient' ? 'Sign in as a recipient' : 'Sign in to Bridge'}
+        byline={as === 'donor' ? 'Give something: offerings and company listings. No password, we email you a code.' : as === 'recipient' ? 'Need something: share your needs and get matched. No password, we email you a code.' : 'No password: we email you a 6-digit code'}
+      />
       {step === 'email' ? (
         <form onSubmit={(e) => (e.preventDefault(), signInAs(email))} className="card space-y-4">
           <div>
@@ -166,7 +183,7 @@ export function LoginPage() {
           <p className="font-semibold">Sample accounts</p>
           <p className="text-xs text-subtle">{demo ? "Click one to sign in straight away and see that person's dashboard." : 'Click one to send its sign-in code. Sample-account codes go to the Bridge demo inbox.'}</p>
         </div>
-        {DEMO_ACCOUNTS.map((g) => (
+        {[...DEMO_ACCOUNTS].sort((a, b) => rank(b) - rank(a)).map((g) => (
           <div key={g.group}>
             <p className="overline mb-1">{g.group}</p>
             {g.accounts.map(([addr, label]) => (

@@ -12,7 +12,7 @@
 | Stable IDs | Every feature has an ID (`P3`, `S7`, `A9`, `FL2`…). IDs are never reused or renumbered. A dropped feature becomes `Status: Dropped`. |
 | Code tags | Code that implements a feature carries `@feature <ID>` in a comment (file header or the function). |
 | Status column | `Built` / `Partial` / `Planned` / `Dropped`. `Built` and `Partial` features **must** have at least one code tag. |
-| Flows | The transition tables under [Flows](#flows-fl1fl4) must match `packages/shared/src/flows.ts` exactly. |
+| Flows | The transition tables under [Flows](#flows-fl1fl5) must match `packages/shared/src/flows.ts` exactly. |
 | Enforcement | `pnpm check:trace` (in `pnpm verify`) fails on an unknown tag, a Built/Partial feature without code, or a flow table that differs from `flows.ts`. |
 | Changes | Any change to behaviour updates this file in the same commit and adds a line to the [Changelog](#changelog). |
 
@@ -23,9 +23,35 @@
 Bridge is a coordinated marketplace. It pairs professionals displaced or threatened by industry disruption with
 volunteers who have already adapted. The goal is that every seeker leaves with a job, a new skill or paid freelance work.
 
-- **Service Providers (volunteers):** training, mentoring, job openings and freelance work.
-- **Service Seekers:** job seekers, in-domain upskillers, cross-domain switchers and freelancers.
-- **Admins (Coordinators):** shape provider offers into tailored, published services and steer each seeker to the right ones.
+- **Donors** (service providers, volunteers): give **offerings** (training modules, mentoring, workshops, with their
+  cost) and **company listings** (job opportunities, paid gigs, franchises).
+- **Recipients** (service seekers): job seekers, upskillers, cross-domain switchers, freelancers and would-be business
+  owners. Each keeps personal details, a portfolio, and short-term and long-term needs.
+- **Facilitators** (admins, coordinators): shape donor offers into published services, match donors and recipients, and
+  **finalize** each match into a **training batch** or a **project to execute**, each with its own timeline.
+
+### Marketplace flowchart (agreed 2026-11-25, ADR-015)
+
+```
+Landing page: "Who are you?"
+ ├── I am a donor (give something) ──> Donor page: details and profile
+ │                                     ├── Offerings: training modules, cost, …            (P14)
+ │                                     └── Company listings: jobs, franchises, …           (P15)
+ └── I am a recipient (need something) ──> Recipient page: personal details, portfolio (S16),
+                                            needs short term, needs long term (S17)
+          both ──> Facilitators: match donors and recipients, finalize (A9, A19)
+                     ├── Training batches: timeline per batch                               (FL5)
+                     └── Projects to execute: timeline per project                          (FL5)
+```
+
+| In the UI | Role code (API, flows, database) | Web page |
+| --- | --- | --- |
+| Donor | `provider` | `/donor` |
+| Recipient | `seeker` | `/recipient` |
+| Facilitator | `admin` (scoped per industry) | `/facilitate` |
+
+Role codes keep their original names so flows, audit history and sessions stay valid (ADR-015). Old URLs
+(`/provider`, `/journey`, `/admin`) redirect.
 
 **Principles:**
 1. Curated, not open listing.
@@ -38,14 +64,14 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 
 | Role | Sub-types | Notes |
 | --- | --- | --- |
-| Service Provider | Trainer / Mentor, Job Provider, Freelance Work Provider, Career Coach | Self-serve role |
-| Service Seeker | Job Seeker, Upskiller, Cross-domain Switcher, Freelancer | Self-serve role; a user may be both seeker and provider |
-| Admin | Coordinator (scoped to one or more industries) | Granted by a Super Admin |
+| Donor (Service Provider) | Trainer / Mentor, Job Provider, Freelance Work Provider, Franchisor, Career Coach | Self-serve role ("I am a donor") |
+| Recipient (Service Seeker) | Job Seeker, Upskiller, Cross-domain Switcher, Freelancer, Would-be business owner | Self-serve role ("I am a recipient"); a user may be both |
+| Facilitator (Admin) | Coordinator (scoped to one or more industries) | Granted by a Super Admin |
 | Super Admin | Platform owner | Configures industries, manages admins |
 
 ## 3. Features
 
-### Service Provider (P)
+### Donor / Service Provider (P)
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
@@ -62,19 +88,21 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 | P11 | Impact dashboard | People helped, hours, placements, rating, testimonials. | Phase 2 | Planned |
 | P12 | Recognition | Badges, public impact profile, shareable certificate of contribution. | Phase 2 | Planned |
 | P13 | Organisation accounts | One company, many recruiters or trainers. | Phase 3 | Planned |
+| P14 | Offerings with cost | Donor page "Offerings" box: training modules, mentoring, workshops, programmes, coaching and mock interviews, each with a cost model (free, fee, stipend) and the amount or terms. | MVP | Built |
+| P15 | Company listings | Donor page "Company listings" box: job opportunities, paid gigs and **franchises**, with the company (defaults to the donor's organisation) and pay or investment (salaried, paid gig, franchise investment). | MVP | Built |
 
-### Service Seeker (S)
+### Recipient / Service Seeker (S)
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
 | S1 | Registration | Email OTP sign-in, onboarding (name, industry, roles). | MVP | Built |
-| S2 | Situation intake | Goal, target role, skill gaps, urgency, mode, availability, level. Web built; mobile intake pending. | MVP | Built |
+| S2 | Situation intake | Goal (job, upskill, switch, freelance, start a business), target role, skill gaps, urgency, mode, availability, level. One intake per horizon (S17). Web built; mobile intake pending. | MVP | Built |
 | S3 | Skill self-assessment | Rate skills against the taxonomy; optional quizzes. | Phase 2 | Planned |
 | S4 | Gap analysis | Profile vs target role profile, missing skills ranked by demand. | Phase 2 | Planned |
 | S5 | Browse and search services | Filter by industry, type, skill, mode and text. Web and mobile. | MVP | Built |
 | S6 | Personalised recommendations | Ranked matches with reasons (M1/M3), plus Admin recommendations. | MVP | Built |
 | S7 | Enroll or apply | One action to enroll or apply; accepting an Admin recommendation moves it to "applied". | MVP | Built |
-| S8 | My Journey dashboard | Goal, recommendations, my services with status, outcomes. Web and mobile. | MVP | Built |
+| S8 | Recipient page | Personal details, portfolio (S16), needs (S17), matches, my batches and projects with timelines (A19), my services with status, outcomes. Web; mobile shows needs, matches, batches, services and outcomes. | MVP | Built |
 | S9 | Learning participation | Join sessions, materials, assignments, attendance. | MVP | Planned |
 | S10 | Portfolio and certificates | Auto-collected certificates, projects and gigs into a shareable profile. | Phase 2 | Planned |
 | S11 | Talk to a Coordinator | Request a 1:1; chat thread with the Admin. | MVP | Planned |
@@ -82,8 +110,10 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 | S13 | Outcome reporting | "I got hired / completed a gig / got certified" (FL4). | MVP | Built |
 | S14 | Become a provider | Placed seekers invited to give back (pay-it-forward). | Phase 2 | Planned |
 | S15 | Privacy controls | Hide layoff status, anonymous browsing, data export and delete. | MVP | Planned |
+| S16 | Portfolio | Recipient page "Portfolio": projects, certificates, work samples, publications and links (up to 30). Donors will see it on shortlists (A10). Auto-collection stays in S10. | MVP | Built |
+| S17 | Short-term and long-term needs | One active need per horizon. Matching ranks against both; each match says which need it serves best. Triage uses the short-term need. | MVP | Built |
 
-### Admin / Coordinator (A)
+### Facilitator / Admin (A)
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
@@ -105,6 +135,7 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 | A16 | Moderation | Reports, suspensions, rating review. | MVP | Planned |
 | A17 | Reports | KPI tiles plus a live workflow-pipeline view (count per state for FL1–FL4, drawn from `flows.ts`). Later: funnel over time, time-to-outcome, unmet demand. | MVP | Partial |
 | A18 | Configuration (Super Admin) | Industries, domains, skills, role profiles, service types, weights. Seeded as data now; admin UI later. | MVP | Partial |
+| A19 | Finalize into training batches and projects | "Ready to finalize" queue of accepted recipients not yet placed, grouped by service. Offerings become **training batches**, company listings become **projects to execute**; each has start and end dates and a milestone timeline (FL5). Facilitators and the delivering donors tick milestones; recipients see their own batch without other members' names. | MVP | Built |
 
 ### Matching (M)
 
@@ -153,10 +184,11 @@ volunteers who have already adapted. The goal is that every seeker leaves with a
 | U3 | Light / dark mode | Every colour is a light/dark token pair; toggle in the top bar; follows the OS until the user picks, then remembers it; no flash on load. Dark values are their own validated steps, not an inversion. | MVP | Built |
 | U4 | Showcase motion and interactive UI | Animated gradient hero with live count-up stats (public `/api/stats`); track tiles; cards that lift with a cursor-following spotlight; per-type identity hue and icon (validated categorical palette, always shown with its label); seat progress bars; animated fit-score rings; staggered entrances, page transitions and shimmer skeletons. All motion is off under "reduce motion". | MVP | Built |
 | U5 | Command palette | Ctrl/⌘+K: role-aware pages, tracks and live service search, fully keyboard-driven. | MVP | Built |
+| U6 | Flowchart-led navigation | Landing page asks "Who are you?" (donor or recipient) and carries the choice through sign-in and onboarding; "How Bridge works" draws the flowchart with live counts; Donor, Recipient and Facilitator pages replace Provide, My journey and Coordinate. | MVP | Built |
 
 ---
 
-## Flows (FL1–FL4)
+## Flows (FL1–FL5)
 
 The single implementation is `packages/shared/src/flows.ts`. The API refuses any move not listed here, for any actor
 not listed here (`POST /api/flows/:flow/:id/transition`). Both UIs show only the buttons `nextStates()` returns.
@@ -220,23 +252,41 @@ Initial state: `reported` (S13).
 | reported | verified | admin |
 | reported | rejected | admin |
 
+### FL5 Delivery: a training batch or a project to execute
+
+Initial state: `planned`, created when a facilitator finalizes matches (A19). Offerings run as batches, company
+listings as projects. Donors delivering the service can start and complete it; only facilitators cancel.
+
+<!-- flow:delivery -->
+| From | To | Actors |
+| --- | --- | --- |
+| planned | in_progress | admin, provider |
+| planned | cancelled | admin |
+| in_progress | completed | admin, provider |
+| in_progress | cancelled | admin |
+
 ---
 
 ## Sample data
 
-Two seed files, loaded in order, hold the sample marketplace. All people and companies are fictional; person names
+Three seed files, loaded in order, hold the sample marketplace. All people and companies are fictional; person names
 are Muslim names.
 - `apps/api/seed/seed.sql`: core marketplace (classic IT, Civil and Manufacturing pilots).
 - `apps/api/seed/seed-2-scenarios.sql`: GenAI training and app builds, Embedded / IoT, Cybersecurity, and QA
   Guardrails (testing LLM apps).
+- `apps/api/seed/seed-3-flowchart.sql`: the flowchart structure: costs on offerings, companies on listings, two
+  franchises, long-term needs, portfolios, 13 training batches and projects with milestone timelines. Additive, so it
+  can be loaded on top of packs 1 and 2 (`pnpm --filter @bridge/api db:seed3:remote`).
 
 | What | Count |
 | --- | --- |
 | Industries / domains / skills / role profiles | 3 / 18 / 64 / 22 |
 | Users (providers / seekers / admins) | 41 (18 / 20 / 3; two providers are also seekers) |
-| Offers (every FL1 state) | 39 |
-| Services (published, pending approval) | 27 (25, 2) |
-| Enrollments (every FL3 state) | 30 |
+| Offers (every FL1 state; 26 offerings, 16 company listings incl. 3 franchises) | 42 |
+| Services (published, pending approval) | 29 (27, 2) |
+| Enrollments (every FL3 state) | 32 |
+| Training batches / projects (every FL5 state except cancelled) | 13 (10 batches, 3 projects), 46 milestones |
+| Recipient needs (short term, long term) / portfolio items | 22, 7 / 11 |
 | Outcomes (reported, verified, rejected) | 10 |
 
 **Scenarios covered**
@@ -256,19 +306,22 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Email | Who |
 | --- | --- |
-| `admin@bridge.example` | Ayesha Siddiqui, coordinator (IT) |
-| `pilots@bridge.example` | Imran Qureshi, coordinator (Civil and Manufacturing) |
+| `admin@bridge.example` | Ayesha Siddiqui, facilitator (IT) |
+| `pilots@bridge.example` | Imran Qureshi, facilitator (Civil and Manufacturing) |
 | `super@bridge.example` | Super Admin |
 | `bilal.chaudhry@example.com` | GenAI app-build seeker |
 | `mehwish.akhtar@example.com` | QA-guardrails seeker |
 | `rukhsar.begum@example.com` | QA-guardrails provider (also a seeker) |
 | `yusuf.patel@example.com` | Embedded provider with a service awaiting approval |
-| `rizwan.khan@example.com` | Classic QA-to-SDET seeker |
+| `rizwan.khan@example.com` | Classic QA-to-SDET recipient, in a running batch, with a portfolio and both needs |
+| `junaid.malik@example.com` | Recipient launching a GenAI training-centre franchise (planned project) |
+| `hamza.siddiqui@example.com` | Donor with company listings: jobs, a paid gig and a franchise (Qalam AI Labs) |
 
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-11-25 | Aligned to the agreed marketplace flowchart (ADR-015): Donor / Recipient / Facilitator naming; added P14 (offerings with cost), P15 (company listings incl. franchises), S16 (portfolio), S17 (short- and long-term needs, new "start a business" goal), A19 (finalize into training batches and projects), U6 (flowchart-led navigation), flow FL5. S2 and S8 updated. |
 | 2026-11-20 | Added U3 (dark mode), U4 (showcase motion, interactive cards, live stats, tracks), U5 (command palette); A17 gains the workflow-pipeline view. |
 | 2026-11-20 | Added T6: temporary one-click demo login for sample accounts, on locally and in production. |
 | 2026-11-20 | Sample data pack 2 (GenAI, Embedded, Cybersecurity, QA guardrails); all sample person names changed to Muslim names; N1 gains a Gmail SMTP driver and demo-inbox routing for sample accounts. |

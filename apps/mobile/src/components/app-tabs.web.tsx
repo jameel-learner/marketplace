@@ -16,7 +16,7 @@ export default function AppTabs() {
             <TabButton>Services</TabButton>
           </TabTrigger>
           <TabTrigger name="journey" href="/journey" asChild>
-            <TabButton>My journey</TabButton>
+            <TabButton>Recipient page</TabButton>
           </TabTrigger>
           <TabTrigger name="account" href="/account" asChild>
             <TabButton>Account</TabButton>

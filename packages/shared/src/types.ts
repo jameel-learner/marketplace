@@ -1,12 +1,15 @@
 /** API response shapes (DTOs). The API returns exactly these; clients consume them. */
 import type {
   CostModel,
+  DeliveryKind,
   GoalType,
   Level,
   MatchWeights,
   Mode,
   ModePreference,
+  NeedHorizon,
   OutcomeKind,
+  PortfolioKind,
   ProviderType,
   Role,
   Schedule,
@@ -14,7 +17,7 @@ import type {
   ServiceType,
   Urgency,
 } from './constants';
-import type { EnrollmentStatus, OfferStatus, OutcomeStatus, ServiceStatus } from './flows';
+import type { DeliveryStatus, EnrollmentStatus, OfferStatus, OutcomeStatus, ServiceStatus } from './flows';
 
 export interface IndustryConfig {
   matchWeights?: Partial<MatchWeights>;
@@ -70,6 +73,8 @@ export interface Profile {
   providerType: ProviderType | null;
   survivalStory: string | null;
   weeklyHours: number | null;
+  /** Donor's company (default for company listings). */
+  organisation: string | null;
   verified: boolean;
 }
 
@@ -112,6 +117,8 @@ export interface ServiceDetail extends ServiceSummary {
 export interface SeekerNeed {
   id: string;
   industryId: string;
+  /** S17: a recipient keeps one active need per horizon. */
+  horizon: NeedHorizon;
   goalType: GoalType;
   targetRoleId: string | null;
   targetSkillIds: string[];
@@ -129,6 +136,8 @@ export interface Match {
   serviceType: ServiceType;
   score: number;
   reasons: string[];
+  /** Which of the recipient's needs this match serves best (S17). */
+  horizon?: NeedHorizon;
 }
 
 export interface Enrollment {
@@ -141,6 +150,8 @@ export interface Enrollment {
   status: EnrollmentStatus;
   fitScore: number | null;
   adminNote: string | null;
+  /** The batch or project this enrollment was finalized into (A19). */
+  deliveryId: string | null;
   updatedAt: string;
 }
 
@@ -156,7 +167,9 @@ export interface Outcome {
 }
 
 export interface Journey {
+  /** Short-term need if any, else long-term (kept for older clients). */
   need: SeekerNeed | null;
+  needs: Record<NeedHorizon, SeekerNeed | null>;
   enrollments: Enrollment[];
   outcomes: Outcome[];
 }
@@ -173,9 +186,49 @@ export interface Offer {
   capacity: number | null;
   mode: Mode;
   availability: string | null;
+  costModel: CostModel;
+  costNote: string | null;
+  /** Company listings only. */
+  company: string | null;
   status: OfferStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PortfolioItem {
+  id: string;
+  kind: PortfolioKind;
+  title: string;
+  url: string | null;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface Milestone {
+  id: string;
+  title: string;
+  dueOn: string;
+  doneAt: string | null;
+}
+
+/** A training batch or a project to execute, with its timeline (A19, FL5). */
+export interface Delivery {
+  id: string;
+  serviceId: string;
+  serviceTitle: string;
+  serviceType: ServiceType;
+  industryId: string;
+  kind: DeliveryKind;
+  title: string;
+  startsOn: string;
+  endsOn: string;
+  notes: string | null;
+  status: DeliveryStatus;
+  milestones: Milestone[];
+  memberCount: number;
+  /** Names are shown to facilitators and the delivering donors only; null for recipients. */
+  members: { enrollmentId: string; seekerId: string; name: string | null }[] | null;
+  donorNames: string[];
 }
 
 export interface OfferComment {
@@ -205,15 +258,23 @@ export interface MarketplaceStats {
   placements: number;
   industries: number;
   tracks: { id: string; services: number }[];
+  /** Published offerings and company listings (flowchart donor boxes). */
+  offerings: number;
+  listings: number;
+  /** Planned or running training batches and projects (A19). */
+  batches: number;
+  projects: number;
 }
 
 export interface ReportSummary {
   /** Count of entities in each state, per flow (FL1-FL4). */
-  pipeline: Record<'offer' | 'service' | 'enrollment' | 'outcome', Record<string, number>>;
+  pipeline: Record<'offer' | 'service' | 'enrollment' | 'outcome' | 'delivery', Record<string, number>>;
   providers: number;
   seekers: number;
   publishedServices: number;
   enrollments: number;
   verifiedOutcomes: number;
   offersAwaitingReview: number;
+  /** Accepted enrollments not yet finalized into a batch or project. */
+  awaitingFinalize: number;
 }

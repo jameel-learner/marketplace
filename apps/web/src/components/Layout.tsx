@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { SERVICE_TYPE_LABELS, SERVICE_TYPES, TRACKS } from '@bridge/shared';
+import { LISTING_TYPES, OFFERING_TYPES, SERVICE_TYPE_LABELS, TRACKS } from '@bridge/shared';
 import { api, useMe } from '../api';
 import { useTheme } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
@@ -54,6 +54,10 @@ export function Layout() {
   }, []);
 
   useEffect(() => setMobileOpen(false), [location.pathname, location.search]);
+  // A new page starts at the top (in-page #anchors keep their own scroll).
+  useEffect(() => {
+    if (!location.hash) window.scrollTo(0, 0);
+  }, [location.pathname, location.hash]);
 
   async function signOut() {
     await api.logout();
@@ -73,9 +77,9 @@ export function Layout() {
       <div className="space-y-0.5 pl-1">
         <NavLink to="/" end className={sideLink}><Icon d={ICONS.home} />Overview</NavLink>
         <NavLink to="/services" end className={sideLink}><Icon d={ICONS.services} />Services</NavLink>
-        {roles.includes('seeker') && <NavLink to="/journey" className={sideLink}><Icon d={ICONS.journey} />My journey</NavLink>}
-        {roles.includes('provider') && <NavLink to="/provider" className={sideLink}><Icon d={ICONS.provide} />Provide</NavLink>}
-        {isAdmin && <NavLink to="/admin" className={sideLink}><Icon d={ICONS.coordinate} />Coordinate</NavLink>}
+        {roles.includes('seeker') && <NavLink to="/recipient" className={sideLink}><Icon d={ICONS.hand} />Recipient page</NavLink>}
+        {roles.includes('provider') && <NavLink to="/donor" className={sideLink}><Icon d={ICONS.gift} />Donor page</NavLink>}
+        {isAdmin && <NavLink to="/facilitate" className={sideLink}><Icon d={ICONS.coordinate} />Facilitate</NavLink>}
       </div>
       <div>
         <p className="overline px-2 pb-1">Tracks</p>
@@ -87,17 +91,19 @@ export function Layout() {
           ))}
         </div>
       </div>
-      <div>
-        <p className="overline px-2 pb-1">Service types</p>
-        <div className="space-y-0.5">
-          {SERVICE_TYPES.map((t) => (
-            <NavLink key={t} to={`/services?type=${t}`} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-muted transition-colors hover:bg-hover hover:text-ink">
-              <span className="h-2 w-2 rounded-full" style={{ background: typeHue(t) }} aria-hidden="true" />
-              {SERVICE_TYPE_LABELS[t]}
-            </NavLink>
-          ))}
+      {([['Offerings', OFFERING_TYPES], ['Company listings', LISTING_TYPES]] as const).map(([group, types]) => (
+        <div key={group}>
+          <p className="overline px-2 pb-1">{group}</p>
+          <div className="space-y-0.5">
+            {types.map((t) => (
+              <NavLink key={t} to={`/services?type=${t}`} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-muted transition-colors hover:bg-hover hover:text-ink">
+                <span className="h-2 w-2 rounded-full" style={{ background: typeHue(t) }} aria-hidden="true" />
+                {SERVICE_TYPE_LABELS[t]}
+              </NavLink>
+            ))}
+          </div>
         </div>
-      </div>
+      ))}
     </nav>
   );
 
@@ -117,10 +123,11 @@ export function Layout() {
         </NavLink>
         <nav className="hidden items-center gap-1 md:flex">
           <NavLink to="/services" className={topLink}>Services</NavLink>
-          {roles.includes('seeker') && <NavLink to="/journey" className={topLink}>My journey</NavLink>}
-          {isAdmin && <NavLink to="/admin" className={topLink}>Coordinate</NavLink>}
+          {roles.includes('seeker') && <NavLink to="/recipient" className={topLink}>Recipient page</NavLink>}
+          {roles.includes('provider') && <NavLink to="/donor" className={topLink}>Donor page</NavLink>}
+          {isAdmin && <NavLink to="/facilitate" className={topLink}>Facilitate</NavLink>}
         </nav>
-        {roles.includes('provider') && <NavLink to="/provider" className="btn-primary btn-sm ml-1 hidden sm:inline-flex">+ Create offer</NavLink>}
+        {roles.includes('provider') && <NavLink to="/donor" className="btn-primary btn-sm ml-1 hidden lg:inline-flex">+ Give something</NavLink>}
         <button onClick={() => setPalette(true)} className="ml-auto hidden h-8 w-64 items-center gap-2 rounded-md border-2 border-line bg-raised px-2 text-sm text-subtle transition-colors hover:bg-hover sm:flex" aria-label="Search (Ctrl+K)">
           <Icon d={ICONS.search} />
           <span className="flex-1 text-left">Search Bridge…</span>

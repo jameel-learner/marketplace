@@ -3,7 +3,7 @@
  * Who may move what is decided ONLY by packages/shared/src/flows.ts; this file
  * works out which actors the caller is for the entity, then asks the flow.
  *
- * @feature FL1 FL2 FL3 FL4 P5 A2 A6 A11 A14
+ * @feature FL1 FL2 FL3 FL4 FL5 P5 A2 A6 A11 A14 A19
  */
 import { Hono } from 'hono';
 import { FLOWS, TransitionSchema, canTransition, type Actor, type FlowId } from '@bridge/shared';
@@ -69,6 +69,15 @@ async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): P
         }
       },
     };
+  }
+  if (flow === 'delivery') {
+    const d = await env.DB.prepare('SELECT status, service_id, industry_id FROM deliveries WHERE id = ?')
+      .bind(id)
+      .first<{ status: string; service_id: string; industry_id: string }>();
+    if (!d) return null;
+    if (await isServiceProvider(env, d.service_id, user.id)) actors.push('provider');
+    if (hasRole(user, 'admin', d.industry_id)) actors.push('admin');
+    return { status: d.status, actors, table: 'deliveries' };
   }
   // outcome: admins of the seeker's industry verify
   const o = await env.DB.prepare(

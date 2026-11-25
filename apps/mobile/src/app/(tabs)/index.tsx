@@ -27,7 +27,7 @@ export default function ServicesScreen() {
         <View style={styles.header}>
           <ThemedText type="overline">Bridge / Services</ThemedText>
           <ThemedText type="title">Services</ThemedText>
-          <ThemedText themeColor="textSecondary">Curated by coordinators, delivered by practitioners who adapted.</ThemedText>
+          <ThemedText themeColor="textSecondary">Curated by facilitators, given by donors who adapted.</ThemedText>
           <Input placeholder="Search services" value={q} onChangeText={setQ} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
             {industries.data?.map((i) => (
