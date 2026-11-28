@@ -13,11 +13,11 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** release Help (migration 0011, deploy); once `OPENROUTER_API_KEY` is saved in `apps/api/.dev.vars`, run
-`pnpm help:build` to add topic vectors and commit them. Then H5 owner screen, H7 when real users arrive. Mobile (V3.7)
+**Next task:** the owner re-sets the production `OPENROUTER_API_KEY` secret (it holds one stray character; see Session 21),
+then check a live written answer (`source: "ai"`). Then H5 owner screen, H7 when real users arrive. Mobile (V3.7)
 is on hold (owner, 2026-11-28). GitHub pushes go over SSH. Before real users: turn demo login off (DEPLOYMENT.md B7a). Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
-**Live:** production runs v3 (`version3_chapters` at `e623ca3`, released 2026-11-28) with migrations 0001–0010 and
+**Live:** production runs v3 (`version3_chapters` at `7b9b9ea`, released 2026-11-28) with migrations 0001–0011 and
 sample packs 1–9; the weekly digest Cron Trigger is registered. Local is in sync (same migrations and sample data). Email sends through the Bridge Gmail. Demo login is still on (turn off before real users, B7a). Rollback and restore bookmark: DEPLOYMENT.md B13.
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
@@ -631,6 +631,22 @@ Technical:
   as a read-only showcase; open question: hide samples from live lists once real users arrive); ARCHITECTURE §16;
   plan tasks H1–H6; `HL` prefix in `check:trace`. Checked: OpenRouter has an OpenAI-compatible embeddings endpoint and
   gpt-4o-mini at $0.15 / $0.60 per million tokens.
+
+### 2026-11-28: Session 21 (Help released)
+
+- **Owner:** approved releasing Help to production.
+- **Done:** `OPENROUTER_API_KEY` was now saved in `.dev.vars`, so `pnpm help:build` embedded all 193 topics (`e0ce63c`).
+  Release by B13: bookmark `00000064-00000000-00005131-50589a86e11e854d4be7df78e9bc12d7`, migration 0011, deploy.
+  Live: `/meta` lists help, index has 193 topics (no vector leak), all 7 example kinds return sample items.
+- **Found and fixed:** live written answers fell back to keywords (OpenRouter 400). Hardening (`689935d`, `7b9b9ea`): the
+  key is trimmed of spaces and quotes; a failed embedding no longer stops the written answer (keyword retrieval instead);
+  OpenRouter's reason and the key's *shape* (length, prefix, odd characters; never the value) are logged. The log showed
+  the production secret is **one unusual character long** (a Ctrl+V into `wrangler secret put` on Windows can store a
+  control character). The owner re-sets it (DEPLOYMENT.md, Help). Help works meanwhile with keyword answers.
+- **Verified locally with the key:** semantic search plus gpt-4o-mini answered "Can a chapter lead pause a member who
+  keeps posting spam?" from CH13 with a citation; `pnpm smoke assistant` 34/34 with AI on; `pnpm verify` green. An
+  orphaned wrangler from the earlier session held port 8787 with the old settings; stopped it.
+- **Not verified:** a live written answer (waits for the secret). Final Worker version `0ab43c2b-caba-4c14-bb3c-c1637d425739`.
 
 ### 2026-11-28: Session 20 (Help assistant built)
 

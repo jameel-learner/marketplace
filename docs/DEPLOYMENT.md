@@ -308,6 +308,8 @@ what is already applied (`db:migrate:remote` only applies new files; never reloa
 `0000005c-00000000-00005131-58147f038f55801c1bb55f59d5b9e1f9`, migration 0008, Worker version
 `0ede8199-6f70-408b-b636-d9c8a575d339`. Releases that add a sample pack (for example `db:seed9:remote`) list it in the
 plan's session log; load only the new pack.
+2026-11-28 `7b9b9ea` (HL help assistant): bookmark `00000064-00000000-00005131-50589a86e11e854d4be7df78e9bc12d7`,
+migration 0011, Worker version `0ab43c2b-caba-4c14-bb3c-c1637d425739`.
 2026-11-28 `e623ca3` (CH11 weekly digest): bookmark `00000063-00000000-00005131-203952475a7784c12b777a40bf07f034`, migration
 0010, Cron Trigger `30 3-12 * * 1` registered by the deploy, Worker version `1aa6e7af-a9b8-4619-9756-0f73bd08a6cc`.
 2026-11-28 `e6cf585` (RF6 suggested referrers): bookmark `00000062-00000000-00005131-df818b52e4ebe18a9f8da223f3ffc5cb`, no
@@ -321,6 +323,123 @@ spending limit on the OpenRouter key; `HELP_DAILY_LIMIT` in `wrangler.jsonc` cap
 `pnpm deploy` runs `pnpm help:build` first: with the key in `apps/api/.dev.vars` it also embeds new or changed topics
 (fractions of a cent) for semantic search; commit the regenerated `apps/api/src/generated/*` before releasing, so the
 stamp is not `-dirty`.
+Setting the key without pasting (Ctrl+V in the Windows prompt can store a control character instead of the key), from
+`apps/api` in PowerShell, using the key already in `.dev.vars`:
+`(Select-String -Path .dev.vars -Pattern '^OPENROUTER_API_KEY=(.+)
+
+**Weekly digest (CH11).** The first release with `0010_digest.sql` also registers the Cron Trigger (Mondays 03:30–12:30
+UTC). Check it in the dashboard (Workers & Pages → `bridge` → Settings → Triggers). To see what a lead receives without
+waiting for Monday, sign in as a lead and use "Email me a test" on a chapter page. Sample accounts never get the
+weekly digest in production (`DIGEST_SAMPLES` is `"off"`); real leads do, once real users lead chapters.
+
+**Scripting a release:** never pipe a step whose failure must stop the chain (`git push … | tail` hides the failure
+from `&&`). Run each step on its own, or use `set -o pipefail`. `git push` can wait on a Git Credential Manager
+sign-in window; if it hangs, sign in to GitHub in your own terminal (`git push`) and retry. Since 2026-11-28 the
+repository pushes over SSH (`git@github.com:jameel-learner/marketplace.git`, key added by the owner), which needs no
+prompt.
+
+State checked on 2026-11-28 (read-only): production has migrations 0001–0002 applied and 0003–0007 pending; 41 users,
+all sample accounts (no real users); secrets `DEMO_INBOX`, `OTP_PEPPER`, `SMTP_USER` set, `SMTP_PASS` not set (email
+still off, N1); last deploy 2026-11-25 (v2). `pnpm deploy -- --dry-run` from `version3_chapters` bundles about 1 MB
+with `MODULES: "chapters,referrals,recognition"`.
+
+Run from a clean `version3_chapters` checkout (the stamp must not say `-dirty`):
+
+```bash
+git status                                   # nothing to commit
+pnpm install && pnpm verify                  # green
+pnpm dev   # then, in a second terminal:  pnpm smoke   (all suites PASS), then stop pnpm dev
+
+cd apps/api
+npx wrangler d1 time-travel info bridge-db   # 1. note the bookmark: the database as it is now
+pnpm db:migrate:remote                       # 2. applies 0003_chapters … 0007_recognition (new tables / nullable columns only)
+pnpm db:seed4:remote                         # 3. optional sample data, in this order, once each:
+pnpm db:seed5:remote                         #    forum posts
+pnpm db:seed6:remote                         #    help requests
+pnpm db:seed7:remote                         #    companies, workplaces, referral requests
+pnpm db:seed8:remote                         #    points
+cd ../..
+pnpm deploy                                  # 4. builds the web app and deploys the Worker with the stamp
+```
+
+Then check the live site:
+
+1. `curl https://bridge.<subdomain>.workers.dev/api/health` shows `"branch": "version3_chapters"` and the commit.
+2. `/api/meta` lists `chapters`, `referrals` and `recognition`.
+3. In a browser: the new logo in the header and on Sign in; Chapters, a chapter page with its forum (sign in as a
+   member, for example `zainab.hashmi@example.com`), Referrals and Recognition.
+4. The v2 pages still work: catalogue, a service page, the recipient and donor pages, `/facilitate`.
+
+**If something is wrong:**
+
+- Code only: Cloudflare dashboard → Workers & Pages → `bridge` → Deployments → roll back to the 2026-11-25 deployment,
+  or deploy `version2_donor_recipient` (B12). The v3 tables stay and are ignored by v2.
+- Data: `npx wrangler d1 time-travel restore bridge-db --bookmark=<bookmark from step 1>` returns the database to
+  before the migrations (free plan keeps 7 days). Only needed if a migration or seed went wrong; it also undoes
+  anything written since.
+- A sample pack run twice stops at the first duplicate id and changes nothing more.
+
+## Part C: Mobile app builds (Expo EAS)
+
+1. `npm i -g eas-cli` (or use `npx eas-cli@latest`), then `eas login` with your Expo account (free).
+2. `apps/mobile/eas.json` sets `EXPO_PUBLIC_API_URL` to the production Worker for the `preview` and `production`
+   profiles. If your Worker URL changes, update it there (it is baked into the app at build time).
+3. `cd apps/mobile && eas init` (links the project and writes the project id into `app.json`; commit that change).
+4. APK for sideloading: `eas build --profile preview --platform android`. The `preview` profile has
+   `android.buildType: "apk"`, so the result is an installable `.apk`. The build runs on Expo's free cloud
+   (queue of a few minutes up to about an hour). Open the link or QR code it prints on the phone, download, and allow
+   "install unknown apps" for the browser when Android asks.
+5. Store builds: `eas build --profile production`, then `eas submit`. This needs Google Play / Apple developer accounts.
+
+The mobile app talks to the same Worker. No extra Cloudflare setup is needed: native apps don't use CORS, and sign-in
+returns a token that is stored in the device keychain.
+
+---
+
+## Part D: Optional: deploy automatically from GitHub
+
+Add `.github/workflows/deploy.yml` (a template is below) and two repository secrets:
+- `CLOUDFLARE_API_TOKEN`: Cloudflare dashboard → My Profile → API Tokens → template **"Edit Cloudflare Workers"**, plus *D1: Edit*.
+- `CLOUDFLARE_ACCOUNT_ID`: from `wrangler whoami`.
+
+```yaml
+name: deploy
+on: { push: { branches: [main] } }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+      - run: pnpm --filter @bridge/api db:migrate:remote
+        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' }
+      - run: pnpm deploy
+        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' }
+```
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Ignored build scripts: esbuild, workerd` | Run `pnpm approve-builds` and approve both. |
+| `wrangler dev` says the assets directory is missing | Run `pnpm dev` from the root (it builds the web first), or `pnpm --filter @bridge/web build`. |
+| Sign-in in production returns "Email is not configured" | No email driver: set `SMTP_PASS` (Gmail, B4a; `SMTP_USER` alone is not enough) or `RESEND_API_KEY` (B4). Check with `npx wrangler secret list`. |
+| "Could not send email" with Gmail | Wrong App Password, 2-Step Verification off, or `SMTP_USER` is not the account that created the App Password. Run `npx wrangler tail` while signing in to see the SMTP error. |
+| A sample account says the code went to the demo inbox | By design: sample addresses cannot receive mail, so their codes go to `DEMO_INBOX`. |
+| The code email never arrives | The Resend domain is not verified, or `EMAIL_FROM` is not on a verified domain (B4). Check Resend → Logs. |
+| `no such table` in production | Migrations were not applied: `pnpm --filter @bridge/api db:migrate:remote`. |
+| EAS says "SDK < 41", asks for a new application id, or fails in "Install dependencies" | You ran `eas` from the repo root. Always run it from `apps/mobile`, and delete any `eas.json`/`app.json` it generated at the root. |
+| The mobile app can't reach the API | Check `EXPO_PUBLIC_API_URL`. Android emulator → `10.0.2.2`. A phone needs your LAN IP and `--ip 0.0.0.0`. |
+| "Please wait a minute before requesting another code" | The OTP resend limit is 60 s per email, by design. |
+).Matches[0].Groups[1].Value.Trim() | pnpm exec wrangler secret put OPENROUTER_API_KEY`.
+It takes effect without a redeploy. Check: `wrangler tail bridge` while asking a question; a rejected call logs
+`help ask failed … (key length N, …)` (the shape only, never the key). A working key gives answers with `"source":"ai"`.
 
 **Weekly digest (CH11).** The first release with `0010_digest.sql` also registers the Cron Trigger (Mondays 03:30–12:30
 UTC). Check it in the dashboard (Workers & Pages → `bridge` → Settings → Triggers). To see what a lead receives without
