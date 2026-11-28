@@ -23,7 +23,7 @@ export const LEAD_ASSIGNABLE_ROLES = ['co_lead', 'panel', 'member'] as const sat
 export const TEAM_ROLES = ['lead', 'co_lead', 'panel'] as const satisfies readonly ChapterRole[];
 
 /** Path words under /api/chapters that can never be a chapter slug. */
-export const RESERVED_CHAPTER_SLUGS = ['mine', 'principles', 'proposals', 'review', 'auto-join'] as const;
+export const RESERVED_CHAPTER_SLUGS = ['mine', 'principles', 'proposals', 'review', 'auto-join', 'posts'] as const;
 
 /** "Embedded & IoT" -> "embedded-iot". */
 export function chapterSlug(name: string): string {
@@ -128,6 +128,15 @@ export interface ChapterDetail extends ChapterSummary {
   canReview: boolean;
   /** Caller proposed this chapter (FL6 `author`). */
   isProposer: boolean;
+  /** CH6 forum access for the caller (ADR-022: members-only). */
+  forum: {
+    postCount: number;
+    canRead: boolean;
+    canPost: boolean;
+    canModerate: boolean;
+    /** Open reports waiting for the chapter's moderators; null for everyone else. */
+    openReports: number | null;
+  };
   proposal: { by: string; note: string | null; createdAt: string } | null;
 }
 

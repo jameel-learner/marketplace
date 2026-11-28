@@ -3,6 +3,8 @@
  * Lifecycle moves (approve, decline, withdraw, pause, archive) go through the generic
  * POST /api/flows/chapter/:id/transition endpoint (FL6), never through this file.
  *
+ * The forum (CH6 CH7 CH9 CH13) adds /:slug/posts and /:slug/reports from ./forum.ts.
+ *
  * @feature CH1 CH2 CH3 CH4 CH5 CH10
  */
 import { Hono } from 'hono';
@@ -20,6 +22,7 @@ import {
 } from '@bridge/shared';
 import type { AppEnv } from '../../env';
 import { HttpError, adminIndustries, body, newId, requireUser } from '../../lib/http';
+import { registerChapterForum } from './forum';
 import {
   chapterRow,
   currentPrinciples,
@@ -164,6 +167,10 @@ chapters.get('/review', async (c) => {
   const details = await Promise.all(rows.slice(0, 50).map((r) => getChapterDetail(c.env, r.id, user)));
   return c.json({ chapters: details.filter((d) => d !== null) });
 });
+
+// ── Forum (CH6, CH13): registered before /:slug so the paths stay explicit ─
+
+registerChapterForum(chapters);
 
 // ── One chapter (CH1, CH3) ──────────────────────────────────────────────────
 

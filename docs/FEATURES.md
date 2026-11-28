@@ -231,14 +231,14 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 | CH3 | Chapter roles and contact matrix | Lead, co-leads with a focus (HR, freshers, interview prep…), triage panel and members. The chapter page shows who to go to for what. Lead contact (email or WhatsApp) is always shown to members, and to everyone only if the lead opts in (ADR-020). Leads assign co-leads and panel; only facilitators appoint leads. | V3 | Built |
 | CH4 | Propose a chapter | A member proposes a chapter (name, scope, who it serves, why they will lead it). A facilitator talks to them, then approves or declines (FL6). The proposer must accept the core principles (CH5) and becomes the lead. Up to 3 open proposals per person. | V3 | Built |
 | CH5 | Core principles | Versioned principles text (economic upliftment, no exploitation, honest selling). Accepted on first chapter join and by leads before approval; re-accepted when the version changes; every acceptance is logged. Version 1 is a draft for the group to agree. | V3 | Built |
-| CH6 | Chapter forum | Reddit-style feed per chapter. Post kinds: discussion, help request, referral request, story, promotion (labelled). Replies; ordered by latest activity; capped, cursor-paged lists. Starts loosely structured on purpose. Supersedes CM2. | V3 | Planned |
-| CH7 | Anonymous posting | A checkbox on each post and reply. Other members see "Anonymous member"; the author, the chapter's leads and panel, and facilitators see who it is (ADR-020). | V3 | Planned |
+| CH6 | Chapter forum | Reddit-style feed per chapter, for members and the chapter's facilitators (ADR-022). Post kinds: discussion, help request, referral request, story, promotion (labelled, one per person per chapter every 7 days). Replies; ordered by latest activity; cursor-paged (20 a page). Daily caps: 10 posts, 60 replies. A paused chapter is read-only. Supersedes CM2. Web; mobile in CH14. | V3 | Built |
+| CH7 | Anonymous posting | A checkbox on each post and reply. Other members see "Anonymous member"; the author, the chapter's leads and panel, and facilitators see who it is (ADR-020). | V3 | Built |
 | CH8 | Help requests and triage | A help-request post goes to the chapter's triage panel, which tags the problem (motivation, job-search approach, skill gap, outdated skills, other) and assigns a lead or co-lead (FL8). Resolved by the author or the lead. | V3 | Planned |
-| CH9 | Suggest a service in a reply | A reply can attach a published service (training, mentoring, job, gig). The recipient applies with one click (FL3 `applied`). Paid offerings are allowed and show their cost (P14). | V3 | Planned |
+| CH9 | Suggest a service in a reply | A reply can attach a published service (training, mentoring, job, gig). The reader sees their own status on it and applies with one click (FL3 `applied`, recipients only). Paid offerings show their cost (P14). | V3 | Built |
 | CH10 | Services in chapters | A service can be listed in several chapters. Facilitators tag chapters in the service builder; the catalogue filters by chapter. Built so far: chapter pages list their published services (sample data tags them). | V3 | Partial |
 | CH11 | Lead dashboard and weekly digest | For leads: new members, open help requests by problem type, unanswered posts, referral requests needing a connector. A weekly email digest (Cron Trigger) once email works (N1). | V3 | Planned |
 | CH12 | Job-search playbook | Step-by-step guidance per chapter (get a referral first, prepare for the role, interview), editable by leads and linked from help requests. | V3 later | Planned |
-| CH13 | Chapter moderation | Report a post or reply; leads hide it; facilitators suspend users. First slice of T4 and A16. | V3 | Planned |
+| CH13 | Chapter moderation | Report a post or reply (reason and note, once per person). Leads, co-leads and facilitators see a reports queue and hide, restore or dismiss; hidden items stay visible to moderators and their author (ADR-022). Built: report, queue, hide / restore / dismiss. Not yet: facilitators suspending users (A16). | V3 | Partial |
 | CH14 | Chapters on mobile | Chapter feed, post, help request and referral request on the mobile app. | V3 | Planned |
 
 ### Referrals (RF), version 3
@@ -409,6 +409,9 @@ are Muslim names.
   Cybersecurity inside it; AI and HR & Career Transitions across industries), 2 proposals waiting for review
   (Software Sales, Civil Site Engineers), 39 memberships with leads, co-leads and panel, services listed per chapter.
   Additive (`db:seed4:remote`).
+- `apps/api/seed/seed-5-forum.sql` (v3): 9 forum posts in the AI, Java and Embedded chapters (one anonymous help
+  request, referral requests, a story, honest and dishonest promotions), 8 replies, 6 of them suggesting a service,
+  and 2 open reports on the "guaranteed placement" post. Additive (`db:seed5:remote`).
 
 | What | Count |
 | --- | --- |
@@ -454,6 +457,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | Version 3 build, part 2, the chapter forum (ADR-022): CH6, CH7 and CH9 Built, CH13 Partial (suspending users still to come). The forum is members-only; anonymous authors are visible to the chapter team and facilitators; promotions are limited to one a week. Sample pack 5. |
 | 2026-11-28 | Version 3 build, part 1: PL1 Built (build stamp; v2 verified on a v3 database), PL2 Partial (registry, `/api/meta`, web nav), CH1–CH5 Built, CH10 Partial, FL6 in code with the new `author` and `lead` actors. CH3 refined from the meeting summary: lead contact always visible to members. Sample pack 4. |
 | 2026-11-28 | Version 3 planning (chapters discussion; ADR-016 to ADR-021): added principle 6, chapter roles, PL1–PL2 (version branches on one Worker, module registry), CH1–CH14 (chapters, forum, anonymous posts, help triage, leads), RF1–RF6 (referrals), RC1–RC3 (recognition), planned flows FL6–FL8. CM2 dropped, superseded by CH6. v2 kept as branch `version2_donor_recipient` / tag `v2.0-donor-recipient`. |
 | 2026-11-25 | Aligned to the agreed marketplace flowchart (ADR-015): Donor / Recipient / Facilitator naming; added P14 (offerings with cost), P15 (company listings incl. franchises), S16 (portfolio), S17 (short- and long-term needs, new "start a business" goal), A19 (finalize into training batches and projects), U6 (flowchart-led navigation), flow FL5. S2 and S8 updated. |

@@ -1,8 +1,8 @@
 /**
  * One chapter (/chapters/:slug): what it covers, who to go to (lead, co-leads, panel),
  * lead contact, curated services listed here, chapters inside it, join / leave, and for
- * leads and facilitators: member roles and the contact settings.
- * @feature CH1 CH2 CH3 CH4 CH10 FL6
+ * leads and facilitators: member roles and the contact settings. The forum (CH6) sits on top.
+ * @feature CH1 CH2 CH3 CH4 CH6 CH10 FL6
  */
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -18,6 +18,7 @@ import {
 import { api, useMe, useSkillNames, useTaxonomy } from '../../api';
 import { Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, Panel, SectionHeading, ServiceCard, StatusBadge, initials } from '../../components/ui';
 import { ChapterActions, ChapterCard, JoinButton, RolePill, useIndustryName, useInvalidateChapters } from './common';
+import { ChapterForum } from './forum';
 
 export function ChapterPage() {
   const { slug = '' } = useParams();
@@ -68,6 +69,8 @@ export function ChapterPage() {
               </div>
             )}
           </div>
+
+          {c.status !== 'proposed' && c.status !== 'declined' && c.status !== 'withdrawn' && <ChapterForum chapter={c} />}
 
           <SectionHeading aside={<Link to="/services" className="text-sm text-brand-700">All services</Link>}>Services in this chapter</SectionHeading>
           {c.services.length ? (

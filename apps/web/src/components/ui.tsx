@@ -159,7 +159,7 @@ export function initials(name: string) {
   return name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 }
 
-function CostPill({ s }: { s: ServiceSummary }) {
+export function CostPill({ s }: { s: ServiceSummary }) {
   if (s.costModel === 'paid_gig') return <span className="rounded-full bg-sun-100 px-2 py-0.5 text-xs font-semibold text-sun-700">{s.budget}</span>;
   if (s.costModel === 'salaried') return <span className="lz-inprogress rounded-full px-2 py-0.5 text-xs font-semibold">Full-time role</span>;
   if (s.costModel === 'free') return <span className="lz-success rounded-full px-2 py-0.5 text-xs font-semibold">Free</span>;

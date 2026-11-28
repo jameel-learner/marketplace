@@ -47,6 +47,16 @@ import type {
   JoinChapterInput,
   Principles,
 } from './modules/chapters';
+import type {
+  ModerationAction,
+  NewPostInput,
+  NewReplyInput,
+  PostDetail,
+  PostKind,
+  PostPage,
+  ReportInput,
+  ReportedItem,
+} from './modules/forum';
 
 export class ApiError extends Error {
   constructor(
@@ -204,6 +214,19 @@ export function createApiClient(opts: ApiClientOptions) {
       request<{ chapter: ChapterDetail }>('PUT', `/chapters/${slug}/members/${userId}`, input),
     updateChapterContact: (slug: string, input: ChapterContactInput) =>
       request<{ chapter: ChapterDetail }>('PUT', `/chapters/${slug}/contact`, input),
+    // Chapter forum (CH6, CH7, CH9, CH13; ADR-022). Members and facilitators only.
+    chapterPosts: (slug: string, opts: { kind?: PostKind; cursor?: string | null } = {}) =>
+      request<PostPage>('GET', `/chapters/${slug}/posts${qs({ kind: opts.kind, cursor: opts.cursor ?? undefined })}`),
+    createPost: (slug: string, input: NewPostInput) =>
+      request<{ post: PostDetail }>('POST', `/chapters/${slug}/posts`, input),
+    chapterReports: (slug: string) => request<{ reports: ReportedItem[] }>('GET', `/chapters/${slug}/reports`),
+    post: (id: string) => request<{ post: PostDetail }>('GET', `/posts/${id}`),
+    replyToPost: (id: string, input: NewReplyInput) =>
+      request<{ post: PostDetail }>('POST', `/posts/${id}/replies`, input),
+    reportContent: (postId: string, input: ReportInput, replyId?: string) =>
+      request<{ post: PostDetail }>('POST', `/posts/${postId}${replyId ? `/replies/${replyId}` : ''}/report`, input),
+    moderateContent: (postId: string, action: ModerationAction, replyId?: string) =>
+      request<{ post: PostDetail }>('POST', `/posts/${postId}${replyId ? `/replies/${replyId}` : ''}/moderate`, { action }),
   };
 }
 

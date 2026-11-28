@@ -13,6 +13,7 @@ import type { AppEnv } from './env';
 import { loadSession } from './lib/auth';
 import { HttpError } from './lib/http';
 import { appMeta, buildStamp, requireModule } from './lib/modules';
+import { posts } from './modules/chapters/forum';
 import { chapters } from './modules/chapters/routes';
 import { admin } from './routes/admin';
 import { auth } from './routes/auth';
@@ -57,6 +58,8 @@ app.route('/admin', admin);
 app.use('/chapters/*', requireModule('chapters'));
 app.use('/chapters', requireModule('chapters'));
 app.route('/chapters', chapters);
+app.use('/posts/*', requireModule('chapters'));
+app.route('/posts', posts);
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'No such API route' } }, 404));
 app.onError((err, c) => {

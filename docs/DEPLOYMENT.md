@@ -260,8 +260,9 @@ curl https://bridge.<subdomain>.workers.dev/api/health   # shows the branch and 
 ```
 
 **First v3 deploy on the existing database** (once): from `version3_chapters`,
-`pnpm --filter @bridge/api db:migrate:remote` (applies `0003_chapters.sql`), then optionally
-`pnpm --filter @bridge/api db:seed4:remote` (sample chapters; needs packs 1–3 loaded), then `pnpm deploy`.
+`pnpm --filter @bridge/api db:migrate:remote` (applies `0003_chapters.sql` and `0004_forum.sql`), then optionally
+`pnpm --filter @bridge/api db:seed4:remote` (sample chapters; needs packs 1–3 loaded) and `db:seed5:remote` (sample
+forum posts; needs pack 4), then `pnpm deploy`.
 The flowchart release (B11) must be applied first if it has not been.
 
 **Switch a module off without changing branch:** set `MODULES` in `wrangler.jsonc` to `"none"` and deploy. Chapter

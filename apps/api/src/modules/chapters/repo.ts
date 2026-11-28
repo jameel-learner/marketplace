@@ -2,7 +2,7 @@
  * Chapters module: D1 queries and row -> DTO mapping. Routes stay thin; SQL lives here.
  * Privacy rules (ADR-020) are applied here, so every route returns the same shapes.
  *
- * @feature CH1 CH2 CH3 CH5 CH10
+ * @feature CH1 CH2 CH3 CH5 CH6 CH10
  */
 import {
   CHAPTER_ROLES,
@@ -15,6 +15,7 @@ import {
 import type { Env, SessionUser } from '../../env';
 import { HttpError, hasRole } from '../../lib/http';
 import { SERVICE_SELECT, mapService } from '../../lib/repo';
+import { forumCounts } from './forum-repo';
 
 type Row = Record<string, unknown>;
 
@@ -154,7 +155,8 @@ export async function getChapterDetail(env: Env, slugOrId: string, user: Session
   if (row.status !== 'active' && !canReview && !isAuthor && !myRole) return null;
 
   const canManage = canReview || myRole === 'lead' || myRole === 'co_lead';
-  const [people, parent, children, domains, services, proposer] = await Promise.all([
+  const canReadForum = !!myRole || canReview;
+  const [people, parent, children, domains, services, proposer, forum] = await Promise.all([
     peopleOf(env, [id], canManage ? CHAPTER_ROLES : ['lead', 'co_lead', 'panel']),
     row.parent_id ? env.DB.prepare('SELECT slug, name FROM chapters WHERE id = ?').bind(row.parent_id).first<Row>() : null,
     listChapters(env, user?.id ?? null, "c.parent_id = ?2 AND c.status = 'active'", [id]),
@@ -166,6 +168,7 @@ export async function getChapterDetail(env: Env, slugOrId: string, user: Session
       .bind(id)
       .all<Row>(),
     row.proposed_by ? env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(row.proposed_by).first<{ name: string | null }>() : null,
+    forumCounts(env, id, canManage),
   ]);
   const everyone = people.get(id) ?? [];
   const team = everyone.filter((p) => p.role !== 'member');
@@ -186,6 +189,12 @@ export async function getChapterDetail(env: Env, slugOrId: string, user: Session
     canManage,
     canReview,
     isProposer: isAuthor,
+    forum: {
+      ...forum,
+      canRead: canReadForum,
+      canPost: canReadForum && row.status === 'active',
+      canModerate: canManage,
+    },
     proposal:
       canReview || isAuthor
         ? { by: proposer?.name ?? 'Bridge member', note: str(row.proposal_note), createdAt: String(row.created_at) }

@@ -26,6 +26,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 019 | 2026-11-28 | Chapter, referral and help-request lifecycles are flows FL6–FL8 in `flows.ts`, with per-entity actors | Accepted |
 | 020 | 2026-11-28 | Anonymous posts and workplace data: hidden by default, revealed only to the people who must act | Accepted |
 | 021 | 2026-11-28 | Recognition is an append-only points ledger with rules as data | Accepted |
+| 022 | 2026-11-28 | Chapter forum: members-only, moderation by hide (not a flow), cursor pages, provisional answers to the forum questions | Accepted (provisional) |
 
 ---
 
@@ -232,3 +233,32 @@ them), unique per (rule, entity, user) so nothing is double-counted. Rules and t
 module. Leaderboards (people per chapter, chapters by verified outcomes) are capped aggregate queries.
 **Why.** Points must be explainable ("why do I have 40?") and the rules will change as the group learns what motivates
 people; a ledger keeps history when weights change. Points are recognition only, with no money value.
+
+### ADR-022 Chapter forum design (V3.3)
+**Decision.**
+- The forum of a chapter is **members-only**: active members of any role and facilitators of the chapter's industry
+  read it. Signed-out people and non-members get `403 members_only` and the chapter page invites them to join.
+  The chapter page shows only the post count to them.
+- Posting and replying need an active membership (facilitators may also reply), an `active` chapter (a paused chapter
+  is read-only) and the current principles (CH5), so a new principles version is accepted on the next post.
+- Post kinds: `discussion`, `help`, `referral`, `story`, `promotion`. Help requests get their triage flow (FL8) in V3.4;
+  until then `help` is only a label. A `promotion` is labelled as such and limited to one per person per chapter per
+  7 days. Daily caps per person: 10 posts and 60 replies across all chapters.
+- **Anonymous** posts and replies follow ADR-020: the author is shown to the author, the chapter's lead, co-leads and
+  panel, and facilitators; everyone else sees "Anonymous member" and no user id.
+- **Moderation is not a flow.** Hiding sets `hidden_at` / `hidden_by` on the post or reply; it is never a `status`
+  column, so the rule "status changes only in transitions.ts" stays true. Leads, co-leads and facilitators hide,
+  restore, or dismiss reports. Hidden items are seen only by moderators and their author. Reports live in a generic
+  `content_reports` table (one per person per item) so T4 can reuse it; a report is resolved by a `resolution`
+  (`actioned`, `dismissed`). Suspending users (A16) is left for later.
+- A reply may carry one published service (CH9). The reply shows whether the viewer has already applied, and "Apply"
+  calls the existing enrol endpoint (FL3). Paid services show their cost model as everywhere else.
+- Feeds are ordered by latest activity and cursor-paged on `(last_activity_at, id)`, 20 per page (max 50). A post
+  page returns up to 200 replies, oldest first.
+
+**Why.** The group asked for a loosely structured, Reddit-style space with anonymity and honesty about paid help.
+Members-only reading is the privacy-first answer to an open question and is easy to relax later (a setting in
+`chapters.settings`); the opposite is not. Keeping moderation out of the flow table avoids a second state machine on
+every post, while help and referral posts still get real flows in V3.4 and V3.5.
+**Provisional.** The members-only rule, who sees anonymous authors and the promotion limit answer open questions in
+IMPLEMENTATION_PLAN.md; the group can change them, and each is a small change.

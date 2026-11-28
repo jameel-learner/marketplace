@@ -1,0 +1,181 @@
+/**
+ * Chapter forum (part of the chapters module): posts, replies, anonymity, suggested services
+ * and reports. Design and limits: ADR-022; anonymity rules: ADR-020.
+ *
+ * @feature CH6 CH7 CH9 CH13
+ */
+import { z } from 'zod';
+import type { ServiceSummary } from '../types';
+import type { ChapterRole } from './chapters';
+
+/** CH6 post kinds. `help` gets its triage flow (FL8) in V3.4; `promotion` is labelled and rate-limited. */
+export const POST_KINDS = ['discussion', 'help', 'referral', 'story', 'promotion'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
+export const POST_KIND_LABELS: Record<PostKind, string> = {
+  discussion: 'Discussion',
+  help: 'Help request',
+  referral: 'Referral request',
+  story: 'Story',
+  promotion: 'Promotion',
+};
+export const POST_KIND_HINTS: Record<PostKind, string> = {
+  discussion: 'Ask or share anything about the domain.',
+  help: 'Stuck in your job search or career? Describe where you are; the chapter team will pick it up.',
+  referral: 'Looking for a referral at a company? Say the company, role and why you fit.',
+  story: 'Share a win or a lesson, so others can learn from it.',
+  promotion: 'Offering a paid course or service? State the price honestly. Limited to one a week.',
+};
+
+/** CH13 report reasons. */
+export const REPORT_REASONS = ['spam', 'exploitation', 'harassment', 'privacy', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  spam: 'Spam or off-topic',
+  exploitation: 'Exploitation or a misleading offer',
+  harassment: 'Harassment or abuse',
+  privacy: 'Shares someone’s private details',
+  other: 'Something else',
+};
+
+/** Moderator actions on a post or reply (ADR-022: moderation is not a flow). */
+export const MODERATION_ACTIONS = ['hide', 'restore', 'dismiss'] as const;
+export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
+
+/** Limits (ADR-022). The API enforces them; the UI shows them. */
+export const FORUM_LIMITS = {
+  pageSize: 20,
+  maxPageSize: 50,
+  maxReplies: 200,
+  postsPerDay: 10,
+  repliesPerDay: 60,
+  reportsPerDay: 30,
+  promotionEveryDays: 7,
+} as const;
+
+const principlesVersion = z.number().int().min(1).optional();
+
+export const NewPostSchema = z.object({
+  kind: z.enum(POST_KINDS),
+  title: z.string().trim().min(5).max(140),
+  body: z.string().trim().min(10).max(5000),
+  anonymous: z.boolean().default(false),
+  /** CH5: needed only when the caller has not accepted the current principles version. */
+  acceptPrinciplesVersion: principlesVersion,
+});
+export type NewPostInput = z.input<typeof NewPostSchema>;
+
+export const NewReplySchema = z.object({
+  body: z.string().trim().min(2).max(3000),
+  anonymous: z.boolean().default(false),
+  /** CH9: a published service the reader can apply to. */
+  serviceId: z.string().min(1).max(64).nullable().default(null),
+  acceptPrinciplesVersion: principlesVersion,
+});
+export type NewReplyInput = z.input<typeof NewReplySchema>;
+
+export const ReportSchema = z.object({
+  reason: z.enum(REPORT_REASONS),
+  note: z.string().trim().max(500).nullable().default(null),
+});
+export type ReportInput = z.input<typeof ReportSchema>;
+
+export const ModerateSchema = z.object({ action: z.enum(MODERATION_ACTIONS) });
+export type ModerateInput = z.input<typeof ModerateSchema>;
+
+// ── Cursor (feed ordered by last_activity_at DESC, id DESC) ─────────────────
+
+export function encodeCursor(lastActivityAt: string, id: string): string {
+  return btoa(JSON.stringify([lastActivityAt, id])).replace(/=+$/, '');
+}
+
+export function decodeCursor(cursor: string | null | undefined): [string, string] | null {
+  if (!cursor) return null;
+  try {
+    const v = JSON.parse(atob(cursor)) as unknown;
+    if (Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string') return [v[0], v[1]];
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+// ── DTOs ────────────────────────────────────────────────────────────────────
+
+export const ANONYMOUS_NAME = 'Anonymous member';
+
+/**
+ * Who wrote it. For an anonymous item seen by someone outside ADR-020's circle, `userId` is
+ * null and `name` is "Anonymous member". `revealed` means the item is anonymous but the
+ * caller may see who wrote it (author, chapter team or facilitator).
+ */
+export interface ForumAuthor {
+  userId: string | null;
+  name: string;
+  /** Chapter role at the time of reading; null when anonymous-and-hidden or not a member. */
+  chapterRole: ChapterRole | null;
+  isMe: boolean;
+  revealed: boolean;
+}
+
+interface Moderation {
+  /** Hidden by a moderator: only moderators and the author still see it. */
+  hidden: boolean;
+  /** Open reports; null unless the caller moderates this chapter. */
+  openReports: number | null;
+  /** The caller reported it already. */
+  reportedByMe: boolean;
+}
+
+export interface PostSummary extends Moderation {
+  id: string;
+  chapter: { id: string; slug: string; name: string };
+  kind: PostKind;
+  title: string;
+  /** First 240 characters of the body. */
+  excerpt: string;
+  anonymous: boolean;
+  author: ForumAuthor;
+  replyCount: number;
+  lastActivityAt: string;
+  createdAt: string;
+}
+
+export interface ForumReply extends Moderation {
+  id: string;
+  body: string;
+  anonymous: boolean;
+  author: ForumAuthor;
+  createdAt: string;
+  /** CH9: suggested service, if still published. */
+  service: ServiceSummary | null;
+  /** The caller's enrolment status on that service (FL3), or null. */
+  myEnrollmentStatus: string | null;
+}
+
+export interface PostDetail extends PostSummary {
+  body: string;
+  replies: ForumReply[];
+  /** Caller may reply (member or facilitator, chapter active). */
+  canReply: boolean;
+  /** Caller may hide, restore and dismiss reports (lead, co-lead, facilitator). */
+  canModerate: boolean;
+}
+
+export interface PostPage {
+  posts: PostSummary[];
+  nextCursor: string | null;
+}
+
+/** GET /chapters/:slug/reports: the moderators' queue. */
+export interface ReportedItem {
+  entityType: 'post' | 'reply';
+  entityId: string;
+  postId: string;
+  postTitle: string;
+  excerpt: string;
+  hidden: boolean;
+  reasons: ReportReason[];
+  notes: string[];
+  reportCount: number;
+  firstReportedAt: string;
+}
