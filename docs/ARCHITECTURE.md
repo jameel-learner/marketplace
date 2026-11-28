@@ -234,6 +234,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/referrals/mine`, `/referrals/inbox`, `/referrals/connector` | user (my requests; routed to me or taken on by me; leads: open requests that reached nobody at the company) | RF2 RF3 RF4 |
 | GET | `/referrals/:id` | requester, routed person, referrer, chapter lead or facilitator (marks my route seen) | RF2 RF3 |
 | GET | `/referrals/by-post/:postId` | user (the request if visible, `canVolunteer`, `requestId`) | RF3 |
+| GET | `/referrals/:id/suggestions` | the request's chapter lead, co-lead or facilitator (open requests with a chapter; up to 10, with reasons; no workplaces) | RF6 |
+| POST | `/referrals/:id/ask` | same (`userId` must be a suggestible member; routes the request as `invited`; 20 a day) | RF6 |
 | POST | `/referrals/:id/decline`, `/referrals/:id/volunteer` | routed person / chapter member from the forum post | RF3 |
 | POST | `/referrals/:id/invites` | routed person, referrer or chapter lead (one-time token, shown once, 14 days, 10 a day) | RF3 RF4 |
 | GET | `/referrals/invites/:token` | - (company, role, chapter, inviter's first name) | RF4 |
@@ -257,7 +259,7 @@ Errors are always `{ "error": { "code", "message" } }`. The codes are `unauthent
 `not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` / `not_placeable` /
 `not_live` / `closed` / `limit` / `slug_taken` / `principles_required` / `not_member` / `lead_cannot_leave` / `chapter_inactive` /
 `post_hidden` / `own_content` / `not_help` / `not_routed` / `not_open` / `own_request` / `own_invite` / `invite_used` /
-`already_suspended` / `own_account` / `facilitator` 409, `suspended` 403, `members_only` 403, `use_triage` 422, `too_soon` / `rate_limited` 429
+`already_suspended` / `own_account` / `facilitator` / `not_candidate` 409, `suspended` 403, `members_only` 403, `use_triage` 422, `too_soon` / `rate_limited` 429
 and `email_unconfigured` 503.
 
 ## 7. Web routes (apps/web/src/router.tsx)
@@ -418,7 +420,7 @@ Mobile: set `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` to the Worker URL, t
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 283 checks) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 297 checks) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)
@@ -472,7 +474,7 @@ apps/api/src/
   lib/modules.ts        MODULES var -> enabled modules; requireModule() (404 when off); GET /api/meta
   modules/chapters/     routes.ts, repo.ts (CH1-CH5, CH10), forum.ts, forum-repo.ts (CH6-CH9, CH11, CH13, FL8 triage),
                         playbook.ts (CH12)
-  modules/referrals/    routes.ts, repo.ts (RF1-RF5; FL7 actors, hire -> outcome)
+  modules/referrals/    routes.ts, repo.ts (RF1-RF5; FL7 actors, hire -> outcome), suggest.ts (RF6)
   modules/recognition/  routes.ts (RC1-RC3), awards.ts (the only writer of points_ledger)
   routes/flows.ts       resolve() for FL6-FL8 and the author / lead / panel / referrer actors; award hook
 apps/web/src/modules/

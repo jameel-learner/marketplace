@@ -32,6 +32,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 025 | 2026-11-28 | Recognition: point rules, awards in one hook after flow moves, members-only people boards, public chapter boards, pay-it-forward prompt | Accepted (provisional) |
 | 026 | 2026-11-28 | Forum suspensions: facilitators block writing in one chapter or all chapters, for days or until lifted; reading stays; account suspension (A16) stays separate | Accepted |
 | 027 | 2026-11-28 | Job-search playbook: a default for every chapter, rewritten by its team, public to read, linked from help requests by step | Accepted (provisional) |
+| 028 | 2026-11-28 | Suggested referrers: ranked for the request's chapter leads only, from chapter, domain, skills and past referrals, never from workplaces; leads ask in one click | Accepted (provisional) |
 
 ---
 
@@ -391,3 +392,23 @@ module means v2 and the fallback branch behave exactly as before.
 and leads wanted to answer the same questions once. One JSON row per chapter is cheap on the free tier and fits a
 list that is always read and written whole.
 **Provisional.** The default wording is a draft for the group, like the principles.
+
+### ADR-028 Suggested referrers (RF6)
+**Decision.**
+- Members at the target company are already reached by routing (RF3). RF6 adds **suggestions for the request's
+  chapter leads** (lead, co-leads, and facilitators of the chapter): other members who are likely to know someone there
+  or to help, for open requests that have a chapter.
+- **Candidates:** active members of the request's chapter and of chapters that serve one of its domains (max 200).
+  Left out: the requester, anyone the request already reached, and anyone whose workplace is that company but who has
+  switched requests off (their opt-out is respected without saying why).
+- **Score and reasons** (shown as plain reasons, never as a workplace): member of the request's chapter 3; member of a
+  related chapter 2; skills shared with the requester, 1 each up to 3; has made a referral on Bridge 3 (no count: the
+  points ledger is private, ADR-025); donor on Bridge 1; replied in the chapter forum in the last 30 days 1. Top 10.
+- **Ask in one click:** `POST /api/referrals/:id/ask` routes the request to that member (reason `invited`, forwarded by
+  the lead), as an invite link would, without leaving Bridge. Up to 20 asks a day per lead.
+- Workplaces are never read for ranking beyond the opt-out rule, and the requester never sees the suggestions.
+
+**Why.** "Who should I ask?" is the lead's job in the connector role (RF4); a ranked list with reasons makes it quick
+and explainable, and keeping it to leads keeps ADR-020's promise that workplaces are not used to expose people.
+**Provisional.** Weights are constants in one function; the group can tune them, and a later version can learn from
+which suggestions led to referrals (M4).

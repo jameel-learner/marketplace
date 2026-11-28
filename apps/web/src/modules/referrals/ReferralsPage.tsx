@@ -2,7 +2,8 @@
  * Referrals (v3 module, ADR-024): my private workplace, ask for a referral, my requests, requests
  * routed to me, the leads' "needs a connector" list, one-time invite links, and the invite page.
  * FL7 buttons come from nextStates() with the actors the API returns; the UI never decides them.
- * @feature RF1 RF2 RF3 RF4 RF5 FL7
+ * Suggested referrers for the request's chapter leads (RF6, ADR-028).
+ * @feature RF1 RF2 RF3 RF4 RF5 RF6 FL7
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
@@ -322,7 +323,50 @@ export function ReferralCard({ referral: r, view }: { referral: ReferralRequest;
         </div>
       )}
       <ErrorNote error={move.error ?? decline.error} />
+      {r.status === 'open' && r.chapter && r.myActors.includes('lead') && <Suggestions referral={r} />}
     </article>
+  );
+}
+
+/** RF6: members the chapter leads might ask, with reasons; never their workplace (ADR-028). */
+function Suggestions({ referral: r }: { referral: ReferralRequest }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ['referrals', 'suggestions', r.id], queryFn: () => api.referralSuggestions(r.id).then((x) => x.suggestions), enabled: open });
+  const ask = useMutation({
+    mutationFn: (userId: string) => api.askReferrer(r.id, userId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['referrals'] });
+    },
+  });
+  if (!open) {
+    return <button className="btn-subtle btn-sm" onClick={() => setOpen(true)}>Suggested people to ask</button>;
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-line bg-raised/40 p-3">
+      <div className="flex items-center gap-2">
+        <h4 className="text-sm font-semibold text-ink">Suggested people to ask</h4>
+        <span className="text-xs text-subtle">Only you and the other chapter leads see this</span>
+        <button className="btn-subtle btn-sm ml-auto" onClick={() => setOpen(false)}>Hide</button>
+      </div>
+      {q.isLoading ? <Loading count={1} /> : q.data?.length ? (
+        <ul className="divide-y divide-line">
+          {q.data.map((s) => (
+            <li key={s.userId} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-800">{initials(s.name)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-ink">{s.name}</span>
+                <span className="block text-xs text-subtle">{s.headline ? `${s.headline} · ` : ''}{s.reasons.join(' · ')}</span>
+              </span>
+              <button className="btn-primary btn-sm" disabled={ask.isPending} onClick={() => ask.mutate(s.userId)}>Ask</button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-subtle">Nobody else to suggest yet. Invite someone who works there with a link.</p>
+      )}
+      <ErrorNote error={q.error ?? ask.error} />
+    </div>
   );
 }
 

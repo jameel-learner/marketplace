@@ -3,11 +3,12 @@
  * Lifecycle moves (claim, release, referred, interviewing, hired, not selected, closed) go
  * through POST /api/flows/referral/:id/transition (FL7), never through this file.
  *
- * @feature RF1 RF2 RF3 RF4 RF5
+ * @feature RF1 RF2 RF3 RF4 RF5 RF6
  */
 import { Hono } from 'hono';
 import {
   AcceptInviteSchema,
+  AskReferrerSchema,
   REFERRAL_FLOW,
   REFERRAL_LIMITS,
   ReferralRequestSchema,
@@ -29,6 +30,7 @@ import {
   requestRow,
   sha256Hex,
 } from './repo';
+import { canSuggest, isCandidate, suggestReferrers } from './suggest';
 
 export const referrals = new Hono<AppEnv>();
 
@@ -313,6 +315,39 @@ referrals.post('/:id/volunteer', async (c) => {
   if (!(await memberRole(c.env, String(row.chapter_id), user.id))) throw new HttpError(403, 'members_only', 'Join the chapter to help');
   await c.env.DB.prepare("INSERT OR IGNORE INTO referral_routes (request_id, user_id, reason) VALUES (?, ?, 'volunteer')")
     .bind(row.id, user.id)
+    .run();
+  return c.json({ referral: await getRequest(c.env, String(row.id), user) });
+});
+
+/** RF6 (ADR-028): members the request's chapter leads might ask, with reasons. Open requests with a chapter only. */
+referrals.get('/:id/suggestions', async (c) => {
+  const user = requireUser(c);
+  const row = await requestRow(c.env, c.req.param('id'));
+  if (!row) throw new HttpError(404, 'not_found', 'Referral request not found');
+  if (!(await canSuggest(c.env, row, user))) throw new HttpError(403, 'forbidden', 'Suggestions are for the chapter leads of this request');
+  if (row.status !== 'open') return c.json({ suggestions: [] });
+  return c.json({ suggestions: await suggestReferrers(c.env, row) });
+});
+
+/** RF6: a chapter lead asks a member to help; the request is routed to them (reason `invited`). */
+referrals.post('/:id/ask', async (c) => {
+  const user = requireUser(c);
+  const { userId } = await body(c, AskReferrerSchema);
+  const row = await requestRow(c.env, c.req.param('id'));
+  if (!row) throw new HttpError(404, 'not_found', 'Referral request not found');
+  if (!(await canSuggest(c.env, row, user))) throw new HttpError(403, 'forbidden', 'Only the chapter leads of this request can ask members');
+  if (row.status !== 'open') throw new HttpError(409, 'not_open', 'This request is no longer open');
+  const today = await c.env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM referral_routes WHERE forwarded_by = ? AND reason = 'invited' AND created_at > datetime('now', '-1 day')",
+  )
+    .bind(user.id)
+    .first<{ n: number }>();
+  if ((today?.n ?? 0) >= REFERRAL_LIMITS.asksPerDay) throw new HttpError(429, 'rate_limited', 'You have reached today’s limit of asks.');
+  if (!(await isCandidate(c.env, row, userId))) {
+    throw new HttpError(409, 'not_candidate', 'This member cannot be asked: already reached, not in a related chapter, or not accepting requests');
+  }
+  await c.env.DB.prepare("INSERT INTO referral_routes (request_id, user_id, reason, forwarded_by) VALUES (?, ?, 'invited', ?)")
+    .bind(row.id, userId, user.id)
     .run();
   return c.json({ referral: await getRequest(c.env, String(row.id), user) });
 });

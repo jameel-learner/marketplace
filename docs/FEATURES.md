@@ -194,7 +194,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | T4 | Conduct, report and block | Code of conduct, report/block, moderation queue. | MVP | Planned |
 | T5 | Data protection | Consent log, field-level privacy, export and delete (GDPR / DPDP). | MVP | Planned |
 | T6 | Demo login for sample accounts (temporary) | While `DEMO_LOGIN = "on"`, clicking a sample account (`SEED_EMAIL_DOMAINS`) signs in with no code, so each dashboard can be explored. Refused for real addresses and super admins; every use is written to `audit_log`. Remove when the sign-in module is reworked with final SMTP details. | MVP | Built |
-| N1 | Transactional email | Driver abstraction: Gmail SMTP (App Password, sent over Cloudflare TCP sockets) or Resend. OTP emails today. Sample-account codes are routed to a demo inbox (`DEMO_INBOX`) so the owner can sign in as any seed account. | MVP | Partial |
+| N1 | Transactional email | Driver abstraction: Gmail SMTP (App Password, sent over Cloudflare TCP sockets) or Resend. OTP emails today. Sample-account codes are routed to a demo inbox (`DEMO_INBOX`) so the owner can sign in as any seed account. Production sending through the dedicated Bridge Gmail confirmed by the owner on 2026-11-28. | MVP | Partial |
 | N2 | Notification matrix | Status changes, recommendations, reminders, nudges, outcome check-ins. | Phase 2 | Planned |
 | CM1 | Survival Stories feed | Stories from providers and placed seekers. | Phase 2 | Planned |
 | CM2 | Ask-a-Practitioner forum | Moderated Q&A by domain. Superseded by the chapter forum (CH6) on 2026-11-28. | Phase 2 | Dropped |
@@ -250,7 +250,7 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 | RF3 | Route to people at that company | At creation the request reaches members whose workplace is that company and who accept requests (any chapter), plus the chapter's lead and co-leads (or, with no chapter, the leads of the requester's chapters). The requester sees how many it reached, not who. Each person can take it on ("I'll refer"), say they cannot help, or forward it with a one-time invite link they send themselves; chapter members can also offer from the forum post ("I can refer"). | V3 | Built |
 | RF4 | Lead finds a connector | When a request in their chapter reached nobody at the company, leads see it under "Needs a connector" and can create a one-time invite link (14 days). Whoever accepts it (signed in, principles accepted) is routed the request and joins the chapter. Bridge does not email non-members (ADR-024). | V3 | Built |
 | RF5 | Referral outcome | Referred → interviewing → hired or not selected. A hire creates an outcome report (FL4) credited to the referrer. | V3 | Built |
-| RF6 | Suggested referrers | Rank possible referrers by company, domain and chapter overlap (related to M4). | V3 later | Planned |
+| RF6 | Suggested referrers | For an open request with a chapter, its leads (and the chapter's facilitators) see up to 10 suggested members to ask, from the chapter and chapters sharing its domains, ranked by chapter, shared skills, past referrals, donor role and recent forum activity, each with plain reasons; never from workplaces, and never shown to the requester. "Ask" routes the request to that member (ADR-028). | V3 later | Built |
 
 ### Recognition (RC), version 3
 
@@ -478,6 +478,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | RF6 Built: suggested referrers for chapter leads with one-click ask (ADR-028). CH12 playbook released to production (`b931026`). Email (N1) live in production through the Bridge Gmail. |
 | 2026-11-28 | CH12 Built: job-search playbook per chapter with a default, edited by the chapter team, linked from help requests (ADR-027, migration 0009). Sample pack 9. CH13 suspensions released to production (`7e57538`). |
 | 2026-11-28 | CH13 Built: facilitators suspend members from writing in chapter forums (ADR-026, migration 0008). The smoke runner now stops loudly if the sample data cannot be reloaded. |
 | 2026-11-28 | v3 released to production (`version3_chapters@b4ca341`, migrations 0003–0007, sample packs 4–8). |

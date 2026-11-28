@@ -35,7 +35,7 @@ export const MODULE_REGISTRY = [
   {
     id: 'referrals',
     title: 'Referrals',
-    features: ['RF1', 'RF2', 'RF3', 'RF4', 'RF5'],
+    features: ['RF1', 'RF2', 'RF3', 'RF4', 'RF5', 'RF6'],
     dependsOn: ['chapters'],
     nav: [{ to: '/referrals', label: 'Referrals' }],
   },

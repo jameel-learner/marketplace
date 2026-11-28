@@ -2,7 +2,7 @@
  * Referrals module (v3): private workplaces, referral requests routed to people at the
  * company, one-time invite links, and FL7 (../flows.ts). Design: ADR-024; privacy: ADR-020.
  *
- * @feature RF1 RF2 RF3 RF4 RF5
+ * @feature RF1 RF2 RF3 RF4 RF5 RF6
  */
 import { z } from 'zod';
 import type { Actor, ReferralStatus } from '../flows';
@@ -16,6 +16,9 @@ export const REFERRAL_LIMITS = {
   inviteDays: 14,
   maxEmployeeRoutes: 20,
   maxLeadRoutes: 5,
+  /** RF6: suggestions shown, and asks per lead per day. */
+  suggestions: 10,
+  asksPerDay: 20,
 } as const;
 
 /** Why a request reached someone (RF3, RF4). */
@@ -67,6 +70,10 @@ export const ReferralRequestSchema = z.object({
 export type ReferralRequestInput = z.input<typeof ReferralRequestSchema>;
 
 export const AcceptInviteSchema = z.object({ acceptPrinciplesVersion: z.number().int().min(1).optional() });
+
+/** RF6: a chapter lead asks a suggested member to help (ADR-028). */
+export const AskReferrerSchema = z.object({ userId: z.string().min(1).max(64) });
+export type AskReferrerInput = z.input<typeof AskReferrerSchema>;
 export type AcceptInviteInput = z.input<typeof AcceptInviteSchema>;
 
 // ── DTOs ────────────────────────────────────────────────────────────────────
@@ -120,4 +127,13 @@ export interface InvitePreview {
   expiresAt: string;
   /** False when used, expired or the request is no longer open. */
   usable: boolean;
+}
+
+/** RF6: a member the request's chapter leads might ask, with plain reasons (never a workplace; ADR-028). */
+export interface SuggestedReferrer {
+  userId: string;
+  name: string;
+  headline: string | null;
+  score: number;
+  reasons: string[];
 }

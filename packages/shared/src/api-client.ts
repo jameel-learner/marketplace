@@ -52,6 +52,7 @@ import type {
 import type { ChapterBoardRow, MyRecognition, PeopleBoard } from './modules/recognition';
 import type {
   AcceptInviteInput,
+  SuggestedReferrer,
   InvitePreview,
   ReferralRequest,
   ReferralRequestInput,
@@ -276,6 +277,9 @@ export function createApiClient(opts: ApiClientOptions) {
     referralInvite: (token: string) => request<{ invite: InvitePreview }>('GET', `/referrals/invites/${token}`),
     acceptReferralInvite: (token: string, input: AcceptInviteInput = {}) =>
       request<{ referral: ReferralRequest }>('POST', `/referrals/invites/${token}/accept`, input),
+    // RF6 (ADR-028): for the request's chapter leads only.
+    referralSuggestions: (id: string) => request<{ suggestions: SuggestedReferrer[] }>('GET', `/referrals/${id}/suggestions`),
+    askReferrer: (id: string, userId: string) => request<{ referral: ReferralRequest }>('POST', `/referrals/${id}/ask`, { userId }),
 
     // Forum: mark a reply helpful (CH6; RC1 points when recognition is on).
     markHelpful: (postId: string, replyId: string) => request<{ post: PostDetail }>('POST', `/posts/${postId}/replies/${replyId}/helpful`),

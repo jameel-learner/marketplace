@@ -13,12 +13,12 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** the remaining web items the owner kept in scope (2026-11-28): RF6 suggested referrers, then CH11 weekly
-lead digest (needs email: the owner is setting up a Bridge Gmail, DEPLOYMENT.md B4a); then V3.7 mobile. CH12 playbook
-is built, not yet released (migration 0009, `db:seed9:remote`). Run `pnpm smoke` (with
+**Next task:** CH11 weekly lead digest (email now works in production), the last web item the owner kept in scope;
+then V3.7 mobile. RF6 is built, not yet released (no migration; deploy only). GitHub needs the owner to sign in again
+before the next push (Git Credential Manager prompt). Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
-**Live:** production runs v3 (`version3_chapters` at `7e57538`, released 2026-11-28) with migrations 0001–0008 and
-sample packs 1–8. Rollback and restore bookmark: DEPLOYMENT.md B13.
+**Live:** production runs v3 (`version3_chapters` at `b931026`, released 2026-11-28) with migrations 0001–0009 and
+sample packs 1–9. Email sends through the Bridge Gmail. Demo login is still on (turn off before real users, B7a). Rollback and restore bookmark: DEPLOYMENT.md B13.
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -550,3 +550,28 @@ Technical:
 - **Verified locally (Chrome, on 8790):** as the Java lead, the playbook page with services, edit, move a step up, save;
   the help request still links to the same step under its new number; no console errors.
 - **Not verified:** production (next release: migration 0009, deploy, optionally `db:seed9:remote`).
+
+### 2026-11-28: Session 17 (playbook released; RF6 suggested referrers)
+
+- **Owner:** asked to push and release the playbook, then build suggested referrers; confirmed the Gmail app password is
+  set and sign-in codes are sent and received in production.
+- **Push blocked:** `git push` waited on a Git Credential Manager sign-in (GitHub needs the owner to sign in again); the
+  hung push was stopped. `b931026` is not on GitHub yet.
+- **Released anyway (production does not depend on GitHub):** RF6 work stashed so the tree was clean; bookmark
+  `0000005f-00000000-00005131-c06ee24df6fb6174949900a5ace05c9b`; migration 0009; `db:seed9:remote`; deployed `b931026`,
+  Worker `1ddb3659-6bf2-4179-97f2-44970bffc902`; live: Java's own playbook (4 steps), default elsewhere (5).
+- **Incident, no harm:** the first scripted release piped `git push` into `tail`, so the failed push did not stop the
+  chain; it later took a bookmark and ran `db:migrate:remote` (nothing left to apply) and stopped before reloading
+  pack 9. Checked production: 9 migrations, one playbook, two linked help requests. DEPLOYMENT.md B13 now warns
+  against pipes in release chains.
+- **Decision (ADR-028, provisional):** suggestions only for the request's chapter leads and facilitators; candidates from
+  the chapter and chapters sharing its domains; score from chapter (3), related chapter (2), shared skills (1 each, max
+  3), past referrals (3, no count), donor (1), forum activity this month (1); left out: requester, people already
+  reached, and people at the company who switched requests off; "Ask" routes the request as `invited` (20 a day).
+- **Built:** shared `AskReferrerSchema`, `SuggestedReferrer`; API `modules/referrals/suggest.ts` and
+  `GET /referrals/:id/suggestions`, `POST /referrals/:id/ask`; web "Suggested people to ask" panel on requests a lead can
+  act on. RF6 Built. No migration.
+- **Tests:** referrals suite +14 checks (68). `SMOKE_PORT=8790 pnpm smoke`: 59 + 86 + 49 + 68 + 35 = 297, all passing.
+- **Verified locally (Chrome, 8790):** as the Embedded lead, suggestions on the Volta Drives request (Huda Saleem,
+  "Member of Embedded & IoT"); Ask moved it out of "Needs a connector" ("1 by invite or offer"); no console errors.
+- **Not verified:** production (needs a deploy of the RF6 commit).

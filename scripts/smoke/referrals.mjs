@@ -54,6 +54,30 @@ const asRukhsar = (await get('rr-001', T.rukhsar)).data.referral;
 ok(asRukhsar.myActors.includes('referrer') && asRukhsar.myActors.includes('lead') && asRukhsar.reach !== null, 'co-lead employee: lead + referrer, sees reach', asRukhsar.myActors);
 ok((await call('GET', '/referrals/inbox', T.kashif)).data.referrals.some((r) => r.id === 'rr-001'), 'employee inbox');
 
+console.log('Suggested referrers (RF6, ADR-028)');
+const asmaTok = await demo('asma.javed@example.com'); // AI member, not reached by rr-001
+const itAdmin = await demo('admin@bridge.example'); // IT facilitator
+ok((await call('GET', '/referrals/rr-004/suggestions', T.faisal)).status === 403, 'the requester never sees suggestions');
+ok((await call('GET', '/referrals/rr-004/suggestions', T.rizwan)).status === 403, 'outsider: 403');
+const sg = await call('GET', '/referrals/rr-004/suggestions', T.yusuf);
+const sgIds = sg.data.suggestions?.map((s) => s.userId) ?? [];
+ok(sg.status === 200 && sgIds.includes('sk-118') && !sgIds.includes('sk-113') && !sgIds.includes('pr-013') && !sgIds.includes('pr-018'), 'lead gets members, without the requester or people already reached', sgIds);
+ok(sg.data.suggestions.every((s, i, all) => s.reasons.length > 0 && (i === 0 || all[i - 1].score >= s.score)), 'every suggestion has reasons, best first');
+ok(!JSON.stringify(sg.data).toLowerCase().includes('volta') && !JSON.stringify(sg.data).includes('company'), 'suggestions never mention workplaces');
+ok((await call('GET', '/referrals/rr-004/suggestions', itAdmin)).status === 200, 'facilitator of the chapter may see them');
+const aiSg = (await call('GET', '/referrals/rr-001/suggestions', T.zainab)).data.suggestions.map((s) => s.userId);
+ok(aiSg.includes('sk-116') && aiSg.includes('sk-111') && !aiSg.includes('sk-115'), 'AI lead: members suggested for rr-001, not the requester', aiSg);
+ok((await call('POST', '/referrals/rr-001/ask', T.ibrahim, { userId: 'sk-116' })).status === 403, 'requester cannot ask');
+ok((await call('POST', '/referrals/rr-001/ask', T.zainab, { userId: 'sk-101' })).status === 409, 'cannot ask someone outside the related chapters');
+ok((await call('POST', '/referrals/rr-001/ask', T.zainab, { userId: 'sk-116' })).status === 200, 'lead asks a suggested member');
+const asmaView = (await call('GET', '/referrals/rr-001', asmaTok)).data.referral;
+ok(asmaView?.myRoute?.reason === 'invited' && asmaView.myActors.includes('referrer'), 'the request reaches them as invited, and they can take it on', asmaView?.myRoute);
+ok((await call('POST', '/referrals/rr-001/ask', T.zainab, { userId: 'sk-116' })).status === 409, 'asking twice: 409');
+ok(!(await call('GET', '/referrals/rr-001/suggestions', T.zainab)).data.suggestions.some((s) => s.userId === 'sk-116'), 'once asked, they leave the suggestions');
+await call('PUT', '/referrals/workplace', T.bilal, { companyName: 'Crescent Fintech', acceptsRequests: false });
+ok(!(await call('GET', '/referrals/rr-001/suggestions', T.zainab)).data.suggestions.some((s) => s.userId === 'sk-111'), 'a member who works there with requests switched off is not suggested');
+await call('PUT', '/referrals/workplace', T.bilal, { companyName: null });
+
 console.log('Asking and routing (RF2, RF3)');
 const base = { roleTitle: 'GenAI Developer', jobUrl: null, note: 'One RAG project shipped, evals with a golden dataset, looking for my first GenAI role.', shareProfile: true };
 ok((await call('POST', '/referrals', T.zoya, { ...base, companyName: 'Crescent Fintech', shareProfile: false })).status === 422, 'consent to share the profile is required');
