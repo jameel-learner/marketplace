@@ -12,13 +12,13 @@ import { AskSchema, HELP_LIMITS, type HelpAnswer, type HelpIndex, type ShowcaseK
 import type { AppEnv, Env } from '../../env';
 import { HttpError, body } from '../../lib/http';
 import { HELP_INDEX, HELP_SOURCE } from '../../generated/help-index';
-import { OPENROUTER, embedQuestion, hasVectors, helpModel, keywordSearch, semanticSearch } from './search';
+import { OPENROUTER, embedQuestion, hasVectors, helpModel, keywordSearch, openrouterError, openrouterHeaders, openrouterKey, semanticSearch } from './search';
 import { showcase, showcaseText } from './showcase';
 
 export const help = new Hono<AppEnv>();
 
 const KINDS: ShowcaseKind[] = ['chapters', 'posts', 'help', 'services', 'referrals', 'playbook', 'recognition'];
-const aiOn = (env: Env) => !!env.OPENROUTER_API_KEY;
+const aiOn = (env: Env) => !!openrouterKey(env);
 
 // The index is static per deploy: build it once per isolate, without the vector hashes.
 let publicIndex: Omit<HelpIndex, 'aiEnabled'> | null = null;
@@ -136,9 +136,14 @@ help.post('/ask', async (c) => {
     let tokensIn = 0;
     let ranked = keywordSearch(question, HELP_LIMITS.contextTopics);
     if (hasVectors()) {
-      const q = await embedQuestion(env, question);
-      tokensIn += q.tokens;
-      ranked = semanticSearch(question, q.vector, HELP_LIMITS.contextTopics);
+      // A failed embedding is not fatal: the answer is still written, from the keyword matches.
+      try {
+        const q = await embedQuestion(env, question);
+        tokensIn += q.tokens;
+        ranked = semanticSearch(question, q.vector, HELP_LIMITS.contextTopics);
+      } catch (e) {
+        console.error('help embed failed', e instanceof Error ? e.message : e);
+      }
     }
     if (ranked.length === 0) return c.json(keywordAnswer(question, '', Math.max(0, cap - mine)));
     const picked = ranked.map((r) => HELP_INDEX.topics[r.id]!);
@@ -152,12 +157,7 @@ help.post('/ask', async (c) => {
     // 4. Answer.
     const res = await fetch(`${OPENROUTER}/chat/completions`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-        'Content-Type': 'application/json',
-        'X-Title': 'Bridge Help',
-        ...(env.APP_URL ? { 'HTTP-Referer': env.APP_URL } : {}),
-      },
+      headers: openrouterHeaders(env),
       body: JSON.stringify({
         model: helpModel(env),
         temperature: 0.2,
@@ -169,7 +169,7 @@ help.post('/ask', async (c) => {
       }),
       signal: AbortSignal.timeout(25_000),
     });
-    if (!res.ok) throw new Error(`chat ${res.status}`);
+    if (!res.ok) throw await openrouterError('chat', res);
     const json = (await res.json()) as { choices: { message: { content: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
     const answer = (json.choices[0]?.message.content ?? '').trim();
     if (!answer) throw new Error('empty answer');

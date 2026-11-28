@@ -12,6 +12,18 @@ import { HELP_VECTORS } from '../../generated/help-vectors';
 export const OPENROUTER = 'https://openrouter.ai/api/v1';
 export const helpModel = (env: Env) => env.HELP_MODEL ?? 'openai/gpt-4o-mini';
 export const embedModel = (env: Env) => env.HELP_EMBED_MODEL ?? HELP_VECTORS.model;
+/** The OpenRouter key without the stray spaces, newlines or quotes a pasted secret can carry. */
+export const openrouterKey = (env: Env) => (env.OPENROUTER_API_KEY ?? '').trim().replace(/^["']|["']$/g, '').trim();
+/** Headers for every OpenRouter call. */
+export const openrouterHeaders = (env: Env) => ({
+  Authorization: `Bearer ${openrouterKey(env)}`,
+  'Content-Type': 'application/json',
+  'X-Title': 'Bridge Help',
+  ...(env.APP_URL ? { 'HTTP-Referer': env.APP_URL } : {}),
+});
+/** An error that carries the start of OpenRouter's reply (never the key) so the Worker log says why. */
+export const openrouterError = async (what: string, res: Response) =>
+  new Error(`${what} ${res.status}: ${(await res.text().catch(() => '')).replace(/s+/g, ' ').slice(0, 200)}`);
 
 type Topic = HelpTopic & { vector?: string };
 const topics = Object.values(HELP_INDEX.topics) as Topic[];
@@ -62,16 +74,11 @@ export const hasVectors = () => vectors().size > 0;
 export async function embedQuestion(env: Env, question: string): Promise<{ vector: number[]; tokens: number }> {
   const res = await fetch(`${OPENROUTER}/embeddings`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-      'Content-Type': 'application/json',
-      'X-Title': 'Bridge Help',
-      ...(env.APP_URL ? { 'HTTP-Referer': env.APP_URL } : {}),
-    },
+    headers: openrouterHeaders(env),
     body: JSON.stringify({ model: embedModel(env), input: question, dimensions: HELP_VECTORS.dims }),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!res.ok) throw new Error(`embeddings ${res.status}`);
+  if (!res.ok) throw await openrouterError('embeddings', res);
   const json = (await res.json()) as { data: { embedding: number[] }[]; usage?: { prompt_tokens?: number } };
   const v = json.data[0]!.embedding;
   const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
