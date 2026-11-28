@@ -8,11 +8,12 @@
 
 **Branches (ADR-016):** you should be on `version3_chapters`. v2 is frozen as branch `version2_donor_recipient` and tag
 `v2.0-donor-recipient` (`3932ff4`); `main` stays on v2 until v3 is accepted. Both branches deploy to the same Worker.
-**Current phase:** Version 3, Chapters, planning done (FEATURES.md §1 "Version 3", PL/CH/RF/RC, FL6–FL8; ADR-016 to
-ADR-021; ARCHITECTURE.md §14–15). No v3 code yet. Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
-**Gate before V3.1 (owner):** share the V3 feature list with the group and talk to Zakir, as agreed on the call;
-record changes in FEATURES.md before building. V3.0 (platform groundwork) is safe to build now: it changes no behaviour.
-**Next task:** V3.0 Platform groundwork (build stamp, `/api/meta`, module registry, `MODULES` var, branch-deploy check).
+**Current phase:** Version 3, Chapters. V3.0 (platform) and V3.1 (chapters core) are built, with most of V3.2
+(roles, contact, proposals). Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
+**Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
+FEATURES.md as it arrives; the forum (V3.3) is the next slice most worth showing the group first.
+**Next task:** finish V3.2 (tag chapters in the service builder, catalogue filter by chapter), then V3.3 Forum.
+**Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003) and `db:seed4:remote` (DEPLOYMENT.md B12).
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -73,9 +74,9 @@ again on the same database without errors.
 
 - [x] V3.P Planning: branches and tag, FEATURES (PL1–PL2, CH1–CH14, RF1–RF6, RC1–RC3, FL6–FL8), ADR-016 to ADR-021, ARCHITECTURE §14–15, DEPLOYMENT B12, CLAUDE.md rules, `check:trace` prefixes. Features: PL1 PL2
 - [ ] V3.G (owner) Share the feature list with the group and Zakir; fold feedback into FEATURES.md; settle the open questions below.
-- [ ] V3.0 Platform groundwork: build stamp in `pnpm deploy` and `/api/health`; `packages/shared/src/modules/` registry; `lib/modules.ts` + `MODULES` var; `GET /api/meta`; web nav from `/api/meta`; test locally that a v2 checkout runs on a v3-migrated database and that `migrations apply` from v2 ignores newer rows. Features: PL1 PL2
-- [ ] V3.1 Chapters core: migration `0003_chapters.sql` (chapters, chapter_domains, chapter_members, chapter_services, principles, principle_acceptances); FL6 in `flows.ts` + new actors in `resolve()`; directory and chapter pages; join / leave; onboarding auto-join; principles acceptance; seed pack 4 (fictional chapters, leads, members). Features: CH1 CH2 CH5 FL6
-- [ ] V3.2 Leads and proposals: propose a chapter, facilitator approval queue in `/facilitate`, roles and focus, contact matrix with opt-in contact, services tagged to chapters in the builder, catalogue filter. Features: CH3 CH4 CH10
+- [x] V3.0 Platform groundwork: build stamp in `pnpm deploy` and `/api/health`; `packages/shared/src/modules/` registry; `lib/modules.ts` + `MODULES` var; `GET /api/meta`; web nav from `/api/meta`; test locally that a v2 checkout runs on a v3-migrated database and that `migrations apply` from v2 ignores newer rows. Features: PL1 PL2
+- [x] V3.1 Chapters core: migration `0003_chapters.sql` (chapters, chapter_domains, chapter_members, chapter_services, principles, principle_acceptances); FL6 in `flows.ts` + new actors in `resolve()`; directory and chapter pages; join / leave; onboarding auto-join; principles acceptance; seed pack 4 (fictional chapters, leads, members). Features: CH1 CH2 CH5 FL6
+- [ ] V3.2 Leads and proposals: propose a chapter, facilitator approval queue (built on `/chapters`, not `/facilitate`), roles and focus, contact matrix with opt-in contact: **done**. Remaining: services tagged to chapters in the builder, catalogue filter by chapter. Features: CH3 CH4 CH10
 - [ ] V3.3 Forum: posts and replies, kinds, anonymous handling in every response, cursor paging, report / hide, suggested service on a reply with one-click apply. Features: CH6 CH7 CH9 CH13
 - [ ] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard. Features: CH8 CH11 FL8
 - [ ] V3.5 Referrals: companies + workplace on profile, request form, routing across chapters, inbox, forward by email invite, "needs a connector" queue, FL7, hire → FL4 outcome. Features: RF1 RF2 RF3 RF4 RF5 FL7
@@ -292,3 +293,34 @@ Technical:
 - **Not verified:** that a v2 Worker runs on a v3-migrated database and that `migrations apply` from the v2 branch
   ignores newer rows. Both are designed for, and are the first checks in V3.0.
 - **Production:** unchanged (still the 2026-11-20 build; the flowchart release has not been deployed).
+
+### 2026-11-28: Session 8 (v3 build part 1: platform groundwork and chapters core)
+
+- **Owner:** moved the meeting transcripts and notes into `docs/chapters_discussion/` and asked for it to be git-ignored
+  (done). Asked to start building now rather than wait for the group review. The meeting summary refined CH3: lead
+  contact is visible to all chapter members (public only if opted in).
+- **Platform (PL1, PL2):** `scripts/deploy.mjs` stamps `BUILD_BRANCH` / `BUILD_COMMIT` (and a `branch@commit` deploy
+  message); `/api/health` reports them; `GET /api/meta`; module registry `packages/shared/src/modules/`;
+  `lib/modules.ts` guards module routes with the `MODULES` var (`"chapters"` in `wrangler.jsonc`); web nav from `/meta`.
+- **Chapters (CH1–CH5, CH10 read side, FL6):** migration `0003_chapters.sql` (6 new tables, principles draft v1, no
+  v2 table touched); FL6 in `flows.ts` with new actors `author` and `lead`; approval makes the proposer the lead;
+  module routes for directory, mine, principles, auto-join, proposals, review queue, chapter page, join / leave, roles,
+  contact; web `/chapters` and `/chapters/:slug`; onboarding chapter step (domain + principles → auto-join → welcome).
+  Seed pack 4; `wipe.sql` clears v3 tables first.
+- **Tests:** 8 new unit tests (22 total). `check:trace`: 113 features (45 built, 11 partial), 6 flows match.
+- **Verified locally:**
+  - Chapters API smoke script, 45 checks, passed twice (the second time on a freshly reset database): privacy of contact
+    and member lists, roles (leads cannot appoint leads), principles gate, join / leave / rejoin, auto-join by domain
+    and fallback, proposals (duplicate, reserved slug, limit), review scoping (IT facilitator cannot see or approve
+    cross-industry), FL6 approve / withdraw / pause / reopen and refusals.
+  - **v2 on the v3 database:** a `version2_donor_recipient` worktree pointed at the same local D1 reported "No
+    migrations to apply", and the v2 Worker passed 12 checks, including writes by chapter members (enrol, accept with
+    audit row, profile edit). `/chapters` and the chapter flow are 404 there.
+  - v3 code with `MODULES=none`: `/meta` lists no modules; chapter routes and flow 404; catalogue normal.
+  - `pnpm deploy -- --dry-run`: branch and commit injected.
+  - Chrome: directory and nav (as an AI chapter lead), chapter page with team, contact, services and members-and-roles,
+    new-user sign-up → onboarding chapter step → auto-joined Embedded & IoT with the welcome panel; no console errors.
+- **Found while testing:** on Windows, stopping a background `wrangler dev` leaves `workerd` running on the port, so a
+  later server silently loses the port to the stale one. Stop the process tree (or check the port) before restarting.
+- **Not verified:** production deploy; mobile (no chapters screens yet); the propose form and member-role save were
+  exercised through the API, not clicked in the browser.

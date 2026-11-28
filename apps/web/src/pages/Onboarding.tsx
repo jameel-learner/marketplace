@@ -1,13 +1,16 @@
 /**
  * First-run onboarding: name, industry and "Who are you?" (flowchart): donor, recipient or both.
  * The landing page's choice arrives as ?as=donor|recipient and is preselected.
- * @feature S1 P1 U6
+ * v3 (chapters module on): the person also picks a domain and accepts the chapter principles,
+ * and is placed in the matching chapter straight away (CH2, CH5).
+ * @feature S1 P1 U6 CH2 CH5
  */
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Onboarding } from '@bridge/shared';
-import { api, useIndustries, useMe } from '../api';
+import { api, useIndustries, useMe, useModule, useTaxonomy } from '../api';
+import { usePrinciples } from '../modules/chapters/common';
 import { ErrorNote, ICONS, Icon, Loading, PageHeader } from '../components/ui';
 
 const CHOICES = [
@@ -26,6 +29,13 @@ export function OnboardingPage() {
   const [error, setError] = useState<unknown>(null);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const chaptersOn = useModule('chapters');
+  const taxonomy = useTaxonomy(chaptersOn ? industryId : null);
+  const principles = usePrinciples(chaptersOn);
+  const [domainId, setDomainId] = useState('');
+  const [joinChapter, setJoinChapter] = useState(true);
+  const [accepted, setAccepted] = useState(false);
+  const [showPrinciples, setShowPrinciples] = useState(false);
 
   if (isLoading) return <Loading />;
   if (!me) return <p>Please sign in first.</p>;
@@ -37,7 +47,13 @@ export function OnboardingPage() {
     try {
       const r = await api.onboard({ name, industryId, roles });
       qc.setQueryData(['me'], r.me);
-      navigate(as === 'donor' && roles.includes('provider') ? '/donor' : roles.includes('seeker') ? '/recipient' : '/donor');
+      const home = as === 'donor' && roles.includes('provider') ? '/donor' : roles.includes('seeker') ? '/recipient' : '/donor';
+      if (chaptersOn && joinChapter && accepted && principles.data) {
+        const joined = await api.autoJoinChapters({ industryId, domainId: domainId || null, acceptPrinciplesVersion: principles.data.version });
+        qc.invalidateQueries({ queryKey: ['chapters'] });
+        if (joined.chapters[0]) return navigate(`/chapters/${joined.chapters[0].slug}?welcome=1`);
+      }
+      navigate(home);
     } catch (err) {
       setError(err);
     }
@@ -71,11 +87,43 @@ export function OnboardingPage() {
           </div>
           <div>
             <label className="label" htmlFor="industry">Industry</label>
-            <select id="industry" className="input" value={industryId} onChange={(e) => setIndustryId(e.target.value)}>
+            <select id="industry" className="input" value={industryId} onChange={(e) => { setIndustryId(e.target.value); setDomainId(''); }}>
               {industries.data?.map((i) => <option key={i.id} value={i.id}>{i.name}{i.status === 'pilot' ? ' (pilot)' : ''}</option>)}
             </select>
           </div>
         </div>
+        {chaptersOn && (
+          <fieldset className="space-y-3 rounded-xl border border-line bg-raised p-4">
+            <legend className="label px-1">Your chapter</legend>
+            <label className="flex items-start gap-2 text-sm text-ink">
+              <input type="checkbox" className="mt-1" checked={joinChapter} onChange={(e) => setJoinChapter(e.target.checked)} />
+              <span>Join the chapter for my domain. Its lead and members are people from your field who help each other find work, skills and referrals.</span>
+            </label>
+            {joinChapter && (
+              <>
+                <div>
+                  <label className="label" htmlFor="domain">Your domain</label>
+                  <select id="domain" className="input" value={domainId} onChange={(e) => setDomainId(e.target.value)}>
+                    <option value="">Not sure yet (join the main chapter)</option>
+                    {taxonomy.data?.domains.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                </div>
+                <label className="flex items-start gap-2 text-sm text-ink">
+                  <input type="checkbox" className="mt-1" checked={accepted} required={joinChapter} onChange={(e) => setAccepted(e.target.checked)} />
+                  <span>
+                    I accept the chapter principles.{' '}
+                    <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setShowPrinciples((v) => !v)}>{showPrinciples ? 'Hide' : 'Read them'}</button>
+                  </span>
+                </label>
+                {showPrinciples && principles.data && (
+                  <ol className="space-y-1.5 rounded-lg border border-line bg-card p-3 text-xs text-muted">
+                    {principles.data.body.split('\n').filter(Boolean).map((line) => <li key={line}>{line}</li>)}
+                  </ol>
+                )}
+              </>
+            )}
+          </fieldset>
+        )}
         <button className="btn-primary w-full" disabled={roles.length === 0}>Continue</button>
         <ErrorNote error={error} />
       </div>

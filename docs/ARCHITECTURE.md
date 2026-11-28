@@ -5,9 +5,9 @@
 > **Why** choices were made is in [DECISIONS.md](DECISIONS.md).
 > Feature IDs (`S7`, `A9`, `FL2`…) connect all four documents and the code (`@feature` tags). `pnpm check:trace` enforces the link.
 
-Last updated: 2026-11-28 (version 3 planning: §14 versions and branches, §15 modules and the chapters design).
-Sections 1–13 describe v2 as built. Sections 14–15 are the v3 plan; their routes and tables move into §6–§9 as they
-are built.
+Last updated: 2026-11-28 (v3 part 1 built: platform groundwork and the chapters core; §14 versions, §15 modules).
+Sections 1–13 describe what is built, including the v3 chapters core. §15.2–15.3 still list planned v3 routes and
+tables; rows move into §6–§9 as they are built.
 
 ## 1. System at a glance
 
@@ -135,7 +135,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 
 | Method | Path | Auth | Features | File |
 | --- | --- | --- | --- | --- |
-| GET | `/health` | - | — | index.ts |
+| GET | `/health` | - (`branch`, `commit` stamped by `pnpm deploy`) | PL1 | index.ts |
+| GET | `/meta` | - (version, branch, commit, enabled modules) | PL2 | index.ts, lib/modules.ts |
 | POST | `/auth/otp/request` | - | P1 S1 | routes/auth.ts |
 | POST | `/auth/otp/verify` | - | P1 S1 | routes/auth.ts |
 | POST | `/auth/logout` | user | P1 S1 | routes/auth.ts |
@@ -177,9 +178,27 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/admin/outcomes?status` | admin | A14 | routes/admin.ts |
 | GET | `/admin/reports/summary` | admin (includes `pipeline`: count per state per flow, and `awaitingFinalize`) | A17 A19 | routes/admin.ts |
 
+**Chapters module** (v3, `apps/api/src/modules/chapters/`; every route answers 404 unless `MODULES` lists `chapters`):
+
+| Method | Path | Auth | Features |
+| --- | --- | --- | --- |
+| GET | `/chapters?industry` | - (active chapters; with `industry`, that industry's plus cross-industry ones) | CH1 |
+| GET | `/chapters/mine` | user | CH2 |
+| GET | `/chapters/principles` | - (`acceptedVersion` for the caller) | CH5 |
+| POST | `/chapters/principles/accept` | user (`version` must be current) | CH5 |
+| POST | `/chapters/auto-join` | user (industry, domain, principles version; joins mapped chapters or the industry's top chapter) | CH2 CH5 |
+| POST | `/chapters/proposals` | user (principles version; max 3 open; slug must be free and not reserved) | CH4 FL6 |
+| GET | `/chapters/review?status` | admin (their industries; cross-industry needs an all-industry grant) | CH4 FL6 |
+| GET | `/chapters/:slug` | - (non-active: proposer, members, facilitators only; contact: members always, public if opted in; member list: leads and facilitators) | CH1 CH3 CH10 |
+| POST | `/chapters/:slug/join` | user (`409 principles_required` until the current version is accepted) | CH2 CH5 |
+| POST | `/chapters/:slug/leave` | member (a lead must hand over first) | CH2 |
+| PUT | `/chapters/:slug/members/:userId` | lead, co-lead or facilitator (only facilitators appoint or change leads) | CH3 |
+| PUT | `/chapters/:slug/contact` | lead or facilitator | CH3 |
+| POST | `/flows/chapter/:id/transition` | per FL6 (approval makes the proposer the lead) | FL6 CH4 |
+
 Errors are always `{ "error": { "code", "message" } }`. The codes are `unauthenticated` 401, `forbidden` 403,
 `not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` / `not_placeable` /
-`not_live` / `closed` / `limit` 409, `too_soon` 429
+`not_live` / `closed` / `limit` / `slug_taken` / `principles_required` / `not_member` / `lead_cannot_leave` 409, `too_soon` 429
 and `email_unconfigured` 503.
 
 ## 7. Web routes (apps/web/src/router.tsx)
@@ -198,10 +217,13 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 | `/recipient` | Personal details, portfolio, short- and long-term needs, matches, my batches and projects, my services, outcomes | S2 S6 S7 S8 S13 S16 S17 |
 | `/donor` | Details and profile, Offerings, Company listings, co-design thread, services to approve, batches and projects I run | P2 P3 P4 P5 P8 P14 P15 |
 | `/facilitate` | Overview (flow strip, KPIs, FL1–FL5 pipelines), donor offers and builder, services, match recipients, enrollments, batches and projects (finalize queue, timelines), outcomes | A1–A3 A6–A9 A11 A14 A17 A19 |
+| `/chapters` | Chapters directory grouped by industry, my chapters, propose a chapter, facilitator review queue (v3 module) | CH1 CH2 CH4 FL6 |
+| `/chapters/:slug` | Chapter page: about, who to go to, lead contact, services, chapters inside, join / leave, members and roles, contact settings; `?welcome=1` after onboarding | CH1 CH2 CH3 CH10 FL6 |
 | `/journey`, `/provider`, `/admin` | Redirect to `/recipient`, `/donor`, `/facilitate` | — |
 
 Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline), `components/MarketplaceFlow.tsx`
-(landing choice and flowchart).
+(landing choice and flowchart). v3 module pages live in `src/modules/<id>/`; the nav shows them only when
+`/api/meta` lists the module (`useModule`). Onboarding adds a chapter step when the chapters module is on (CH2, CH5).
 
 ## 8. Mobile routes (apps/mobile/src/app, expo-router)
 
@@ -216,7 +238,7 @@ Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline
 Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `Stack` comes from
 `expo-router/stack`, tabs from `expo-router/native-tabs` (native) and `expo-router/ui` (web).
 
-## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql)
+## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql)
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
@@ -234,8 +256,14 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | outcomes | FL4 | kind, amount, status, verified_by |
 | ratings | T2 (table only, Phase 2) | |
 | audit_log | Every flow transition | flow, entity_id, from_state, to_state |
+| chapters (v3) | CH1, FL6; `industry_id NULL` = cross-industry, `parent_id` nests | slug, status, contact_email, contact_whatsapp, contact_public, settings JSON, proposed_by, proposal_note, approved_by |
+| chapter_domains (v3) | Domains a chapter serves (CH2 auto-join) | chapter_id, domain_id |
+| chapter_members (v3) | Membership and chapter roles (CH2, CH3); never in `user_roles` | role (lead, co_lead, panel, member), focus, status (active, left) |
+| chapter_services (v3) | Services listed in chapters (CH10) | chapter_id, service_id |
+| principles, principle_acceptances (v3) | CH5; version 1 is a draft inserted by 0003 | version, body; user_id, version, accepted_at |
 
-Schema changes go in a **new** numbered migration (`0003_…sql` next). Never edit an applied migration.
+Schema changes go in a **new** numbered migration (`0004_…sql` next). Never edit an applied migration, and from 0003
+on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)
 
@@ -329,7 +357,8 @@ flowchart LR
    rename, or repurpose anything v2 reads, and never add new values to a v2 enum column (`user_roles.role`,
    `services.status`, …). A v2 Worker therefore runs unchanged on a v3 database; v3 tables are simply unused.
 2. **Applying migrations:** run `db:migrate:remote` only from the newest branch. Wrangler records applied files in
-   `d1_migrations`; a v2 checkout sees nothing to apply and ignores the newer rows (verify this once in V3.0).
+   `d1_migrations`; a v2 checkout sees nothing to apply and ignores the newer rows (verified locally 2026-11-28:
+   "No migrations to apply", and the v2 Worker passed 12 read and write checks on the v3 database).
 3. **Build stamp:** `pnpm deploy` passes `--var BUILD_BRANCH:<branch> --var BUILD_COMMIT:<sha>` and a deploy message;
    `GET /api/health` returns `{ ok, env, branch, commit }`. Cloudflare also keeps each deployment in its Versions
    list, so a dashboard rollback is still available.
@@ -359,10 +388,15 @@ apps/web/src/modules/{chapters,referrals,recognition}/   pages and components
 apps/mobile/src/app/(tabs)/chapters.tsx, chapter/[slug].tsx, post/[id].tsx   (CH14)
 ```
 
+**Built in part 1:** registry, `lib/modules.ts`, `/meta`, `modules/chapters/{routes,repo}.ts`, web
+`modules/chapters/{ChaptersPage,ChapterPage,common}.tsx`. Switching off: any `MODULES` value without `chapters` (for
+example `none`; wrangler ignores an empty `--var`).
+
 Module ids: `chapters` (CH1–CH14), `referrals` (RF1–RF6, depends on chapters), `recognition` (RC1–RC3, depends on
 chapters). `MODULES` in `wrangler.jsonc` is `""` on v2 and `"chapters,referrals,recognition"` on v3.
 
-### 15.2 Planned API routes
+### 15.2 Planned API routes (built chapter routes are in §6; paths changed while building: `/me/chapters` became
+`/chapters/mine`, `/principles/*` became `/chapters/principles*`, `/admin/chapters` became `/chapters/review`)
 
 | Method | Path | Auth | Features |
 | --- | --- | --- | --- |

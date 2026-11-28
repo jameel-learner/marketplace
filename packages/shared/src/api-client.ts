@@ -36,6 +36,17 @@ import type {
   ServiceInput,
 } from './schemas';
 import type { FlowId } from './flows';
+import type { AppMeta } from './modules';
+import type {
+  AutoJoinInput,
+  ChapterContactInput,
+  ChapterDetail,
+  ChapterMemberUpdateInput,
+  ChapterProposalInput,
+  ChapterSummary,
+  JoinChapterInput,
+  Principles,
+} from './modules/chapters';
 
 export class ApiError extends Error {
   constructor(
@@ -101,6 +112,9 @@ export function createApiClient(opts: ApiClientOptions) {
     authConfig: () => request<{ demoLogin: boolean; seedDomains: string[] }>('GET', '/auth/config'),
     demoLogin: (email: string, client: 'web' | 'mobile') =>
       request<{ me: Me; token?: string }>('POST', '/auth/demo-login', { email, client }),
+
+    // Platform (PL2): version, branch, commit and enabled modules
+    meta: () => request<AppMeta>('GET', '/meta'),
 
     // Me
     me: () => request<{ me: Me | null }>('GET', '/me'),
@@ -168,6 +182,28 @@ export function createApiClient(opts: ApiClientOptions) {
     adminOutcomes: (status?: string) =>
       request<{ outcomes: Outcome[] }>('GET', `/admin/outcomes${qs({ status })}`),
     adminReport: () => request<ReportSummary>('GET', '/admin/reports/summary'),
+
+    // Chapters module (v3: CH1-CH5, CH10, FL6). Only when /meta lists 'chapters'.
+    chapters: (industry?: string) =>
+      request<{ chapters: ChapterSummary[] }>('GET', `/chapters${qs({ industry })}`),
+    myChapters: () => request<{ chapters: ChapterSummary[] }>('GET', '/chapters/mine'),
+    chapter: (slug: string) => request<{ chapter: ChapterDetail }>('GET', `/chapters/${slug}`),
+    principles: () => request<{ principles: Principles }>('GET', '/chapters/principles'),
+    acceptPrinciples: (version: number) =>
+      request<{ principles: Principles }>('POST', '/chapters/principles/accept', { version }),
+    joinChapter: (slug: string, input: JoinChapterInput = {}) =>
+      request<{ chapter: ChapterDetail }>('POST', `/chapters/${slug}/join`, input),
+    leaveChapter: (slug: string) => request<{ chapter: ChapterDetail }>('POST', `/chapters/${slug}/leave`),
+    autoJoinChapters: (input: AutoJoinInput) =>
+      request<{ chapters: ChapterSummary[] }>('POST', '/chapters/auto-join', input),
+    proposeChapter: (input: ChapterProposalInput) =>
+      request<{ chapter: ChapterDetail }>('POST', '/chapters/proposals', input),
+    reviewChapters: (status = 'proposed') =>
+      request<{ chapters: ChapterDetail[] }>('GET', `/chapters/review${qs({ status })}`),
+    updateChapterMember: (slug: string, userId: string, input: ChapterMemberUpdateInput) =>
+      request<{ chapter: ChapterDetail }>('PUT', `/chapters/${slug}/members/${userId}`, input),
+    updateChapterContact: (slug: string, input: ChapterContactInput) =>
+      request<{ chapter: ChapterDetail }>('PUT', `/chapters/${slug}/contact`, input),
   };
 }
 

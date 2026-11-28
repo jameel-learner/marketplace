@@ -20,6 +20,11 @@ export interface Env {
   DEMO_INBOX?: string;
   /** T6 (temporary): "on" lets sample accounts sign in without a code. */
   DEMO_LOGIN?: string;
+  /** PL2: comma-separated enabled modules, e.g. "chapters" (ADR-017). Empty on v2. */
+  MODULES?: string;
+  /** PL1: stamped by `pnpm deploy` (scripts/deploy.mjs); unset in local dev. */
+  BUILD_BRANCH?: string;
+  BUILD_COMMIT?: string;
 }
 
 export interface RoleGrant {

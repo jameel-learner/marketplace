@@ -3,7 +3,7 @@
  * Who may move what is decided ONLY by packages/shared/src/flows.ts; this file
  * works out which actors the caller is for the entity, then asks the flow.
  *
- * @feature FL1 FL2 FL3 FL4 FL5 P5 A2 A6 A11 A14 A19
+ * @feature FL1 FL2 FL3 FL4 FL5 FL6 P5 A2 A6 A11 A14 A19 CH4
  */
 import { Hono } from 'hono';
 import { FLOWS, TransitionSchema, canTransition, type Actor, type FlowId } from '@bridge/shared';
@@ -11,6 +11,8 @@ import type { AppEnv, Env, SessionUser } from '../env';
 import { HttpError, body, hasRole, requireUser } from '../lib/http';
 import { getService, isServiceProvider } from '../lib/repo';
 import { recordTransition, type TransitionArgs } from '../lib/transitions';
+import { isModuleOn } from '../lib/modules';
+import { isChapterAdmin, joinStatement, memberRole } from '../modules/chapters/repo';
 
 export const flows = new Hono<AppEnv>();
 
@@ -22,6 +24,8 @@ interface Resolved {
   guard?: (to: string) => Promise<void>;
   extraSql?: (to: string) => Record<string, string> | undefined;
   extraValues?: (to: string) => Record<string, string> | undefined;
+  /** Side effects after a successful move (e.g. FL6 approval makes the proposer the lead). */
+  after?: (to: string) => Promise<void>;
 }
 
 async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): Promise<Resolved | null> {
@@ -79,6 +83,29 @@ async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): P
     if (hasRole(user, 'admin', d.industry_id)) actors.push('admin');
     return { status: d.status, actors, table: 'deliveries' };
   }
+  if (flow === 'chapter') {
+    // FL6 (v3, ADR-019): author = proposer; lead = lead or co-lead; admin = facilitator of its industry.
+    if (!isModuleOn(env, 'chapters')) return null;
+    const ch = await env.DB.prepare('SELECT status, industry_id, proposed_by FROM chapters WHERE id = ?')
+      .bind(id)
+      .first<{ status: string; industry_id: string | null; proposed_by: string | null }>();
+    if (!ch) return null;
+    if (ch.proposed_by === user.id) actors.push('author');
+    const role = await memberRole(env, id, user.id);
+    if (role === 'lead' || role === 'co_lead') actors.push('lead');
+    if (isChapterAdmin(user, ch.industry_id)) actors.push('admin');
+    return {
+      status: ch.status,
+      actors,
+      table: 'chapters',
+      extraValues: (to) => (to === 'active' && ch.status === 'proposed' ? { approved_by: user.id } : undefined),
+      after: async (to) => {
+        if (to === 'active' && ch.status === 'proposed' && ch.proposed_by) {
+          await joinStatement(env, id, ch.proposed_by, 'lead').run();
+        }
+      },
+    };
+  }
   // outcome: admins of the seeker's industry verify
   const o = await env.DB.prepare(
     'SELECT o.status, p.industry_id FROM outcomes o LEFT JOIN profiles p ON p.user_id = o.seeker_id WHERE o.id = ?',
@@ -121,5 +148,6 @@ flows.post('/:flow/:id/transition', async (c) => {
     extraSql: r.extraSql?.(to),
     extraValues: r.extraValues?.(to),
   });
+  await r.after?.(to);
   return c.json({ id, status: to });
 });

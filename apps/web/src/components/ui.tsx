@@ -13,6 +13,8 @@ const STATE_TONE: Record<string, 'success' | 'inprogress' | 'moved' | 'removed' 
   rejected: 'removed', declined: 'removed', dropped: 'removed',
   recommended: 'new', high: 'removed', medium: 'moved', low: 'default',
   planned: 'new', cancelled: 'removed',
+  // FL6 chapters (v3)
+  proposed: 'new', active: 'success', paused: 'moved', withdrawn: 'default', archived: 'default',
 };
 export const toneOf = (status: string) => STATE_TONE[status] ?? 'default';
 
@@ -284,4 +286,7 @@ export const ICONS = {
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
   flag: 'M4 22V4M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
+  mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
+  chat: 'M21 12a8 8 0 0 1-11.9 7L3 21l2-5.6A8 8 0 1 1 21 12z',
+  circles: 'M9 12a5 5 0 1 0 0-.01M15 12a5 5 0 1 0 0-.01',
 };

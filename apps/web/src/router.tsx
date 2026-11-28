@@ -10,6 +10,8 @@ import { RecipientPage } from './pages/Recipient';
 import { DonorPage } from './pages/Donor';
 import { FacilitatorPage } from './pages/Facilitator';
 import { NotFoundPage } from './pages/NotFound';
+import { ChaptersPage } from './modules/chapters/ChaptersPage';
+import { ChapterPage } from './modules/chapters/ChapterPage';
 
 export const router = createBrowserRouter([
   {
@@ -23,6 +25,9 @@ export const router = createBrowserRouter([
       { path: '/recipient', element: <RecipientPage /> },
       { path: '/donor', element: <DonorPage /> },
       { path: '/facilitate', element: <FacilitatorPage /> },
+      // v3 chapters module (ADR-017). The API answers 404 when the module is off, and the nav hides it.
+      { path: '/chapters', element: <ChaptersPage /> },
+      { path: '/chapters/:slug', element: <ChapterPage /> },
       // Earlier URLs keep working (ADR-015).
       { path: '/journey', element: <Navigate to="/recipient" replace /> },
       { path: '/provider', element: <Navigate to="/donor" replace /> },

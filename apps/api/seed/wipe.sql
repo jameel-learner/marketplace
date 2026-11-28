@@ -1,5 +1,8 @@
 -- Deletes ALL rows (children first) so the seed files can be reloaded.
 -- Used by db:reseed:remote. Never run against a database with real users.
+-- Run only from the newest branch (ADR-016): v3 tables go first because D1 enforces foreign keys.
+DELETE FROM principle_acceptances; DELETE FROM chapter_services; DELETE FROM chapter_members;
+DELETE FROM chapter_domains; DELETE FROM chapters;
 DELETE FROM audit_log; DELETE FROM ratings; DELETE FROM outcomes; DELETE FROM enrollments;
 DELETE FROM delivery_milestones; DELETE FROM deliveries; DELETE FROM portfolio_items;
 DELETE FROM service_providers; DELETE FROM service_offers; DELETE FROM services;

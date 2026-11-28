@@ -1,7 +1,7 @@
 /**
  * Lifecycle state machines: the ONE implementation of every flow in Bridge.
  *
- * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL5).
+ * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL6).
  * The transition tables there and the tables here must match: `pnpm check:trace`
  * fails the build when they drift. Change both in the same commit.
  *
@@ -9,12 +9,13 @@
  * because scripts/check-traceability.mjs imports it directly with Node.
  *
  * Actor codes are internal: provider = Donor, seeker = Recipient, admin = Facilitator
- * in the UI (ROLE_LABELS, ADR-015).
+ * in the UI (ROLE_LABELS, ADR-015). v3 adds entity-relative actors (ADR-019), worked out
+ * per entity by the API: author = created it; lead = lead or co-lead of its chapter.
  *
- * @feature FL1 FL2 FL3 FL4 FL5
+ * @feature FL1 FL2 FL3 FL4 FL5 FL6
  */
 
-export type Actor = 'provider' | 'seeker' | 'admin';
+export type Actor = 'provider' | 'seeker' | 'admin' | 'author' | 'lead';
 
 export interface Transition<S extends string> {
   from: S;
@@ -131,12 +132,33 @@ export const DELIVERY_FLOW = {
   ],
 } as const satisfies Flow<string>;
 
+/**
+ * FL6: a chapter (v3, CH4). A member proposes it; a facilitator approves it, and the
+ * proposer becomes its lead. Leads may pause their chapter; only facilitators reopen or archive.
+ */
+export const CHAPTER_FLOW = {
+  id: 'chapter',
+  featureId: 'FL6',
+  initial: 'proposed',
+  states: ['proposed', 'active', 'declined', 'withdrawn', 'paused', 'archived'],
+  transitions: [
+    { from: 'proposed', to: 'active', actors: ['admin'] },
+    { from: 'proposed', to: 'declined', actors: ['admin'] },
+    { from: 'proposed', to: 'withdrawn', actors: ['author'] },
+    { from: 'active', to: 'paused', actors: ['admin', 'lead'] },
+    { from: 'paused', to: 'active', actors: ['admin'] },
+    { from: 'active', to: 'archived', actors: ['admin'] },
+    { from: 'paused', to: 'archived', actors: ['admin'] },
+  ],
+} as const satisfies Flow<string>;
+
 export const FLOWS = {
   offer: OFFER_FLOW,
   service: SERVICE_FLOW,
   enrollment: ENROLLMENT_FLOW,
   outcome: OUTCOME_FLOW,
   delivery: DELIVERY_FLOW,
+  chapter: CHAPTER_FLOW,
 } as const;
 
 export type FlowId = keyof typeof FLOWS;
@@ -145,6 +167,7 @@ export type ServiceStatus = (typeof SERVICE_FLOW.states)[number];
 export type EnrollmentStatus = (typeof ENROLLMENT_FLOW.states)[number];
 export type OutcomeStatus = (typeof OUTCOME_FLOW.states)[number];
 export type DeliveryStatus = (typeof DELIVERY_FLOW.states)[number];
+export type ChapterStatus = (typeof CHAPTER_FLOW.states)[number];
 
 /** True when `actor` may move an entity of this flow from `from` to `to`. */
 export function canTransition(

@@ -1,13 +1,14 @@
 /**
  * App shell, Confluence-style: glass top bar, collapsible left "space" sidebar with a
  * page tree, page content with a transition on every route change.
- * @feature U1 U3 U4 U5
+ * Module pages (v3) appear in the navigation only when /api/meta lists the module.
+ * @feature U1 U3 U4 U5 PL2
  */
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { LISTING_TYPES, OFFERING_TYPES, SERVICE_TYPE_LABELS, TRACKS } from '@bridge/shared';
-import { api, useMe } from '../api';
+import { api, useMe, useModule } from '../api';
 import { useTheme } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
 import { ICONS, Icon, initials, typeHue } from './ui';
@@ -41,6 +42,7 @@ export function Layout() {
   const [palette, setPalette] = useState(false);
   const roles = me?.roles ?? [];
   const isAdmin = roles.includes('admin') || roles.includes('super_admin');
+  const chaptersOn = useModule('chapters');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -77,6 +79,7 @@ export function Layout() {
       <div className="space-y-0.5 pl-1">
         <NavLink to="/" end className={sideLink}><Icon d={ICONS.home} />Overview</NavLink>
         <NavLink to="/services" end className={sideLink}><Icon d={ICONS.services} />Services</NavLink>
+        {chaptersOn && <NavLink to="/chapters" className={sideLink}><Icon d={ICONS.circles} />Chapters</NavLink>}
         {roles.includes('seeker') && <NavLink to="/recipient" className={sideLink}><Icon d={ICONS.hand} />Recipient page</NavLink>}
         {roles.includes('provider') && <NavLink to="/donor" className={sideLink}><Icon d={ICONS.gift} />Donor page</NavLink>}
         {isAdmin && <NavLink to="/facilitate" className={sideLink}><Icon d={ICONS.coordinate} />Facilitate</NavLink>}
@@ -123,6 +126,7 @@ export function Layout() {
         </NavLink>
         <nav className="hidden items-center gap-1 md:flex">
           <NavLink to="/services" className={topLink}>Services</NavLink>
+          {chaptersOn && <NavLink to="/chapters" className={topLink}>Chapters</NavLink>}
           {roles.includes('seeker') && <NavLink to="/recipient" className={topLink}>Recipient page</NavLink>}
           {roles.includes('provider') && <NavLink to="/donor" className={topLink}>Donor page</NavLink>}
           {isAdmin && <NavLink to="/facilitate" className={topLink}>Facilitate</NavLink>}

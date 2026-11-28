@@ -1,5 +1,5 @@
 import { QueryClient, useQuery } from '@tanstack/react-query';
-import { createApiClient, type Me, type ProfileInput } from '@bridge/shared';
+import { createApiClient, type Me, type ModuleId, type ProfileInput } from '@bridge/shared';
 
 /** Same origin in dev (Vite proxy) and prod (one Worker): cookie session, no token. */
 export const api = createApiClient({ baseUrl: '' });
@@ -10,6 +10,16 @@ export const queryClient = new QueryClient({
 
 export function useMe() {
   return useQuery({ queryKey: ['me'], queryFn: () => api.me().then((r) => r.me) });
+}
+
+/** PL2: version, build stamp and enabled modules of the live Worker. */
+export function useMeta() {
+  return useQuery({ queryKey: ['meta'], queryFn: api.meta, staleTime: 10 * 60_000 });
+}
+
+/** True when the Worker has this v3 module switched on (ADR-017). */
+export function useModule(id: ModuleId): boolean {
+  return useMeta().data?.modules.includes(id) ?? false;
 }
 
 export function useTaxonomy(industryId: string | null | undefined) {

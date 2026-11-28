@@ -256,8 +256,16 @@ pnpm verify
 # v3 only, and only when the branch added a migration file:
 pnpm --filter @bridge/api db:migrate:remote
 pnpm deploy
-curl https://bridge.<subdomain>.workers.dev/api/health   # shows the branch and commit that are live (from V3.0)
+curl https://bridge.<subdomain>.workers.dev/api/health   # shows the branch and commit that are live
 ```
+
+**First v3 deploy on the existing database** (once): from `version3_chapters`,
+`pnpm --filter @bridge/api db:migrate:remote` (applies `0003_chapters.sql`), then optionally
+`pnpm --filter @bridge/api db:seed4:remote` (sample chapters; needs packs 1–3 loaded), then `pnpm deploy`.
+The flowchart release (B11) must be applied first if it has not been.
+
+**Switch a module off without changing branch:** set `MODULES` in `wrangler.jsonc` to `"none"` and deploy. Chapter
+routes then answer 404 and the nav hides them; the data stays.
 
 **Fast rollback** without checking anything out: Cloudflare dashboard → Workers & Pages → `bridge` → Deployments →
 pick the deployment whose message names the branch you want → Rollback. Code only; the database is unchanged, which

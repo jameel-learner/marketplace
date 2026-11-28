@@ -31,7 +31,10 @@
     // Sample-account domains: their sign-in codes go to the DEMO_INBOX secret instead.
     "SEED_EMAIL_DOMAINS": "example.com,bridge.example",
     // TEMPORARY (T6): sample accounts sign in with one click, no code. Set to "off" once real email is set up.
-    "DEMO_LOGIN": "on"
+    "DEMO_LOGIN": "on",
+    // v3 modules switched on (ADR-017). "" = behave exactly like v2. See packages/shared/src/modules.
+    "MODULES": "chapters"
+    // BUILD_BRANCH and BUILD_COMMIT are injected by `pnpm deploy` (scripts/deploy.mjs, ADR-016).
   },
   // Secrets (set with `wrangler secret put`): OTP_PEPPER, DEMO_INBOX, and one email driver:
   //   Gmail SMTP: SMTP_USER + SMTP_PASS (Gmail App Password)   or   Resend: RESEND_API_KEY

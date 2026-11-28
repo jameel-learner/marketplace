@@ -2,6 +2,8 @@
  * Bridge API Worker. Serves /api/* ; every other path is the web SPA, served
  * by Workers Static Assets without invoking this code (wrangler.jsonc).
  * Route map with feature IDs: docs/ARCHITECTURE.md.
+ * v3 modules (ADR-017) are mounted below the core routes and guarded by `MODULES`.
+ * @feature PL1 PL2
  */
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -10,6 +12,8 @@ import { SESSION_COOKIE } from '@bridge/shared';
 import type { AppEnv } from './env';
 import { loadSession } from './lib/auth';
 import { HttpError } from './lib/http';
+import { appMeta, buildStamp, requireModule } from './lib/modules';
+import { chapters } from './modules/chapters/routes';
 import { admin } from './routes/admin';
 import { auth } from './routes/auth';
 import { catalogue } from './routes/catalogue';
@@ -39,7 +43,8 @@ app.use('*', async (c, next) => {
   await next();
 });
 
-app.get('/health', (c) => c.json({ ok: true, env: c.env.APP_ENV }));
+app.get('/health', (c) => c.json({ ok: true, env: c.env.APP_ENV, ...buildStamp(c.env) }));
+app.get('/meta', (c) => c.json(appMeta(c.env)));
 app.route('/auth', auth);
 app.route('/me', me);
 app.route('/', catalogue);
@@ -47,6 +52,11 @@ app.route('/offers', offers);
 app.route('/flows', flows);
 app.route('/deliveries', deliveries);
 app.route('/admin', admin);
+
+// v3 modules
+app.use('/chapters/*', requireModule('chapters'));
+app.use('/chapters', requireModule('chapters'));
+app.route('/chapters', chapters);
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'No such API route' } }, 404));
 app.onError((err, c) => {
