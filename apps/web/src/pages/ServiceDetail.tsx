@@ -1,9 +1,10 @@
-/** Service page + S7 enroll/apply. */
+/** Service page + S7 enroll/apply; chapters it is listed in (CH10). @feature S7 CH10 */
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { COST_MODEL_LABELS, SERVICE_TYPE_LABELS, stateLabel } from '@bridge/shared';
 import { api, useMe, useSkillNames } from '../api';
 import { ErrorNote, Loading, PageHeader, StatusBadge, seatsText } from '../components/ui';
+import { ServiceChaptersCard } from '../modules/chapters/ServiceChapters';
 
 export function ServiceDetailPage() {
   const { id = '' } = useParams();
@@ -71,6 +72,7 @@ export function ServiceDetailPage() {
           <ErrorNote error={enroll.error} />
           <p className="text-xs text-muted">A facilitator reviews every application, confirms your place and adds you to a batch or project.</p>
         </div>
+        <ServiceChaptersCard serviceId={s.id} />
       </aside>
     </div>
   );

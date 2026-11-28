@@ -1,4 +1,4 @@
-/** @feature S5 S7 C1 C2 C4 U4 */
+/** @feature S5 S7 C1 C2 C4 U4 CH10 */
 import { Hono } from 'hono';
 import { ENROLLMENT_FLOW, LISTING_TYPES, TRACKS, type Industry, type IndustryConfig } from '@bridge/shared';
 
@@ -7,6 +7,7 @@ const LISTING_SQL = LISTING_TYPES.map((t) => `'${t}'`).join(',');
 import type { AppEnv } from '../env';
 import { HttpError, hasRole, newId, requireRole } from '../lib/http';
 import { getEnrollment, getService, getServiceDetail, isServiceProvider, json, listServices } from '../lib/repo';
+import { isModuleOn } from '../lib/modules';
 import { recordTransition } from '../lib/transitions';
 
 export const catalogue = new Hono<AppEnv>();
@@ -112,6 +113,8 @@ catalogue.get('/services', async (c) => {
     anySkills: track?.skills,
     mode: q.mode,
     q: q.q?.slice(0, 80),
+    // CH10: filter by chapter only when the chapters module (and its tables' meaning) is on.
+    chapter: isModuleOn(c.env, 'chapters') ? q.chapter?.slice(0, 64) || undefined : undefined,
   });
   return c.json({ services });
 });

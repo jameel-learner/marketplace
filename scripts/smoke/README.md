@@ -14,7 +14,7 @@ production.
 
 | Suite | Checks | Covers |
 | --- | --- | --- |
-| `chapters.mjs` | 45 | CH1–CH5, CH10, FL6: privacy of contact and member lists, roles, principles gate, join / leave, auto-join, proposals, review scoping, FL6 moves |
+| `chapters.mjs` | 59 | CH1–CH5, CH10, FL6: privacy of contact and member lists, roles, principles gate, join / leave, auto-join, proposals, review scoping, FL6 moves, service tags and the catalogue filter |
 | `forum.mjs` | 61 | CH6, CH7, CH9, CH13: members-only access, anonymity per viewer, paging, limits, suggested services and apply, reports, moderation, paused chapters |
 | `help.mjs` | 35 | CH8, CH11, FL8: help desk, actors, triage and re-assign, resolve / reopen / close |
 | `referrals.mjs` | 54 | RF1–RF5, FL7: workplace privacy, who sees what, routing, limits, claim to hire (outcome), decline, volunteer, connector, invite links |

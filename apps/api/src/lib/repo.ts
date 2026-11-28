@@ -73,6 +73,8 @@ export interface ServiceQuery {
   anySkills?: readonly string[];
   mode?: string;
   q?: string;
+  /** CH10: chapter slug; the caller passes it only when the chapters module is on. */
+  chapter?: string;
   statuses?: string[];
   industries?: string[] | null;
 }
@@ -94,6 +96,10 @@ export async function listServices(env: Env, f: ServiceQuery): Promise<ServiceSu
   if (f.anySkills?.length) {
     where.push(`EXISTS (SELECT 1 FROM json_each(s.skills) WHERE value IN (${f.anySkills.map(() => '?').join(',')}))`);
     args.push(...f.anySkills);
+  }
+  if (f.chapter) {
+    where.push('s.id IN (SELECT cs.service_id FROM chapter_services cs JOIN chapters ch ON ch.id = cs.chapter_id WHERE ch.slug = ?)');
+    args.push(f.chapter);
   }
   if (f.q) {
     where.push('(s.title LIKE ? OR s.summary LIKE ?)');

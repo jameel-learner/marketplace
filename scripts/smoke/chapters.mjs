@@ -100,5 +100,25 @@ ok((await call('POST', '/flows/chapter/ch-java/transition', hina, { to: 'active'
 ok((await call('POST', '/flows/chapter/ch-java/transition', admin, { to: 'active' })).data?.status === 'active', 'facilitator reopens');
 ok((await call('POST', '/flows/chapter/ch-ai/transition', bilal, { to: 'paused' })).status === 403, 'member cannot pause');
 
+console.log('Services in chapters (CH10)');
+const pub = (await call('GET', '/chapters/service-tags/sv-202')).data.tags;
+ok(pub.chapters.some((c) => c.slug === 'java') && pub.canEdit === false && pub.options === null, 'signed out: tagged chapters only', pub);
+const adm = (await call('GET', '/chapters/service-tags/sv-201', admin)).data.tags;
+ok(adm.canEdit && adm.options.some((o) => o.id === 'ch-ai' && o.industryId === null) && !adm.options.some((o) => o.id === 'ch-civil-site'), 'facilitator: options are active IT and cross-industry chapters', adm.options?.map((o) => o.id));
+ok((await call('PUT', '/chapters/service-tags/sv-201', bilal, { chapterIds: ['ch-java'] })).status === 403, 'member cannot tag');
+ok((await call('PUT', '/chapters/service-tags/sv-201', hina, { chapterIds: ['ch-java'] })).status === 403, 'chapter lead cannot tag (facilitators curate services)');
+ok((await call('PUT', '/chapters/service-tags/sv-201', admin, { chapterIds: ['ch-civil-site'] })).status === 422, 'a proposed chapter cannot be chosen');
+ok((await call('PUT', '/chapters/service-tags/sv-209', admin, { chapterIds: ['ch-ai'] })).status === 403, 'IT facilitator cannot tag a Civil service');
+const tagged = await call('PUT', '/chapters/service-tags/sv-201', admin, { chapterIds: ['ch-java', 'ch-ai', 'ch-java'] });
+ok(tagged.status === 200 && tagged.data.tags.chapters.map((c) => c.slug).sort().join() === 'ai,java', 'facilitator lists a service in two chapters (duplicates ignored)', tagged.data);
+const javaIds = (await call('GET', '/services?industry=it&chapter=java')).data.services.map((s) => s.id);
+ok(javaIds.includes('sv-201') && javaIds.includes('sv-202') && !javaIds.includes('sv-212'), 'catalogue filters by chapter', javaIds);
+ok((await call('GET', '/chapters/ai', bilal)).data.chapter.services.some((s) => s.id === 'sv-201'), 'the chapter page lists it');
+ok((await call('PUT', '/chapters/service-tags/sv-201', admin, { chapterIds: [] })).data.tags.chapters.length === 0, 'untag all');
+ok(!(await call('GET', '/services?industry=it&chapter=java')).data.services.some((s) => s.id === 'sv-201'), '... and it leaves the filter');
+ok((await call('GET', '/services?industry=it&chapter=no-such-chapter')).data.services.length === 0, 'unknown chapter: no services');
+ok((await call('GET', '/chapters/service-tags/sv-211')).status === 404, 'unpublished service: hidden from the public');
+ok((await call('GET', '/chapters/service-tags/sv-211', admin)).status === 200, '... visible to its facilitator');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

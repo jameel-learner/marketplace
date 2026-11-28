@@ -8,13 +8,14 @@
 
 **Branches (ADR-016):** you should be on `version3_chapters`. v2 is frozen as branch `version2_donor_recipient` and tag
 `v2.0-donor-recipient` (`3932ff4`); `main` stays on v2 until v3 is accepted. Both branches deploy to the same Worker.
-**Current phase:** Version 3, Chapters. V3.0 (platform), V3.1 (chapters core), V3.3 (forum), V3.4 (help
-requests), V3.5 (referrals) and V3.6 (recognition) are built, with most of V3.2 (roles, contact, proposals). Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
+**Current phase:** Version 3, Chapters. V3.0 to V3.6 are built (platform, chapters core, leads and proposals with
+service tagging, forum, help requests, referrals, recognition). The web side of v3 is complete; mobile is next. Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** finish V3.2 (chapter tags in the service builder, catalogue filter by chapter; the last web gap), then
-V3.7 mobile chapters. Run `pnpm smoke` (with `pnpm dev`) as well as `pnpm verify` before and after.
+**Next task:** V3.7 mobile chapters (read `apps/mobile/AGENTS.md` first), or V3.10 release prep (deploy v3 per
+DEPLOYMENT.md B12) if the group wants to try it online first. Run `pnpm smoke` (with `pnpm dev`) as well as
+`pnpm verify` before and after.
 **Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003 to 0007), then optionally
 `db:seed4:remote` to `db:seed8:remote` in order (DEPLOYMENT.md B12).
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
@@ -79,7 +80,7 @@ again on the same database without errors.
 - [ ] V3.G (owner) Share the feature list with the group and Zakir; fold feedback into FEATURES.md; settle the open questions below.
 - [x] V3.0 Platform groundwork: build stamp in `pnpm deploy` and `/api/health`; `packages/shared/src/modules/` registry; `lib/modules.ts` + `MODULES` var; `GET /api/meta`; web nav from `/api/meta`; test locally that a v2 checkout runs on a v3-migrated database and that `migrations apply` from v2 ignores newer rows. Features: PL1 PL2
 - [x] V3.1 Chapters core: migration `0003_chapters.sql` (chapters, chapter_domains, chapter_members, chapter_services, principles, principle_acceptances); FL6 in `flows.ts` + new actors in `resolve()`; directory and chapter pages; join / leave; onboarding auto-join; principles acceptance; seed pack 4 (fictional chapters, leads, members). Features: CH1 CH2 CH5 FL6
-- [ ] V3.2 Leads and proposals: propose a chapter, facilitator approval queue (built on `/chapters`, not `/facilitate`), roles and focus, contact matrix with opt-in contact: **done**. Remaining: services tagged to chapters in the builder, catalogue filter by chapter. Features: CH3 CH4 CH10
+- [x] V3.2 Leads and proposals: propose a chapter, facilitator approval queue (built on `/chapters`, not `/facilitate`), roles and focus, contact matrix with opt-in contact; services tagged to chapters in the builder and on the service page, catalogue filter by chapter. Features: CH3 CH4 CH10
 - [x] V3.3 Forum: posts and replies, kinds, anonymous handling in every response, cursor paging, report / hide, suggested service on a reply with one-click apply. Features: CH6 CH7 CH9 CH13
 - [x] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard (help desk; digest waits for N1). Features: CH8 CH11 FL8
 - [x] V3.5 Referrals: companies + workplace on profile, request form, routing across chapters, inbox, forward by one-time invite link (ADR-024), "needs a connector" queue, FL7, hire → FL4 outcome. Features: RF1 RF2 RF3 RF4 RF5 FL7
@@ -448,3 +449,22 @@ Technical:
     "Mark helpful" turns into "Helpful" at once (after the fix); no console errors.
 - **Not verified:** production deploy; v2 on migrations 0004–0007 (only v3 tables and nullable v3 columns, see
   ARCHITECTURE §14); the public chapter ranking and the month picker were checked through the API, not clicked.
+
+### 2026-11-28: Session 13 (v3 build part 6: services in chapters, CH10)
+
+- **Owner:** pushed `9a7c7bc` and asked to finish V3.2 service tagging.
+- **Decision:** tagging lives in the chapters module (`GET / PUT /api/chapters/service-tags/:serviceId`), not in the
+  v2 builder API, so v2 code paths and the fallback branch stay untouched; the builder calls it right after creating a
+  service. Only facilitators of the service's industry tag (chapter leads do not curate services); choices are active
+  chapters of that industry and cross-industry ones; saving replaces active tags and keeps tags on paused chapters.
+  The catalogue's `?chapter=` filter is applied only when the chapters module is on. `service-tags` is a reserved slug.
+- **Built:** shared `ServiceChapterTagsSchema` / `ServiceChapters`; API tag routes; `chapter` in `listServices` and the
+  catalogue route; web `modules/chapters/ServiceChapters.tsx` (service page card and editor, builder picker,
+  catalogue filter), chapter page links to its filtered catalogue. CH10 Built; V3.2 done.
+- **Tests:** 1 new unit test (39 total); the chapters smoke suite gains 14 CH10 checks (59).
+- **Verified locally:** `pnpm smoke chapters` 59/59 (public vs facilitator view, member and lead refused, proposed
+  chapter and other-industry service refused, duplicates ignored, catalogue filter in and out, chapter page listing,
+  unpublished service hidden). Chrome as the IT facilitator: tagged a service in AI from its page; the catalogue
+  filtered by AI shows it; built a draft service from an offer with AI and QA & Testing ticked, and both tags were
+  saved; no console errors.
+- **Not verified:** production deploy; mobile (no catalogue chapter filter there yet, CH14).

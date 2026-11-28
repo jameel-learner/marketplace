@@ -45,6 +45,8 @@ import type {
   ChapterProposalInput,
   ChapterSummary,
   JoinChapterInput,
+  ServiceChapterTagsInput,
+  ServiceChapters,
   Principles,
 } from './modules/chapters';
 import type { ChapterBoardRow, MyRecognition, PeopleBoard } from './modules/recognition';
@@ -92,6 +94,8 @@ export interface ServiceFilters {
   track?: string;
   mode?: string;
   q?: string;
+  /** CH10: a chapter slug (only when the chapters module is on). */
+  chapter?: string;
 }
 
 export function createApiClient(opts: ApiClientOptions) {
@@ -225,6 +229,10 @@ export function createApiClient(opts: ApiClientOptions) {
       request<{ chapter: ChapterDetail }>('PUT', `/chapters/${slug}/members/${userId}`, input),
     updateChapterContact: (slug: string, input: ChapterContactInput) =>
       request<{ chapter: ChapterDetail }>('PUT', `/chapters/${slug}/contact`, input),
+    // CH10: chapters a service is listed in; facilitators of its industry may change them.
+    serviceChapters: (serviceId: string) => request<{ tags: ServiceChapters }>('GET', `/chapters/service-tags/${serviceId}`),
+    setServiceChapters: (serviceId: string, input: ServiceChapterTagsInput) =>
+      request<{ tags: ServiceChapters }>('PUT', `/chapters/service-tags/${serviceId}`, input),
     // Chapter forum (CH6, CH7, CH9, CH13; ADR-022). Members and facilitators only.
     chapterPosts: (slug: string, opts: { kind?: PostKind; cursor?: string | null } = {}) =>
       request<PostPage>('GET', `/chapters/${slug}/posts${qs({ kind: opts.kind, cursor: opts.cursor ?? undefined })}`),

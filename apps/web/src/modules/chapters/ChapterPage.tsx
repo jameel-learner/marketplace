@@ -74,7 +74,7 @@ export function ChapterPage() {
 
           {c.status !== 'proposed' && c.status !== 'declined' && c.status !== 'withdrawn' && <ChapterForum chapter={c} />}
 
-          <SectionHeading aside={<Link to="/services" className="text-sm text-brand-700">All services</Link>}>Services in this chapter</SectionHeading>
+          <SectionHeading aside={<Link to={`/services?industry=${c.industryId ?? 'it'}&chapter=${c.slug}`} className="text-sm text-brand-700">Browse in the catalogue</Link>}>Services in this chapter</SectionHeading>
           {c.services.length ? (
             <div className="grid gap-4 sm:grid-cols-2">
               {c.services.map((s, i) => <ServiceCard key={s.id} service={s} skillNames={skillNames} index={i} />)}

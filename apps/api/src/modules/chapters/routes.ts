@@ -18,10 +18,13 @@ import {
   JoinChapterSchema,
   LEAD_ASSIGNABLE_ROLES,
   RESERVED_CHAPTER_SLUGS,
+  ServiceChapterTagsSchema,
   chapterSlug,
+  type ServiceChapters,
 } from '@bridge/shared';
-import type { AppEnv } from '../../env';
-import { HttpError, adminIndustries, body, newId, requireUser } from '../../lib/http';
+import type { AppEnv, Env, SessionUser } from '../../env';
+import { HttpError, adminIndustries, body, hasRole, newId, requireUser } from '../../lib/http';
+import { isServiceProvider } from '../../lib/repo';
 import { registerChapterForum } from './forum';
 import {
   chapterRow,
@@ -166,6 +169,68 @@ chapters.get('/review', async (c) => {
   const rows = await listChapters(c.env, user.id, where, scope === null ? [status] : [status, JSON.stringify(scope)]);
   const details = await Promise.all(rows.slice(0, 50).map((r) => getChapterDetail(c.env, r.id, user)));
   return c.json({ chapters: details.filter((d) => d !== null) });
+});
+
+// ── Services in chapters (CH10) ─────────────────────────────────────────────
+
+/** Tagged chapters of a service, plus the choices when the caller is a facilitator of its industry. */
+async function serviceChapters(env: Env, serviceId: string, user: SessionUser | null): Promise<ServiceChapters> {
+  const svc = await env.DB.prepare('SELECT id, industry_id, status FROM services WHERE id = ?')
+    .bind(serviceId)
+    .first<{ id: string; industry_id: string; status: string }>();
+  if (!svc) throw new HttpError(404, 'not_found', 'Service not found');
+  const canEdit = hasRole(user, 'admin', svc.industry_id);
+  // Unpublished services stay private to their facilitators and donors, as on the service page.
+  if (svc.status !== 'published' && !canEdit && !(user && (await isServiceProvider(env, svc.id, user.id)))) {
+    throw new HttpError(404, 'not_found', 'Service not found');
+  }
+  const [tagged, options] = await Promise.all([
+    env.DB.prepare(
+      `SELECT c.id, c.slug, c.name FROM chapter_services cs JOIN chapters c ON c.id = cs.chapter_id
+        WHERE cs.service_id = ? AND c.status IN ('active', 'paused') ORDER BY c.name LIMIT 50`,
+    )
+      .bind(svc.id)
+      .all<{ id: string; slug: string; name: string }>(),
+    canEdit
+      ? env.DB.prepare(
+          `SELECT id, slug, name, industry_id FROM chapters
+            WHERE status = 'active' AND (industry_id = ? OR industry_id IS NULL) ORDER BY name LIMIT 200`,
+        )
+          .bind(svc.industry_id)
+          .all<{ id: string; slug: string; name: string; industry_id: string | null }>()
+      : null,
+  ]);
+  return {
+    serviceId: svc.id,
+    chapters: tagged.results,
+    options: options ? options.results.map((o) => ({ id: o.id, slug: o.slug, name: o.name, industryId: o.industry_id })) : null,
+    canEdit,
+  };
+}
+
+chapters.get('/service-tags/:serviceId', async (c) => {
+  return c.json({ tags: await serviceChapters(c.env, c.req.param('serviceId'), c.get('user')) });
+});
+
+/** A facilitator of the service's industry lists it in chapters of that industry or cross-industry ones. */
+chapters.put('/service-tags/:serviceId', async (c) => {
+  const user = requireUser(c);
+  const { chapterIds } = await body(c, ServiceChapterTagsSchema);
+  const current = await serviceChapters(c.env, c.req.param('serviceId'), user);
+  if (!current.canEdit) throw new HttpError(403, 'forbidden', 'Only a facilitator of this service\'s industry can change its chapters');
+  const allowed = new Set((current.options ?? []).map((o) => o.id));
+  const wanted = [...new Set(chapterIds)];
+  const bad = wanted.filter((id) => !allowed.has(id));
+  if (bad.length) throw new HttpError(422, 'invalid', 'chapterIds: choose active chapters of this industry or cross-industry ones');
+  const db = c.env.DB;
+  // Paused chapters keep their tags: only active ones are offered, so only those are replaced.
+  await db.batch([
+    db.prepare(
+      "DELETE FROM chapter_services WHERE service_id = ? AND chapter_id IN (SELECT id FROM chapters WHERE status = 'active')",
+    ).bind(current.serviceId),
+    ...wanted.map((id) => db.prepare('INSERT OR IGNORE INTO chapter_services (chapter_id, service_id) VALUES (?, ?)').bind(id, current.serviceId)),
+  ]);
+  return c.json({ tags: await serviceChapters(c.env, current.serviceId, user) });
 });
 
 // ── Forum (CH6, CH13): registered before /:slug so the paths stay explicit ─

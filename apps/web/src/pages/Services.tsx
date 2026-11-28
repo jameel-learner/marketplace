@@ -1,9 +1,10 @@
-/** S5 browse and search. Filters live in the URL so sidebar links and search work. @feature S5 U4 */
+/** S5 browse and search. Filters live in the URL so sidebar links and search work. @feature S5 U4 CH10 */
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { MODES, SERVICE_TYPE_LABELS, SERVICE_TYPES, TRACKS, stateLabel } from '@bridge/shared';
 import { api, useIndustries, useMe, useSkillNames, useTaxonomy } from '../api';
 import { Empty, ErrorNote, Loading, PageHeader, ServiceCard } from '../components/ui';
+import { CatalogueChapterFilter } from '../modules/chapters/ServiceChapters';
 
 export function ServicesPage() {
   const { data: me } = useMe();
@@ -15,19 +16,20 @@ export function ServicesPage() {
   const skill = params.get('skill') ?? '';
   const q = params.get('q') ?? '';
   const track = params.get('track') ?? '';
+  const chapter = params.get('chapter') ?? '';
   const trackInfo = TRACKS.find((t) => t.id === track);
   const set = (key: string, value: string) =>
     setParams((p) => {
       const next = new URLSearchParams(p);
       if (value) next.set(key, value);
       else next.delete(key);
-      if (key === 'industry') next.delete('skill');
+      if (key === 'industry') (next.delete('skill'), next.delete('chapter'));
       return next;
     }, { replace: true });
 
   const taxonomy = useTaxonomy(industry);
   const skillNames = useSkillNames(industry);
-  const filters = { industry, type, mode, skill, q, track };
+  const filters = { industry, type, mode, skill, q, track, chapter };
   const services = useQuery({ queryKey: ['services', filters], queryFn: () => api.services(filters) });
   const industryName = industries.data?.find((i) => i.id === industry)?.name ?? industry;
 
@@ -61,6 +63,7 @@ export function ServicesPage() {
           <option value="">Any skill</option>
           {taxonomy.data?.skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
+        <CatalogueChapterFilter industryId={industry} value={chapter} onChange={(v) => set('chapter', v)} />
         <input className="input w-56" placeholder="Filter by title" value={q} onChange={(e) => set('q', e.target.value)} />
       </div>
       <ErrorNote error={services.error} />

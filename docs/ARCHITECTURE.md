@@ -166,7 +166,7 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/industries` | - | C1 | routes/catalogue.ts |
 | GET | `/industries/:id/taxonomy` | - | C2 C4 | routes/catalogue.ts |
 | GET | `/stats` | - (aggregate counts only, incl. offerings, listings, live batches and projects) | U4 U6 | routes/catalogue.ts |
-| GET | `/services?industry&type&skill&track&mode&q` | - | S5 U4 | routes/catalogue.ts |
+| GET | `/services?industry&type&skill&track&mode&q&chapter` | - (`chapter` is a chapter slug, used only when the chapters module is on) | S5 U4 CH10 | routes/catalogue.ts |
 | GET | `/services/:id` | - (unpublished: admin / provider) | S5 | routes/catalogue.ts |
 | POST | `/services/:id/enroll` | seeker | S7 FL3 | routes/catalogue.ts |
 | GET | `/offers/mine` | provider | P3 | routes/offers.ts |
@@ -205,6 +205,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | POST | `/chapters/:slug/leave` | member (a lead must hand over first) | CH2 |
 | PUT | `/chapters/:slug/members/:userId` | lead, co-lead or facilitator (only facilitators appoint or change leads) | CH3 |
 | PUT | `/chapters/:slug/contact` | lead or facilitator | CH3 |
+| GET | `/chapters/service-tags/:serviceId` | - (tagged chapters; unpublished services only for their facilitators and donors; `options` and `canEdit` for facilitators of the service's industry) | CH10 |
+| PUT | `/chapters/service-tags/:serviceId` | facilitator of the service's industry (`chapterIds`, max 20, active chapters of that industry or cross-industry; replaces the active tags, keeps paused ones) | CH10 |
 | GET | `/chapters/:slug/posts?kind&cursor&limit` | member or the chapter's facilitator (`403 members_only` otherwise); 20 a page, max 50; `nextCursor` | CH6 CH7 |
 | POST | `/chapters/:slug/posts` | member or facilitator; chapter active; principles current; caps: 10 posts a day, 1 promotion a week per chapter | CH6 CH7 |
 | GET | `/chapters/:slug/reports` | lead, co-lead or facilitator (open reports grouped by item) | CH13 |
@@ -274,6 +276,8 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 | `/referrals` | My workplace, ask for a referral, requests for me, my requests, needs a connector, invite links (v3 module) | RF1 RF2 RF3 RF4 RF5 FL7 |
 | `/referrals/invite/:token` | Invite preview; sign in (returns via `?next=`) and accept | RF4 |
 | `/recognition` | My points and recent entries, pay-it-forward prompt, top helpers of my chapters, public chapter ranking, month picker (v3 module) | RC1 RC2 RC3 |
+| `/services?chapter=` | Catalogue filtered by chapter (chapter select when the chapters module is on) | S5 CH10 |
+| `/services/:id` | Service page gains "Listed in chapters" with an editor for facilitators | S7 CH10 |
 | `/chapters/:slug/posts/:id` | Post with replies, reply with a suggested service and one-click apply, report, hide / restore / dismiss; for help requests: status, triage form, FL8 buttons from `nextStates()`; for referral posts: the request or "I can refer" | CH6 CH7 CH8 CH9 CH13 FL8 RF3 |
 | `/journey`, `/provider`, `/admin` | Redirect to `/recipient`, `/donor`, `/facilitate` | — |
 
@@ -400,7 +404,7 @@ Mobile: set `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` to the Worker URL, t
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 230 checks) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 244 checks) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)
@@ -502,4 +506,6 @@ The built tables are in §9. Differences from the plan: posts use `hidden_at` fo
 - A referral `hired` creates an FL4 outcome (`reported`) for the requester, crediting the referrer; facilitators
   verify it in `/facilitate` as any other outcome. A verified outcome then shows the pay-it-forward prompt (RC3, S14).
 - Completing an enrolment (FL3, v2 flow) awards `service_delivered` to the service's donors when recognition is on.
-- Not built yet: chapter tags in the facilitator's service builder and a catalogue filter by chapter (CH10, plan V3.2).
+- Facilitators list services in chapters in the service builder or on the service page; the catalogue filters by
+  chapter. Both use the chapters module's `/chapters/service-tags/:serviceId`, so the v2 builder API is unchanged
+  and a v2 Worker never sees the tags (CH10).

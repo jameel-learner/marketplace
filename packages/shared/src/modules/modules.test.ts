@@ -1,8 +1,8 @@
-/** v3 platform and chapters: module switches, slugs, schemas and the FL6 rules. @feature PL2 CH4 CH5 FL6 */
+/** v3 platform and chapters: module switches, slugs, schemas and the FL6 rules. @feature PL2 CH4 CH5 CH10 FL6 */
 import { describe, expect, it } from 'vitest';
 import { CHAPTER_FLOW, canTransition, nextStates } from '../flows';
 import { MODULE_REGISTRY, parseModules } from './index';
-import { ChapterContactSchema, ChapterProposalSchema, RESERVED_CHAPTER_SLUGS, chapterSlug } from './chapters';
+import { ChapterContactSchema, ChapterProposalSchema, RESERVED_CHAPTER_SLUGS, ServiceChapterTagsSchema, chapterSlug } from './chapters';
 
 describe('module registry (PL2)', () => {
   it('parses the MODULES var, ignoring unknown ids and blanks', () => {
@@ -58,5 +58,13 @@ describe('FL6 chapter flow', () => {
     expect(nextStates(CHAPTER_FLOW, 'proposed', 'author')).toEqual(['withdrawn']);
     expect(nextStates(CHAPTER_FLOW, 'active', 'lead')).toEqual(['paused']);
     expect(nextStates(CHAPTER_FLOW, 'declined', 'admin')).toEqual([]);
+  });
+});
+
+describe('services in chapters (CH10)', () => {
+  it('takes up to 20 chapter ids, and the path word cannot be a chapter slug', () => {
+    expect(ServiceChapterTagsSchema.parse({ chapterIds: [] }).chapterIds).toEqual([]);
+    expect(ServiceChapterTagsSchema.safeParse({ chapterIds: Array.from({ length: 21 }, (_, i) => `ch-${i}`) }).success).toBe(false);
+    expect(RESERVED_CHAPTER_SLUGS).toContain('service-tags');
   });
 });

@@ -2,7 +2,7 @@
  * Facilitator console (flowchart: "Facilitators · Match donors and recipients, finalize").
  * Curate donor offers into services, match recipients with explained scores, manage
  * enrollments, then finalize matches into training batches and projects with timelines.
- * @feature A1 A2 A3 A6 A7 A8 A9 A11 A14 A17 A19
+ * @feature A1 A2 A3 A6 A7 A8 A9 A11 A14 A17 A19 CH10
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -38,6 +38,7 @@ import {
 import { api, useMe, useSkillNames } from '../api';
 import { DeliveryCard } from '../components/Delivery';
 import { Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, ScoreRing, StatTile, StatusBadge, TypeTile, toneOf } from '../components/ui';
+import { BuilderChapterPicker } from '../modules/chapters/ServiceChapters';
 import { stagger } from '../lib/motion';
 import { Thread } from './Donor';
 import { RoleChip } from './Recipient';
@@ -270,7 +271,15 @@ function ServiceBuilder({ offer, onDone }: { offer: Offer; onDone: () => void })
     duration: '',
     targetPersona: '',
   });
-  const save = useMutation({ mutationFn: () => api.adminCreateService(form), onSuccess: onDone });
+  const [chapterIds, setChapterIds] = useState<string[]>([]);
+  const save = useMutation({
+    mutationFn: async () => {
+      const { service } = await api.adminCreateService(form);
+      // CH10: list the new service in the chosen chapters (chapters module only).
+      if (chapterIds.length) await api.setServiceChapters(service.id, { chapterIds });
+    },
+    onSuccess: onDone,
+  });
   const set = <K extends keyof ServiceInput>(k: K, v: ServiceInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   return (
     <form className="card space-y-3 border-brand-600" onSubmit={(e) => (e.preventDefault(), save.mutate())}>
@@ -288,6 +297,7 @@ function ServiceBuilder({ offer, onDone }: { offer: Offer; onDone: () => void })
         <input className="input" type="number" value={form.seats ?? ''} onChange={(e) => set('seats', e.target.value ? Number(e.target.value) : null)} placeholder="Seats or openings" />
         <input className="input" value={form.targetPersona ?? ''} onChange={(e) => set('targetPersona', e.target.value)} placeholder="Target persona" />
       </div>
+      <BuilderChapterPicker industryId={form.industryId} value={chapterIds} onChange={setChapterIds} />
       <div className="flex gap-2">
         <button className="btn-primary" disabled={save.isPending}>Create draft service</button>
         <button type="button" className="btn-secondary" onClick={onDone}>Cancel</button>

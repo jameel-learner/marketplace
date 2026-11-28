@@ -93,7 +93,7 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 ### A-smoke. API smoke suites (v3, local only)
 
 With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
-(`scripts/smoke/`, 230 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
+(`scripts/smoke/`, 244 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
 the **local** database only. `pnpm smoke forum help` runs some. Details: `scripts/smoke/README.md`.
 
 ## Part B: Production on Cloudflare (free tier)
