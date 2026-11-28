@@ -27,6 +27,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 020 | 2026-11-28 | Anonymous posts and workplace data: hidden by default, revealed only to the people who must act | Accepted |
 | 021 | 2026-11-28 | Recognition is an append-only points ledger with rules as data | Accepted |
 | 022 | 2026-11-28 | Chapter forum: members-only, moderation by hide (not a flow), cursor pages, provisional answers to the forum questions | Accepted (provisional) |
+| 023 | 2026-11-28 | Help requests: FL8 on `help` posts, triage through its own endpoint, the chapter team's help desk | Accepted |
 
 ---
 
@@ -262,3 +263,24 @@ Members-only reading is the privacy-first answer to an open question and is easy
 every post, while help and referral posts still get real flows in V3.4 and V3.5.
 **Provisional.** The members-only rule, who sees anonymous authors and the promotion limit answer open questions in
 IMPLEMENTATION_PLAN.md; the group can change them, and each is a small change.
+
+### ADR-023 Help requests and triage (V3.4)
+**Decision.**
+- A help request is a forum post of kind `help`; it is not a separate table. Migration 0005 adds nullable columns to
+  `posts`: `status` (FL8, NULL for other kinds), `problem_type`, `assignee_id`, `triaged_by`, `triaged_at`. Help
+  posts written before it start `open`.
+- FL8 is in `flows.ts` with a new entity-relative actor, `panel` (ADR-019). Facilitators of the chapter (`admin`)
+  may triage and close as well as the team.
+- `open -> triaged` must carry a problem type and an assignee (a lead or co-lead of the chapter), so it has its own
+  endpoint, `POST /api/posts/:id/triage`, which checks `canTransition` and calls `recordTransition` like any other
+  move. The generic transition endpoint refuses `triaged` (422 `use_triage`). While a request is `triaged`, the same
+  people may re-assign it through the triage endpoint: no state change, but an audit row (`triaged -> triaged`).
+- Post responses carry `help.myActors`, so the web asks `nextStates()` itself and never hard-codes buttons.
+- The chapter team (lead, co-leads, panel) and facilitators get a help desk (`GET /api/chapters/:slug/dashboard`):
+  counts by status and problem type, the queue (oldest first), requests assigned to me, unanswered posts and new
+  members. The weekly digest waits for email (N1).
+
+**Why.** Keeping help requests as posts keeps one feed, one anonymity rule and one moderation path, as the group
+wanted a loosely structured forum. The data that triage records is what the lead dashboard and the later
+recognition points (RC1) need. A dedicated endpoint for the one move that carries data keeps the generic endpoint
+simple without weakening "flows.ts decides who may move what".

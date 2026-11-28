@@ -1,8 +1,36 @@
-/** Chapter forum: cursor encoding and input schemas (ADR-022). @feature CH6 CH7 CH9 CH13 */
+/** Chapter forum: cursor encoding, input schemas (ADR-022) and FL8 help rules (ADR-023). @feature CH6 CH7 CH8 CH9 CH13 FL8 */
 import { describe, expect, it } from 'vitest';
+import { HELP_FLOW, canTransition, nextStates } from '../flows';
 import { RESERVED_CHAPTER_SLUGS } from './chapters';
 import { MODULE_REGISTRY } from './index';
-import { ModerateSchema, NewPostSchema, NewReplySchema, POST_KINDS, ReportSchema, decodeCursor, encodeCursor } from './forum';
+import {
+  ModerateSchema,
+  NewPostSchema,
+  NewReplySchema,
+  POST_KINDS,
+  PROBLEM_TYPES,
+  ReportSchema,
+  TriageSchema,
+  decodeCursor,
+  encodeCursor,
+} from './forum';
+
+describe('help requests (CH8, FL8)', () => {
+  it('triage is for the panel, leads and facilitators; the author resolves and reopens', () => {
+    expect(nextStates(HELP_FLOW, 'open', 'panel')).toEqual(['triaged']);
+    expect(nextStates(HELP_FLOW, 'open', 'author')).toEqual(['resolved', 'closed']);
+    expect(canTransition(HELP_FLOW, 'triaged', 'resolved', 'panel')).toBe(false);
+    expect(canTransition(HELP_FLOW, 'triaged', 'resolved', 'lead')).toBe(true);
+    expect(nextStates(HELP_FLOW, 'resolved', 'author')).toEqual(['open']);
+    expect(nextStates(HELP_FLOW, 'closed', 'admin')).toEqual([]);
+  });
+  it('triage input needs a known problem type and an assignee', () => {
+    expect(TriageSchema.parse({ problemType: 'skill_gap', assigneeId: 'pr-011' }).note).toBeNull();
+    expect(TriageSchema.safeParse({ problemType: 'feelings', assigneeId: 'pr-011' }).success).toBe(false);
+    expect(TriageSchema.safeParse({ problemType: 'other' }).success).toBe(false);
+    expect(PROBLEM_TYPES).toHaveLength(5);
+  });
+});
 
 describe('feed cursor (CH6)', () => {
   it('round-trips (last_activity_at, id)', () => {

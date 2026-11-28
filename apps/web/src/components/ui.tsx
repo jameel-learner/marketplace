@@ -15,6 +15,8 @@ const STATE_TONE: Record<string, 'success' | 'inprogress' | 'moved' | 'removed' 
   planned: 'new', cancelled: 'removed',
   // FL6 chapters (v3)
   proposed: 'new', active: 'success', paused: 'moved', withdrawn: 'default', archived: 'default',
+  // FL8 help requests (v3)
+  open: 'new', triaged: 'inprogress', resolved: 'success', closed: 'default',
 };
 export const toneOf = (status: string) => STATE_TONE[status] ?? 'default';
 

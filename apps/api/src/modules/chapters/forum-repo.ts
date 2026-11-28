@@ -2,11 +2,20 @@
  * Chapter forum: access rules, D1 queries and row -> DTO mapping (ADR-020, ADR-022).
  * Anonymity is applied in mapAuthor(), so every route returns the same shapes.
  *
- * @feature CH6 CH7 CH9 CH13
+ * Help requests (CH8, FL8) and the lead dashboard (CH11) live here too (ADR-023).
+ *
+ * @feature CH6 CH7 CH8 CH9 CH11 CH13
  */
 import {
   ANONYMOUS_NAME,
   CHAPTER_ROLES,
+  HELP_FLOW,
+  PROBLEM_TYPES,
+  type Actor,
+  type ChapterDashboard,
+  type HelpInfo,
+  type HelpStatus,
+  type ProblemType,
   FORUM_LIMITS,
   POST_KINDS,
   REPORT_REASONS,
@@ -44,6 +53,8 @@ export interface ForumAccess {
   canModerate: boolean;
   /** Sees who wrote anonymous items (ADR-020): lead, co-lead, panel, facilitator. */
   seesAnonymous: boolean;
+  /** Chapter team for help requests and the dashboard (CH8, CH11): same people as seesAnonymous. */
+  isTeam: boolean;
 }
 
 export async function forumAccess(env: Env, chapter: Row, user: SessionUser | null): Promise<ForumAccess> {
@@ -60,6 +71,7 @@ export async function forumAccess(env: Env, chapter: Row, user: SessionUser | nu
     canPost: canRead && chapter.status === 'active',
     canModerate: isAdmin || role === 'lead' || role === 'co_lead',
     seesAnonymous: isAdmin || role === 'lead' || role === 'co_lead' || role === 'panel',
+    isTeam: isAdmin || role === 'lead' || role === 'co_lead' || role === 'panel',
   };
 }
 
@@ -109,6 +121,28 @@ function moderation(r: Row, access: ForumAccess) {
   };
 }
 
+/** FL8 actors the caller is for a help post (ADR-019): author, lead (lead or co-lead), panel, admin. */
+export function helpActors(authorId: unknown, access: ForumAccess): Actor[] {
+  const actors: Actor[] = [];
+  if (access.userId && authorId === access.userId) actors.push('author');
+  if (access.role === 'lead' || access.role === 'co_lead') actors.push('lead');
+  if (access.role === 'panel') actors.push('panel');
+  if (access.isAdmin) actors.push('admin');
+  return actors;
+}
+
+function mapHelp(r: Row, access: ForumAccess): HelpInfo | null {
+  if (r.kind !== 'help' || !r.help_status) return null;
+  const problem = str(r.problem_type);
+  return {
+    status: r.help_status as HelpStatus,
+    problemType: problem && (PROBLEM_TYPES as readonly string[]).includes(problem) ? (problem as ProblemType) : null,
+    assignee: r.assignee_id ? { userId: String(r.assignee_id), name: str(r.assignee_name) ?? 'Bridge member' } : null,
+    triagedAt: str(r.triaged_at),
+    myActors: helpActors(r.author_id, access),
+  };
+}
+
 function mapPost(r: Row, access: ForumAccess): PostSummary {
   return {
     id: String(r.id),
@@ -121,9 +155,15 @@ function mapPost(r: Row, access: ForumAccess): PostSummary {
     replyCount: Number(r.reply_count ?? 0),
     lastActivityAt: String(r.last_activity_at),
     createdAt: String(r.created_at),
+    help: mapHelp(r, access),
     ...moderation(r, access),
   };
 }
+
+/** Post columns for summaries, including FL8 help fields. */
+const POST_COLUMNS = `p.id, p.kind, p.title, substr(p.body, 1, 240) AS excerpt, p.reply_count, p.last_activity_at,
+    p.status AS help_status, p.problem_type, p.assignee_id, p.triaged_at,
+    (SELECT name FROM users WHERE id = p.assignee_id) AS assignee_name`;
 
 /**
  * Shared column list for posts and replies. Binds: ?1 = caller id, ?2 = entity type
@@ -158,7 +198,7 @@ export async function listPosts(
     where += ` AND (p.last_activity_at < ?${t} OR (p.last_activity_at = ?${t} AND p.id < ?${t + 1}))`;
   }
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.kind, p.title, substr(p.body, 1, 240) AS excerpt, p.reply_count, p.last_activity_at, ${itemColumns('p')}
+    `SELECT ${POST_COLUMNS}, ${itemColumns('p')}
        FROM posts p JOIN users u ON u.id = p.author_id
       WHERE ${where}
       ORDER BY p.last_activity_at DESC, p.id DESC
@@ -189,7 +229,7 @@ export async function getPostDetail(env: Env, access: ForumAccess, postId: strin
   const mod = access.canModerate ? 1 : 0;
   const base = [access.userId ?? '', 'post', access.chapter.id, mod];
   const post = await env.DB.prepare(
-    `SELECT p.id, p.kind, p.title, p.body, substr(p.body, 1, 240) AS excerpt, p.reply_count, p.last_activity_at, ${itemColumns('p')}
+    `SELECT ${POST_COLUMNS}, p.body, ${itemColumns('p')}
        FROM posts p JOIN users u ON u.id = p.author_id
       WHERE p.chapter_id = ?3 AND ${VISIBLE('p')} AND p.id = ?5`,
   )
@@ -305,4 +345,62 @@ export async function listReports(env: Env, chapterId: string): Promise<Reported
       reportCount: Number(r.n),
       firstReportedAt: String(r.first_at),
     }));
+}
+
+// ── Lead dashboard (CH11) ───────────────────────────────────────────────────
+
+/** Posts of this chapter matching `where` (extra binds from ?5), visible to the caller. */
+async function postsWhere(env: Env, access: ForumAccess, where: string, args: unknown[], order: string, limit: number): Promise<PostSummary[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT ${POST_COLUMNS}, ${itemColumns('p')}
+       FROM posts p JOIN users u ON u.id = p.author_id
+      WHERE p.chapter_id = ?3 AND ${VISIBLE('p')} AND ${where}
+      ORDER BY ${order}
+      LIMIT ${limit}`,
+  )
+    .bind(access.userId ?? '', 'post', access.chapter.id, access.canModerate ? 1 : 0, ...args)
+    .all<Row>();
+  return results.map((r) => mapPost(r, access));
+}
+
+export async function chapterDashboard(env: Env, access: ForumAccess): Promise<ChapterDashboard> {
+  const id = access.chapter.id;
+  const [members, byStatus, byProblem, queue, assignedToMe, unanswered] = await Promise.all([
+    env.DB.prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN joined_at > datetime('now', '-7 days') THEN 1 ELSE 0 END) AS recent
+         FROM chapter_members WHERE chapter_id = ? AND status = 'active'`,
+    )
+      .bind(id)
+      .first<{ total: number; recent: number | null }>(),
+    env.DB.prepare(
+      "SELECT status, COUNT(*) AS n FROM posts WHERE chapter_id = ? AND kind = 'help' AND status IS NOT NULL AND hidden_at IS NULL GROUP BY status",
+    )
+      .bind(id)
+      .all<{ status: string; n: number }>(),
+    env.DB.prepare(
+      `SELECT CASE WHEN status = 'open' THEN 'untriaged' ELSE COALESCE(problem_type, 'other') END AS k, COUNT(*) AS n
+         FROM posts WHERE chapter_id = ? AND kind = 'help' AND status IN ('open', 'triaged') AND hidden_at IS NULL
+        GROUP BY k`,
+    )
+      .bind(id)
+      .all<{ k: string; n: number }>(),
+    postsWhere(env, access, "p.kind = 'help' AND p.status IN ('open', 'triaged')", [], 'p.created_at, p.id', 50),
+    access.userId
+      ? postsWhere(env, access, "p.kind = 'help' AND p.status = 'triaged' AND p.assignee_id = ?5", [access.userId], 'p.triaged_at, p.id', 50)
+      : Promise.resolve([]),
+    postsWhere(env, access, 'p.reply_count = 0 AND p.hidden_at IS NULL', [], 'p.created_at, p.id', 10),
+  ]);
+  const status = Object.fromEntries(HELP_FLOW.states.map((st) => [st, 0])) as Record<HelpStatus, number>;
+  for (const r of byStatus.results) if (r.status in status) status[r.status as HelpStatus] = r.n;
+  const problems = Object.fromEntries([...PROBLEM_TYPES, 'untriaged'].map((k) => [k, 0])) as ChapterDashboard['help']['activeByProblem'];
+  for (const r of byProblem.results) if (r.k in problems) problems[r.k as keyof typeof problems] = r.n;
+  return {
+    memberCount: members?.total ?? 0,
+    newMembers7d: members?.recent ?? 0,
+    help: { byStatus: status, activeByProblem: problems },
+    queue,
+    assignedToMe,
+    unanswered,
+  };
 }

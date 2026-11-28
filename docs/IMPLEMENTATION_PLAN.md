@@ -8,15 +8,15 @@
 
 **Branches (ADR-016):** you should be on `version3_chapters`. v2 is frozen as branch `version2_donor_recipient` and tag
 `v2.0-donor-recipient` (`3932ff4`); `main` stays on v2 until v3 is accepted. Both branches deploy to the same Worker.
-**Current phase:** Version 3, Chapters. V3.0 (platform), V3.1 (chapters core) and V3.3 (forum) are built, with
-most of V3.2 (roles, contact, proposals). Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
+**Current phase:** Version 3, Chapters. V3.0 (platform), V3.1 (chapters core), V3.3 (forum) and V3.4 (help
+requests) are built, with most of V3.2 (roles, contact, proposals). Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** V3.4 help requests (FL8 triage on `help` posts), or first finish V3.2 (chapter tags in the service
-builder, catalogue filter by chapter).
-**Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003, 0004), then optionally
-`db:seed4:remote` and `db:seed5:remote` (DEPLOYMENT.md B12).
+**Next task:** V3.5 referrals (FL7, workplaces, routing), or first finish V3.2 (chapter tags in the service builder,
+catalogue filter by chapter).
+**Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003 to 0005), then optionally
+`db:seed4:remote`, `db:seed5:remote` and `db:seed6:remote` (DEPLOYMENT.md B12).
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -81,7 +81,7 @@ again on the same database without errors.
 - [x] V3.1 Chapters core: migration `0003_chapters.sql` (chapters, chapter_domains, chapter_members, chapter_services, principles, principle_acceptances); FL6 in `flows.ts` + new actors in `resolve()`; directory and chapter pages; join / leave; onboarding auto-join; principles acceptance; seed pack 4 (fictional chapters, leads, members). Features: CH1 CH2 CH5 FL6
 - [ ] V3.2 Leads and proposals: propose a chapter, facilitator approval queue (built on `/chapters`, not `/facilitate`), roles and focus, contact matrix with opt-in contact: **done**. Remaining: services tagged to chapters in the builder, catalogue filter by chapter. Features: CH3 CH4 CH10
 - [x] V3.3 Forum: posts and replies, kinds, anonymous handling in every response, cursor paging, report / hide, suggested service on a reply with one-click apply. Features: CH6 CH7 CH9 CH13
-- [ ] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard. Features: CH8 CH11 FL8
+- [x] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard (help desk; digest waits for N1). Features: CH8 CH11 FL8
 - [ ] V3.5 Referrals: companies + workplace on profile, request form, routing across chapters, inbox, forward by email invite, "needs a connector" queue, FL7, hire → FL4 outcome. Features: RF1 RF2 RF3 RF4 RF5 FL7
 - [ ] V3.6 Recognition: points ledger and rules, awards on events, leaderboards, pay-it-forward invite on verified outcomes. Features: RC1 RC2 RC3
 - [ ] V3.7 Mobile chapters: feed, post, help and referral requests; tabs from `/api/meta`. Features: CH14 PL2
@@ -354,3 +354,29 @@ Technical:
   deleted the local database. Recover with `wrangler d1 migrations apply bridge-db --local` and `pnpm db:seed:local`.
 - **Not verified:** production deploy; mobile (CH14); the reports queue and the report form were checked through the
   API, not clicked in the browser.
+
+### 2026-11-28: Session 10 (v3 build part 3: help requests)
+
+- **Owner:** pushed `ffa7df3` and asked to continue with help requests (V3.4).
+- **Decisions (ADR-023):** help requests stay forum posts with FL8 columns (migration 0005, nullable only); new actor
+  `panel`; facilitators may triage and close too; triage (problem type + a lead or co-lead) has its own endpoint that
+  still uses `canTransition` / `recordTransition`; re-assigning while triaged writes an audit row; responses carry
+  `help.myActors` so the UI asks `nextStates()`.
+- **Built:** FL8 in `flows.ts` and FEATURES (marker `flow:help`); `posts` in the transition table list; help posts
+  start `open`; `POST /posts/:id/triage`; FL8 in the generic flow resolver; `GET /chapters/:slug/dashboard`; web help
+  panel (status, triage form, buttons from `nextStates()`), help status on feed rows, and the chapter team's help desk;
+  seed pack 6. CH8 Built, CH11 Partial, FL8 Built.
+- **Tests:** 2 new unit tests (30 total). `check:trace`: 7 flows match.
+- **Verified locally:**
+  - Help smoke script, 35 checks, on a freshly seeded database: dashboard access and numbers, queue order, assigned to
+    me, actors per person, triage refusals (member, non-lead assignee, unknown type, non-help post), triage by the
+    panel and by an all-industry facilitator, re-assign, generic endpoint refusing `triaged`, resolve / reopen /
+    close rules, a closed request staying closed, new help posts starting `open`.
+  - The forum smoke script (61 checks) still passes with the extra sample posts.
+  - Chrome: as the AI chapter's panel member, the help desk shows the counts and queue; triaged the anonymous request
+    to the co-lead through the form; the panel then sees only "Re-assign"; no console errors.
+- **Found while testing:** a sample timestamp later than "now" sorts above fresh activity in the feed; keep seed times
+  in the past.
+- **Not verified:** production deploy; v2 against migration 0005 was not re-run (0005 only adds nullable columns to
+  the v3 `posts` table, which v2 never reads); the author's resolve and reopen buttons were checked through the API,
+  not clicked in the browser.

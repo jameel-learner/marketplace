@@ -3,7 +3,7 @@
  * Who may move what is decided ONLY by packages/shared/src/flows.ts; this file
  * works out which actors the caller is for the entity, then asks the flow.
  *
- * @feature FL1 FL2 FL3 FL4 FL5 FL6 P5 A2 A6 A11 A14 A19 CH4
+ * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL8 P5 A2 A6 A11 A14 A19 CH4 CH8
  */
 import { Hono } from 'hono';
 import { FLOWS, TransitionSchema, canTransition, type Actor, type FlowId } from '@bridge/shared';
@@ -12,7 +12,8 @@ import { HttpError, body, hasRole, requireUser } from '../lib/http';
 import { getService, isServiceProvider } from '../lib/repo';
 import { recordTransition, type TransitionArgs } from '../lib/transitions';
 import { isModuleOn } from '../lib/modules';
-import { isChapterAdmin, joinStatement, memberRole } from '../modules/chapters/repo';
+import { chapterRow, isChapterAdmin, joinStatement, memberRole } from '../modules/chapters/repo';
+import { forumAccess, helpActors } from '../modules/chapters/forum-repo';
 
 export const flows = new Hono<AppEnv>();
 
@@ -103,6 +104,26 @@ async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): P
         if (to === 'active' && ch.status === 'proposed' && ch.proposed_by) {
           await joinStatement(env, id, ch.proposed_by, 'lead').run();
         }
+      },
+    };
+  }
+  if (flow === 'help') {
+    // FL8 (v3, ADR-023): actors from the post's chapter; triage carries data, so it has its own endpoint.
+    if (!isModuleOn(env, 'chapters')) return null;
+    const p = await env.DB.prepare("SELECT status, author_id, chapter_id FROM posts WHERE id = ? AND kind = 'help' AND status IS NOT NULL")
+      .bind(id)
+      .first<{ status: string; author_id: string; chapter_id: string }>();
+    if (!p) return null;
+    const chapter = await chapterRow(env, p.chapter_id);
+    if (!chapter) return null;
+    const access = await forumAccess(env, chapter, user);
+    if (!access.canRead) return { status: p.status, actors: [], table: 'posts' };
+    return {
+      status: p.status,
+      actors: helpActors(p.author_id, access),
+      table: 'posts',
+      guard: async (to) => {
+        if (to === 'triaged') throw new HttpError(422, 'use_triage', 'Triage with POST /api/posts/:id/triage (problem type and assignee)');
       },
     };
   }

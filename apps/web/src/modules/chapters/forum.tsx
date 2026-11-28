@@ -2,7 +2,9 @@
  * Chapter forum (web): the feed on a chapter page, the post page with replies, anonymous
  * posting, a suggested service with one-click apply, reports and moderation (ADR-022).
  * Every rule (who sees whom, who moderates) comes from the API's flags, never from the UI.
- * @feature CH6 CH7 CH9 CH13
+ * Help requests (CH8, FL8): status, triage form and buttons from nextStates(); the chapter
+ * team's help desk (CH11).
+ * @feature CH6 CH7 CH8 CH9 CH11 CH13
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -11,7 +13,12 @@ import {
   ApiError,
   CHAPTER_ROLE_LABELS,
   FORUM_LIMITS,
+  HELP_FLOW,
   POST_KINDS,
+  PROBLEM_TYPES,
+  PROBLEM_TYPE_LABELS,
+  canTransition,
+  nextStates,
   POST_KIND_HINTS,
   POST_KIND_LABELS,
   REPORT_REASONS,
@@ -25,11 +32,12 @@ import {
   type PostDetail,
   type PostKind,
   type PostSummary,
+  type ProblemType,
   type ReportReason,
   type ServiceSummary,
 } from '@bridge/shared';
 import { api, useMe } from '../../api';
-import { CostPill, Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, Panel, SectionHeading, StatusBadge, TypeTile, initials } from '../../components/ui';
+import { CostPill, Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, Panel, SectionHeading, StatTile, StatusBadge, TypeTile, initials } from '../../components/ui';
 import { PrinciplesDialog } from './common';
 
 // ── Small pieces ────────────────────────────────────────────────────────────
@@ -141,6 +149,7 @@ export function ChapterForum({ chapter: c }: { chapter: ChapterDetail }) {
     <section className="space-y-3">
       {heading}
       {c.status !== 'active' && <Panel tone="note">This chapter is {stateLabel(c.status).toLowerCase()}, so its forum is read-only.</Panel>}
+      {f.isTeam && <HelpDesk slug={c.slug} />}
       {showReports && f.canModerate && <ReportsQueue slug={c.slug} />}
       {composing && <PostComposer chapter={c} onDone={() => setComposing(false)} />}
 
@@ -182,6 +191,8 @@ function PostRow({ post: p }: { post: PostSummary }) {
       <Link to={`/chapters/${p.chapter.slug}/posts/${p.id}`} className="group block space-y-1.5 px-4 py-3 hover:bg-raised/60">
         <span className="flex flex-wrap items-center gap-2">
           <KindPill kind={p.kind} />
+          {p.help && <StatusBadge status={p.help.status} />}
+          {p.help?.problemType && <span className="chip">{PROBLEM_TYPE_LABELS[p.help.problemType]}</span>}
           {p.hidden && <span className="lozenge lz-removed">Hidden</span>}
           {(p.openReports ?? 0) > 0 && <span className="lozenge lz-removed">{p.openReports} reported</span>}
           <span className="ml-auto flex items-center gap-1 text-xs text-subtle"><Icon d={ICONS.chat} className="h-3.5 w-3.5" />{p.replyCount}</span>
@@ -321,6 +332,7 @@ export function PostPage() {
         <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{p.body}</p>
         <ItemTools post={p} hidden={p.hidden} openReports={p.openReports} reportedByMe={p.reportedByMe} mine={p.author.isMe} />
       </article>
+      {p.help && <HelpPanel post={p} />}
 
       <SectionHeading>{p.replyCount} {p.replyCount === 1 ? 'reply' : 'replies'}</SectionHeading>
       {p.replies.length ? (
@@ -497,6 +509,146 @@ function ItemTools({ post, replyId, hidden, openReports, reportedByMe, mine }: {
         </div>
       )}
       <ErrorNote error={report.error ?? moderate.error} />
+    </div>
+  );
+}
+
+// ── Help requests (CH8, FL8) ────────────────────────────────────────────────
+
+const HELP_ACTION_LABEL: Record<string, string> = { triaged: 'Triage', resolved: 'Mark resolved', closed: 'Close request', open: 'Reopen' };
+
+/** Status, triage result and the FL8 buttons the caller may press (from nextStates, never hard-coded). */
+function HelpPanel({ post: p }: { post: PostDetail }) {
+  const h = p.help!;
+  const qc = useQueryClient();
+  const [triaging, setTriaging] = useState(false);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['chapters'] });
+  const move = useMutation({ mutationFn: (to: string) => api.transition('help', p.id, to), onSuccess: refresh });
+  const targets = [...new Set(h.myActors.flatMap((a) => nextStates(HELP_FLOW, h.status, a)))];
+  // The people who may triage may also re-assign while it is triaged.
+  const canReassign = h.status === 'triaged' && h.myActors.some((a) => canTransition(HELP_FLOW, 'open', 'triaged', a));
+  return (
+    <section className="card space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="flex items-center gap-2 font-semibold text-ink"><Icon d={ICONS.hand} className="h-4 w-4 text-brand-700" />Help request</h2>
+        <StatusBadge status={h.status} />
+        {h.problemType && <span className="chip">{PROBLEM_TYPE_LABELS[h.problemType]}</span>}
+      </div>
+      <p className="text-sm text-muted">
+        {h.status === 'open' && 'Waiting for the chapter team to understand what is really in the way.'}
+        {h.status === 'triaged' && h.assignee && <>Taken on by <strong className="text-ink">{h.assignee.name}</strong>{h.triagedAt ? ` (${timeAgo(h.triagedAt)})` : ''}.</>}
+        {h.status === 'resolved' && 'Resolved. The author can reopen it if the problem comes back.'}
+        {h.status === 'closed' && 'Closed.'}
+      </p>
+      {(targets.length > 0 || canReassign) && (
+        <div className="flex flex-wrap gap-2">
+          {targets.map((to) => (
+            <button
+              key={to}
+              className={to === 'triaged' || to === 'resolved' ? 'btn-primary btn-sm' : 'btn-subtle btn-sm'}
+              disabled={move.isPending}
+              onClick={() => (to === 'triaged' ? setTriaging(true) : move.mutate(to))}
+            >
+              {HELP_ACTION_LABEL[to] ?? stateLabel(to)}
+            </button>
+          ))}
+          {canReassign && <button className="btn-subtle btn-sm" onClick={() => setTriaging(true)}>Re-assign</button>}
+        </div>
+      )}
+      <ErrorNote error={move.error} />
+      {triaging && <TriageForm post={p} onDone={() => { setTriaging(false); refresh(); }} onCancel={() => setTriaging(false)} />}
+    </section>
+  );
+}
+
+function TriageForm({ post: p, onDone, onCancel }: { post: PostDetail; onDone: () => void; onCancel: () => void }) {
+  const qc = useQueryClient();
+  const chapter = useQuery({ queryKey: ['chapters', 'one', p.chapter.slug, 'team'], queryFn: () => api.chapter(p.chapter.slug).then((r) => r.chapter) });
+  const leads = (chapter.data?.team ?? []).filter((m) => m.role === 'lead' || m.role === 'co_lead');
+  const [problemType, setProblemType] = useState<ProblemType>(p.help?.problemType ?? 'job_search');
+  const [assigneeId, setAssigneeId] = useState(p.help?.assignee?.userId ?? '');
+  const [note, setNote] = useState('');
+  const save = useMutation({
+    mutationFn: () => api.triageHelp(p.id, { problemType, assigneeId, note: note.trim() || null }),
+    onSuccess: ({ post }) => {
+      qc.setQueryData(['chapters', 'post', p.id], post);
+      onDone();
+    },
+  });
+  return (
+    <form className="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <div>
+        <label className="label" htmlFor="tri-problem">What is really in the way?</label>
+        <select id="tri-problem" className="input" value={problemType} onChange={(e) => setProblemType(e.target.value as ProblemType)}>
+          {PROBLEM_TYPES.map((t) => <option key={t} value={t}>{PROBLEM_TYPE_LABELS[t]}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="tri-assignee">Who takes it on</label>
+        <select id="tri-assignee" className="input" required value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
+          <option value="">Choose a lead or co-lead...</option>
+          {leads.map((m) => <option key={m.userId} value={m.userId}>{m.name} · {CHAPTER_ROLE_LABELS[m.role]}{m.focus ? ` (${m.focus})` : ''}</option>)}
+        </select>
+      </div>
+      <input className="input sm:col-span-2" placeholder="Note for the team (optional, kept in the history)" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className="flex gap-2 sm:col-span-2">
+        <button className="btn-primary btn-sm" disabled={save.isPending || !assigneeId}>Save triage</button>
+        <button type="button" className="btn-subtle btn-sm" onClick={onCancel}>Cancel</button>
+      </div>
+      <div className="sm:col-span-2"><ErrorNote error={save.error} /></div>
+    </form>
+  );
+}
+
+/** CH11: the chapter team's help desk: numbers, what is assigned to me, the queue, unanswered posts. */
+function HelpDesk({ slug }: { slug: string }) {
+  const [open, setOpen] = useState(true);
+  const q = useQuery({ queryKey: ['chapters', 'dashboard', slug], queryFn: () => api.chapterDashboard(slug).then((r) => r.dashboard) });
+  const d = q.data;
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-raised/40 p-4">
+      <div className="flex items-center gap-2">
+        <h3 className="flex items-center gap-2 font-semibold text-ink"><Icon d={ICONS.hand} className="h-4 w-4 text-brand-700" />Help desk</h3>
+        <span className="text-xs text-subtle">Chapter team and facilitators only</span>
+        <button className="btn-subtle btn-sm ml-auto" aria-expanded={open} onClick={() => setOpen((v) => !v)}>{open ? 'Hide' : 'Show'}</button>
+      </div>
+      {open && (q.isLoading ? <Loading count={1} /> : d ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatTile label="Waiting for triage" value={d.help.byStatus.open} icon={ICONS.inbox} index={0} />
+            <StatTile label="Being helped" value={d.help.byStatus.triaged} icon={ICONS.hand} index={1} />
+            <StatTile label="Resolved" value={d.help.byStatus.resolved} icon={ICONS.check} index={2} />
+            <StatTile label="New members (7 days)" value={d.newMembers7d} icon={ICONS.users} caption={`${d.memberCount} in total`} index={3} />
+          </div>
+          {d.help.byStatus.triaged > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-subtle">Being helped, by problem:</span>
+              {PROBLEM_TYPES.filter((t) => d.help.activeByProblem[t] > 0).map((t) => (
+                <span key={t} className="chip">{PROBLEM_TYPE_LABELS[t]} · {d.help.activeByProblem[t]}</span>
+              ))}
+            </div>
+          )}
+          <DeskList title="Assigned to you" posts={d.assignedToMe} empty={null} />
+          <DeskList title="Help requests to look at" posts={d.queue} empty="No open help requests. Nice work." />
+          <DeskList title="Posts nobody has answered yet" posts={d.unanswered} empty={null} />
+        </>
+      ) : <ErrorNote error={q.error} />)}
+    </div>
+  );
+}
+
+function DeskList({ title, posts, empty }: { title: string; posts: PostSummary[]; empty: string | null }) {
+  if (!posts.length && !empty) return null;
+  return (
+    <div>
+      <p className="overline mb-1.5">{title} {posts.length > 0 && `(${posts.length})`}</p>
+      {posts.length ? (
+        <ul className="card divide-y divide-line p-0">
+          {posts.map((p) => <PostRow key={p.id} post={p} />)}
+        </ul>
+      ) : (
+        <p className="text-sm text-subtle">{empty}</p>
+      )}
     </div>
   );
 }

@@ -194,6 +194,7 @@ export async function getChapterDetail(env: Env, slugOrId: string, user: Session
       canRead: canReadForum,
       canPost: canReadForum && row.status === 'active',
       canModerate: canManage,
+      isTeam: canReview || myRole === 'lead' || myRole === 'co_lead' || myRole === 'panel',
     },
     proposal:
       canReview || isAuthor

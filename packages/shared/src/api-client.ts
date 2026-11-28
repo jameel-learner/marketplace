@@ -48,6 +48,7 @@ import type {
   Principles,
 } from './modules/chapters';
 import type {
+  ChapterDashboard,
   ModerationAction,
   NewPostInput,
   NewReplyInput,
@@ -56,6 +57,7 @@ import type {
   PostPage,
   ReportInput,
   ReportedItem,
+  TriageInput,
 } from './modules/forum';
 
 export class ApiError extends Error {
@@ -227,6 +229,9 @@ export function createApiClient(opts: ApiClientOptions) {
       request<{ post: PostDetail }>('POST', `/posts/${postId}${replyId ? `/replies/${replyId}` : ''}/report`, input),
     moderateContent: (postId: string, action: ModerationAction, replyId?: string) =>
       request<{ post: PostDetail }>('POST', `/posts/${postId}${replyId ? `/replies/${replyId}` : ''}/moderate`, { action }),
+    // Help requests (CH8, FL8; other FL8 moves use transition('help', id, to)) and the lead dashboard (CH11).
+    triageHelp: (postId: string, input: TriageInput) => request<{ post: PostDetail }>('POST', `/posts/${postId}/triage`, input),
+    chapterDashboard: (slug: string) => request<{ dashboard: ChapterDashboard }>('GET', `/chapters/${slug}/dashboard`),
   };
 }
 

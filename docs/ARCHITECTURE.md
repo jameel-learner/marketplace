@@ -201,12 +201,15 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | POST | `/posts/:id/replies` | as posting; `serviceId` must be a published service; cap 60 a day | CH6 CH9 |
 | POST | `/posts/:id/report`, `/posts/:id/replies/:replyId/report` | reader, not the author (reason, note; once per person; cap 30 a day) | CH13 |
 | POST | `/posts/:id/moderate`, `/posts/:id/replies/:replyId/moderate` | lead, co-lead or facilitator (`hide`, `restore`, `dismiss`) | CH13 |
+| POST | `/posts/:id/triage` | FL8 `open -> triaged` actors (panel, lead, facilitator): `problemType`, `assigneeId` (a lead or co-lead), `note`; re-assigns while triaged | CH8 FL8 |
+| POST | `/flows/help/:id/transition` | per FL8 (`resolved`, `closed`, reopen); `triaged` refused with 422 `use_triage` | CH8 FL8 |
+| GET | `/chapters/:slug/dashboard` | chapter team (lead, co-lead, panel) or facilitator: help desk counts and queues | CH11 |
 | POST | `/flows/chapter/:id/transition` | per FL6 (approval makes the proposer the lead) | FL6 CH4 |
 
 Errors are always `{ "error": { "code", "message" } }`. The codes are `unauthenticated` 401, `forbidden` 403,
 `not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` / `not_placeable` /
 `not_live` / `closed` / `limit` / `slug_taken` / `principles_required` / `not_member` / `lead_cannot_leave` / `chapter_inactive` /
-`post_hidden` / `own_content` 409, `members_only` 403, `too_soon` / `rate_limited` 429
+`post_hidden` / `own_content` / `not_help` 409, `members_only` 403, `use_triage` 422, `too_soon` / `rate_limited` 429
 and `email_unconfigured` 503.
 
 ## 7. Web routes (apps/web/src/router.tsx)
@@ -226,8 +229,8 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 | `/donor` | Details and profile, Offerings, Company listings, co-design thread, services to approve, batches and projects I run | P2 P3 P4 P5 P8 P14 P15 |
 | `/facilitate` | Overview (flow strip, KPIs, FL1–FL5 pipelines), donor offers and builder, services, match recipients, enrollments, batches and projects (finalize queue, timelines), outcomes | A1–A3 A6–A9 A11 A14 A17 A19 |
 | `/chapters` | Chapters directory grouped by industry, my chapters, propose a chapter, facilitator review queue (v3 module) | CH1 CH2 CH4 FL6 |
-| `/chapters/:slug` | Chapter page: about, forum (feed, kind filter, new post, reports queue for moderators), who to go to, lead contact, services, chapters inside, join / leave, members and roles, contact settings; `?welcome=1` after onboarding | CH1 CH2 CH3 CH6 CH10 CH13 FL6 |
-| `/chapters/:slug/posts/:id` | Post with replies, reply with a suggested service and one-click apply, report, hide / restore / dismiss | CH6 CH7 CH9 CH13 |
+| `/chapters/:slug` | Chapter page: about, forum (feed, kind filter, new post, help desk for the chapter team, reports queue for moderators), who to go to, lead contact, services, chapters inside, join / leave, members and roles, contact settings; `?welcome=1` after onboarding | CH1 CH2 CH3 CH6 CH10 CH11 CH13 FL6 |
+| `/chapters/:slug/posts/:id` | Post with replies, reply with a suggested service and one-click apply, report, hide / restore / dismiss; for help requests: status, triage form, FL8 buttons from `nextStates()` | CH6 CH7 CH8 CH9 CH13 FL8 |
 | `/journey`, `/provider`, `/admin` | Redirect to `/recipient`, `/donor`, `/facilitate` | — |
 
 Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline), `components/MarketplaceFlow.tsx`
@@ -247,7 +250,7 @@ Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline
 Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `Stack` comes from
 `expo-router/stack`, tabs from `expo-router/native-tabs` (native) and `expo-router/ui` (web).
 
-## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql)
+## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql)
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
@@ -270,11 +273,11 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | chapter_members (v3) | Membership and chapter roles (CH2, CH3); never in `user_roles` | role (lead, co_lead, panel, member), focus, status (active, left) |
 | chapter_services (v3) | Services listed in chapters (CH10) | chapter_id, service_id |
 | principles, principle_acceptances (v3) | CH5; version 1 is a draft inserted by 0003 | version, body; user_id, version, accepted_at |
-| posts (v3) | CH6, CH7; moderation is `hidden_at`, never a status (ADR-022) | chapter_id, author_id, kind, title, body, anonymous, reply_count (visible), last_activity_at, hidden_at, hidden_by |
+| posts (v3) | CH6, CH7, CH8; moderation is `hidden_at`, never a status (ADR-022); `status` is FL8 on `help` posts only (ADR-023) | chapter_id, author_id, kind, title, body, anonymous, reply_count (visible), last_activity_at, hidden_at, hidden_by, status, problem_type, assignee_id, triaged_by, triaged_at |
 | post_replies (v3) | CH6, CH9 | post_id, author_id, body, anonymous, service_id, helpful_at (RC1, later), hidden_at |
 | content_reports (v3) | CH13, reusable by T4; open while `resolution` is NULL | entity_type, entity_id, chapter_id, reporter_id, reason, note, resolution (actioned, dismissed); unique per reporter and item |
 
-Schema changes go in a **new** numbered migration (`0005_…sql` next). Never edit an applied migration, and from 0003
+Schema changes go in a **new** numbered migration (`0006_…sql` next). Never edit an applied migration, and from 0003
 on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)

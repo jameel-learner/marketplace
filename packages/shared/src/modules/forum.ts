@@ -1,10 +1,12 @@
 /**
  * Chapter forum (part of the chapters module): posts, replies, anonymity, suggested services
- * and reports. Design and limits: ADR-022; anonymity rules: ADR-020.
+ * and reports. Design and limits: ADR-022; anonymity rules: ADR-020. Help requests (`help` posts)
+ * follow FL8 with triage and a lead dashboard (ADR-023).
  *
- * @feature CH6 CH7 CH9 CH13
+ * @feature CH6 CH7 CH8 CH9 CH11 CH13
  */
 import { z } from 'zod';
+import type { Actor, HelpStatus } from '../flows';
 import type { ServiceSummary } from '../types';
 import type { ChapterRole } from './chapters';
 
@@ -25,6 +27,26 @@ export const POST_KIND_HINTS: Record<PostKind, string> = {
   story: 'Share a win or a lesson, so others can learn from it.',
   promotion: 'Offering a paid course or service? State the price honestly. Limited to one a week.',
 };
+
+/** CH8: what triage finds is really holding the person back. */
+export const PROBLEM_TYPES = ['motivation', 'job_search', 'skill_gap', 'outdated_skills', 'other'] as const;
+export type ProblemType = (typeof PROBLEM_TYPES)[number];
+export const PROBLEM_TYPE_LABELS: Record<ProblemType, string> = {
+  motivation: 'Motivation and confidence',
+  job_search: 'Job-search approach',
+  skill_gap: 'Skill gap',
+  outdated_skills: 'Outdated skills',
+  other: 'Something else',
+};
+
+/** CH8 / FL8 `open -> triaged` (or a re-assignment while triaged): POST /posts/:id/triage. */
+export const TriageSchema = z.object({
+  problemType: z.enum(PROBLEM_TYPES),
+  /** A lead or co-lead of the chapter. */
+  assigneeId: z.string().min(1).max(64),
+  note: z.string().trim().max(500).nullable().default(null),
+});
+export type TriageInput = z.input<typeof TriageSchema>;
 
 /** CH13 report reasons. */
 export const REPORT_REASONS = ['spam', 'exploitation', 'harassment', 'privacy', 'other'] as const;
@@ -126,6 +148,16 @@ interface Moderation {
   reportedByMe: boolean;
 }
 
+/** FL8 details of a help request (null on other kinds). */
+export interface HelpInfo {
+  status: HelpStatus;
+  problemType: ProblemType | null;
+  assignee: { userId: string; name: string } | null;
+  triagedAt: string | null;
+  /** FL8 actors the caller is for this request; the UI asks nextStates() with them. */
+  myActors: Actor[];
+}
+
 export interface PostSummary extends Moderation {
   id: string;
   chapter: { id: string; slug: string; name: string };
@@ -138,6 +170,7 @@ export interface PostSummary extends Moderation {
   replyCount: number;
   lastActivityAt: string;
   createdAt: string;
+  help: HelpInfo | null;
 }
 
 export interface ForumReply extends Moderation {
@@ -178,4 +211,21 @@ export interface ReportedItem {
   notes: string[];
   reportCount: number;
   firstReportedAt: string;
+}
+
+/** CH11: GET /chapters/:slug/dashboard, for the chapter team (lead, co-leads, panel) and facilitators. */
+export interface ChapterDashboard {
+  memberCount: number;
+  newMembers7d: number;
+  help: {
+    byStatus: Record<HelpStatus, number>;
+    /** Open and triaged requests by problem type; `untriaged` = still open. */
+    activeByProblem: Record<ProblemType | 'untriaged', number>;
+  };
+  /** Open and triaged help requests, oldest first (max 50). */
+  queue: PostSummary[];
+  /** Triaged requests assigned to the caller. */
+  assignedToMe: PostSummary[];
+  /** Visible posts with no reply yet, oldest first (max 10). */
+  unanswered: PostSummary[];
 }

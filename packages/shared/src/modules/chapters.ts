@@ -134,6 +134,8 @@ export interface ChapterDetail extends ChapterSummary {
     canRead: boolean;
     canPost: boolean;
     canModerate: boolean;
+    /** Lead, co-lead, panel or facilitator: sees the help desk and dashboard (CH8, CH11). */
+    isTeam: boolean;
     /** Open reports waiting for the chapter's moderators; null for everyone else. */
     openReports: number | null;
   };

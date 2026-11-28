@@ -1,7 +1,7 @@
 /**
  * Lifecycle state machines: the ONE implementation of every flow in Bridge.
  *
- * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL6).
+ * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL6, FL8).
  * The transition tables there and the tables here must match: `pnpm check:trace`
  * fails the build when they drift. Change both in the same commit.
  *
@@ -10,12 +10,13 @@
  *
  * Actor codes are internal: provider = Donor, seeker = Recipient, admin = Facilitator
  * in the UI (ROLE_LABELS, ADR-015). v3 adds entity-relative actors (ADR-019), worked out
- * per entity by the API: author = created it; lead = lead or co-lead of its chapter.
+ * per entity by the API: author = created it; lead = lead or co-lead of its chapter;
+ * panel = a member of its chapter's triage panel.
  *
- * @feature FL1 FL2 FL3 FL4 FL5 FL6
+ * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL8
  */
 
-export type Actor = 'provider' | 'seeker' | 'admin' | 'author' | 'lead';
+export type Actor = 'provider' | 'seeker' | 'admin' | 'author' | 'lead' | 'panel';
 
 export interface Transition<S extends string> {
   from: S;
@@ -152,6 +153,27 @@ export const CHAPTER_FLOW = {
   ],
 } as const satisfies Flow<string>;
 
+/**
+ * FL8: a help request (v3, CH8): a forum post of kind `help`. The triage panel (or a lead)
+ * tags the problem and assigns a lead or co-lead; the move to `triaged` carries that data, so
+ * it goes through POST /api/posts/:id/triage rather than the generic transition endpoint.
+ * The author resolves it (and may reopen); author, leads and facilitators may close it.
+ */
+export const HELP_FLOW = {
+  id: 'help',
+  featureId: 'FL8',
+  initial: 'open',
+  states: ['open', 'triaged', 'resolved', 'closed'],
+  transitions: [
+    { from: 'open', to: 'triaged', actors: ['lead', 'panel', 'admin'] },
+    { from: 'open', to: 'resolved', actors: ['author'] },
+    { from: 'open', to: 'closed', actors: ['author', 'lead', 'admin'] },
+    { from: 'triaged', to: 'resolved', actors: ['author', 'lead'] },
+    { from: 'triaged', to: 'closed', actors: ['author', 'lead', 'admin'] },
+    { from: 'resolved', to: 'open', actors: ['author'] },
+  ],
+} as const satisfies Flow<string>;
+
 export const FLOWS = {
   offer: OFFER_FLOW,
   service: SERVICE_FLOW,
@@ -159,6 +181,7 @@ export const FLOWS = {
   outcome: OUTCOME_FLOW,
   delivery: DELIVERY_FLOW,
   chapter: CHAPTER_FLOW,
+  help: HELP_FLOW,
 } as const;
 
 export type FlowId = keyof typeof FLOWS;
@@ -168,6 +191,7 @@ export type EnrollmentStatus = (typeof ENROLLMENT_FLOW.states)[number];
 export type OutcomeStatus = (typeof OUTCOME_FLOW.states)[number];
 export type DeliveryStatus = (typeof DELIVERY_FLOW.states)[number];
 export type ChapterStatus = (typeof CHAPTER_FLOW.states)[number];
+export type HelpStatus = (typeof HELP_FLOW.states)[number];
 
 /** True when `actor` may move an entity of this flow from `from` to `to`. */
 export function canTransition(

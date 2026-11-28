@@ -233,10 +233,10 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 | CH5 | Core principles | Versioned principles text (economic upliftment, no exploitation, honest selling). Accepted on first chapter join and by leads before approval; re-accepted when the version changes; every acceptance is logged. Version 1 is a draft for the group to agree. | V3 | Built |
 | CH6 | Chapter forum | Reddit-style feed per chapter, for members and the chapter's facilitators (ADR-022). Post kinds: discussion, help request, referral request, story, promotion (labelled, one per person per chapter every 7 days). Replies; ordered by latest activity; cursor-paged (20 a page). Daily caps: 10 posts, 60 replies. A paused chapter is read-only. Supersedes CM2. Web; mobile in CH14. | V3 | Built |
 | CH7 | Anonymous posting | A checkbox on each post and reply. Other members see "Anonymous member"; the author, the chapter's leads and panel, and facilitators see who it is (ADR-020). | V3 | Built |
-| CH8 | Help requests and triage | A help-request post goes to the chapter's triage panel, which tags the problem (motivation, job-search approach, skill gap, outdated skills, other) and assigns a lead or co-lead (FL8). Resolved by the author or the lead. | V3 | Planned |
+| CH8 | Help requests and triage | A help-request post enters FL8 as `open`. The chapter's triage panel (or a lead, or a facilitator) tags the problem (motivation, job-search approach, skill gap, outdated skills, other) and assigns a lead or co-lead, and may re-assign later. The author resolves it and can reopen; author, leads and facilitators close it (ADR-023). | V3 | Built |
 | CH9 | Suggest a service in a reply | A reply can attach a published service (training, mentoring, job, gig). The reader sees their own status on it and applies with one click (FL3 `applied`, recipients only). Paid offerings show their cost (P14). | V3 | Built |
 | CH10 | Services in chapters | A service can be listed in several chapters. Facilitators tag chapters in the service builder; the catalogue filters by chapter. Built so far: chapter pages list their published services (sample data tags them). | V3 | Partial |
-| CH11 | Lead dashboard and weekly digest | For leads: new members, open help requests by problem type, unanswered posts, referral requests needing a connector. A weekly email digest (Cron Trigger) once email works (N1). | V3 | Planned |
+| CH11 | Lead dashboard and weekly digest | For the chapter team (leads, co-leads, panel) and facilitators: a help desk with help requests by status and problem type, requests assigned to me, the triage queue, unanswered posts and new members. Built: the help desk on the chapter page. Not yet: referral requests needing a connector (with RF4) and the weekly email digest (Cron Trigger, once N1 email works). | V3 | Partial |
 | CH12 | Job-search playbook | Step-by-step guidance per chapter (get a referral first, prepare for the role, interview), editable by leads and linked from help requests. | V3 later | Planned |
 | CH13 | Chapter moderation | Report a post or reply (reason and note, once per person). Leads, co-leads and facilitators see a reports queue and hide, restore or dismiss; hidden items stay visible to moderators and their author (ADR-022). Built: report, queue, hide / restore / dismiss. Not yet: facilitators suspending users (A16). | V3 | Partial |
 | CH14 | Chapters on mobile | Chapter feed, post, help request and referral request on the mobile app. | V3 | Planned |
@@ -262,7 +262,7 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 
 ---
 
-## Flows (FL1–FL6)
+## Flows (FL1–FL6, FL8)
 
 The single implementation is `packages/shared/src/flows.ts`. The API refuses any move not listed here, for any actor
 not listed here (`POST /api/flows/:flow/:id/transition`). Both UIs show only the buttons `nextStates()` returns.
@@ -356,9 +356,26 @@ all-industry grant for cross-industry chapters).
 | active | archived | admin |
 | paused | archived | admin |
 
+### FL8 Help request: a `help` post, triaged by the chapter team (v3)
+
+Initial state: `open`, when a member posts a help request (CH8). The move to `triaged` carries a problem type and a
+lead or co-lead to take it on, so it uses `POST /api/posts/:id/triage`; every other move uses the generic transition
+endpoint (ADR-023). Actors: `author` = who posted it, `lead` = a lead or co-lead of the chapter, `panel` = its triage
+panel, `admin` = a facilitator of the chapter.
+
+<!-- flow:help -->
+| From | To | Actors |
+| --- | --- | --- |
+| open | triaged | lead, panel, admin |
+| open | resolved | author |
+| open | closed | author, lead, admin |
+| triaged | resolved | author, lead |
+| triaged | closed | author, lead, admin |
+| resolved | open | author |
+
 ### Planned flows (version 3, ADR-019)
 
-FL7 and FL8 are designs, not yet in `flows.ts`. Each gets its `<!-- flow:… -->` marker when it is added to code, and from
+FL7 is a design, not yet in `flows.ts`. Each gets its `<!-- flow:… -->` marker when it is added to code, and from
 then on `check:trace` holds it to `flows.ts`. New actors, worked out per entity: `author`, `lead` (lead or co-lead of
 the entity's chapter), `panel` (its triage panel), `referrer` (a member the request was routed to, or who took it on).
 
@@ -366,7 +383,7 @@ the entity's chapter), `panel` (its triage panel), `referrer` (a member the requ
 | --- | --- | --- | --- | --- |
 | FL6 | Chapter | A proposed chapter, approved by a facilitator, then active, paused or archived. Now in `flows.ts`: see the table above. | V3 | Built |
 | FL7 | Referral request | From open request to hired or closed. | V3 | Planned |
-| FL8 | Help request | A help-request post from open to resolved. | V3 | Planned |
+| FL8 | Help request | A help-request post from open to resolved. Now in `flows.ts`: see the table above. | V3 | Built |
 
 **FL7 Referral request.** Initial state: `open`.
 
@@ -381,17 +398,6 @@ the entity's chapter), `panel` (its triage panel), `referrer` (a member the requ
 | referred | not_selected | author, referrer |
 | interviewing | hired | author |
 | interviewing | not_selected | author, referrer |
-
-**FL8 Help request.** Initial state: `open`.
-
-| From | To | Actors |
-| --- | --- | --- |
-| open | triaged | lead, panel |
-| open | resolved | author |
-| open | closed | author, lead |
-| triaged | resolved | author, lead |
-| triaged | closed | author, lead |
-| resolved | open | author |
 
 ---
 
@@ -412,6 +418,8 @@ are Muslim names.
 - `apps/api/seed/seed-5-forum.sql` (v3): 9 forum posts in the AI, Java and Embedded chapters (one anonymous help
   request, referral requests, a story, honest and dishonest promotions), 8 replies, 6 of them suggesting a service,
   and 2 open reports on the "guaranteed placement" post. Additive (`db:seed5:remote`).
+- `apps/api/seed/seed-6-help.sql` (v3): help requests in every FL8 state: the AI chapter has two open, one triaged to
+  a co-lead and one resolved; the Java help request is triaged to its lead. Additive (`db:seed6:remote`).
 
 | What | Count |
 | --- | --- |
@@ -457,6 +465,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | Version 3 build, part 3, help requests (ADR-023): FL8 in code with the new `panel` actor, CH8 Built (triage with problem type and assignee, resolve, reopen, close), CH11 Partial (help desk for the chapter team; digest and connector queue later). Sample pack 6. |
 | 2026-11-28 | Version 3 build, part 2, the chapter forum (ADR-022): CH6, CH7 and CH9 Built, CH13 Partial (suspending users still to come). The forum is members-only; anonymous authors are visible to the chapter team and facilitators; promotions are limited to one a week. Sample pack 5. |
 | 2026-11-28 | Version 3 build, part 1: PL1 Built (build stamp; v2 verified on a v3 database), PL2 Partial (registry, `/api/meta`, web nav), CH1–CH5 Built, CH10 Partial, FL6 in code with the new `author` and `lead` actors. CH3 refined from the meeting summary: lead contact always visible to members. Sample pack 4. |
 | 2026-11-28 | Version 3 planning (chapters discussion; ADR-016 to ADR-021): added principle 6, chapter roles, PL1–PL2 (version branches on one Worker, module registry), CH1–CH14 (chapters, forum, anonymous posts, help triage, leads), RF1–RF6 (referrals), RC1–RC3 (recognition), planned flows FL6–FL8. CM2 dropped, superseded by CH6. v2 kept as branch `version2_donor_recipient` / tag `v2.0-donor-recipient`. |
