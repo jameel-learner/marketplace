@@ -13,8 +13,7 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** the owner re-sets the production `OPENROUTER_API_KEY` secret (it holds one stray character; see Session 21),
-then check a live written answer (`source: "ai"`). Then H5 owner screen, H7 when real users arrive. Mobile (V3.7)
+**Next task:** H5 owner screen for Help usage, H7 when real users arrive. Help is live with AI answers (Session 21). Mobile (V3.7)
 is on hold (owner, 2026-11-28). GitHub pushes go over SSH. Before real users: turn demo login off (DEPLOYMENT.md B7a). Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
 **Live:** production runs v3 (`version3_chapters` at `7b9b9ea`, released 2026-11-28) with migrations 0001–0011 and
@@ -646,7 +645,9 @@ Technical:
 - **Verified locally with the key:** semantic search plus gpt-4o-mini answered "Can a chapter lead pause a member who
   keeps posting spam?" from CH13 with a citation; `pnpm smoke assistant` 34/34 with AI on; `pnpm verify` green. An
   orphaned wrangler from the earlier session held port 8787 with the old settings; stopped it.
-- **Not verified:** a live written answer (waits for the secret). Final Worker version `0ab43c2b-caba-4c14-bb3c-c1637d425739`.
+- **Then:** the owner re-set the secret by piping it from `.dev.vars` (`pnpm.cmd`, since PowerShell blocks `pnpm.ps1`).
+  **Verified live:** "How does a facilitator approve a new chapter proposal?" answered with `source: "ai"`, citing CH4 and
+  the chapter workflow; the same question again came from the cache; no errors in `wrangler tail`. Final Worker version `0ab43c2b-caba-4c14-bb3c-c1637d425739`.
 
 ### 2026-11-28: Session 20 (Help assistant built)
 
