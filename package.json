@@ -11,11 +11,12 @@
     "dev:api": "pnpm --filter @bridge/api dev",
     "dev:mobile": "pnpm --filter @bridge/mobile start",
     "db:reset:local": "pnpm --filter @bridge/api db:reset:local",
-    "build": "pnpm --filter @bridge/web build",
-    "deploy": "pnpm --filter @bridge/web build && pnpm --filter @bridge/api deploy",
+    "build": "node scripts/build-help.mjs && pnpm --filter @bridge/web build",
+    "deploy": "node scripts/build-help.mjs && pnpm --filter @bridge/web build && pnpm --filter @bridge/api deploy",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "check:trace": "node scripts/check-traceability.mjs",
+    "check:trace": "node scripts/check-traceability.mjs && node scripts/build-help.mjs --check",
+    "help:build": "node scripts/build-help.mjs",
     "smoke": "node scripts/smoke/run-all.mjs",
     "verify": "pnpm typecheck && pnpm test && pnpm check:trace"
   }

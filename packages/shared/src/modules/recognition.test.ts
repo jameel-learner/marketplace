@@ -27,6 +27,8 @@ describe('modules (PL2)', () => {
   it('recognition needs chapters, and every v3 module is registered', () => {
     expect(parseModules('recognition')).toEqual([]);
     expect(parseModules('chapters,referrals,recognition')).toEqual(['chapters', 'referrals', 'recognition']);
-    expect(MODULE_REGISTRY.map((m) => m.id)).toEqual(['chapters', 'referrals', 'recognition']);
+    expect(MODULE_REGISTRY.map((m) => m.id)).toEqual(['chapters', 'referrals', 'recognition', 'help']);
+    // Help depends on nothing: it explains whatever is switched on.
+    expect(parseModules('help')).toEqual(['help']);
   });
 });

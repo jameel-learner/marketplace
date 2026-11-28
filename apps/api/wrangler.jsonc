@@ -33,7 +33,9 @@
     // TEMPORARY (T6): sample accounts sign in with one click, no code. Set to "off" once real email is set up.
     "DEMO_LOGIN": "on",
     // v3 modules switched on (ADR-017). "" = behave exactly like v2. See packages/shared/src/modules.
-    "MODULES": "chapters,referrals,recognition",
+    "MODULES": "chapters,referrals,recognition,help",
+    // HL5 (ADR-030): free-text Help answers per day for everyone together (OPENROUTER_API_KEY is a secret).
+    "HELP_DAILY_LIMIT": "300",
     // CH11: links in emails, and (testing only) digests for sample accounts too.
     "APP_URL": "https://bridge.jameel-outskill.workers.dev",
     "DIGEST_SAMPLES": "off"

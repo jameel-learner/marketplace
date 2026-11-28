@@ -29,6 +29,12 @@ export interface Env {
   APP_URL?: string;
   /** CH11 (testing only): "on" also sends digests to sample accounts (they go to DEMO_INBOX). */
   DIGEST_SAMPLES?: string;
+  /** HL5 (ADR-030): OpenRouter key (secret); without it Help answers with keyword search. */
+  OPENROUTER_API_KEY?: string;
+  /** Global free-text answers per day (default 300). */
+  HELP_DAILY_LIMIT?: string;
+  HELP_MODEL?: string;
+  HELP_EMBED_MODEL?: string;
 }
 
 export interface RoleGrant {

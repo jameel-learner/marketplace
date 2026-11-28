@@ -41,5 +41,8 @@ and commit are live; `GET /api/meta` lists the modules that are on.
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): phases, progress, where to resume.
 - [DECISIONS.md](docs/DECISIONS.md): why.
 
+Help: the **Help** button on every page explains every feature and workflow, generated from `docs/FEATURES.md` by
+`pnpm help:build` (run by `pnpm build` and `pnpm deploy`; `pnpm verify` fails if it is stale).
+
 `pnpm verify` runs typecheck, tests and the docs↔code traceability check. With `pnpm dev` running, `pnpm smoke` runs
 the v3 API smoke suites against the local database (it reloads the sample data).

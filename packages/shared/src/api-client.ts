@@ -61,6 +61,7 @@ import type {
 } from './modules/referrals';
 import type { ChapterPlaybook, PlaybookInput } from './modules/playbook';
 import type { DigestSettings } from './modules/digest';
+import type { HelpAnswer, HelpIndex, ShowcaseItem, ShowcaseKind } from './modules/help';
 import type {
   ChapterDashboard,
   ForumSuspension,
@@ -244,6 +245,10 @@ export function createApiClient(opts: ApiClientOptions) {
     createPost: (slug: string, input: NewPostInput) =>
       request<{ post: PostDetail }>('POST', `/chapters/${slug}/posts`, input),
     chapterReports: (slug: string) => request<{ reports: ReportedItem[] }>('GET', `/chapters/${slug}/reports`),
+    // Help assistant (HL1-HL5; ADR-030). Open to everyone, signed in or not.
+    helpIndex: () => request<HelpIndex>('GET', '/help/index'),
+    helpShowcase: (kind: ShowcaseKind) => request<{ items: ShowcaseItem[] }>('GET', `/help/showcase/${kind}`),
+    helpAsk: (question: string) => request<HelpAnswer>('POST', '/help/ask', { question }),
     // CH11 weekly lead digest (ADR-029).
     digestSettings: () => request<{ settings: DigestSettings }>('GET', '/chapters/digest'),
     setDigest: (enabled: boolean) => request<{ settings: DigestSettings }>('PUT', '/chapters/digest', { enabled }),

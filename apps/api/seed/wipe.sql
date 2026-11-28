@@ -1,7 +1,7 @@
 -- Deletes ALL rows (children first) so the seed files can be reloaded.
 -- Used by db:reseed:remote. Never run against a database with real users.
 -- Run only from the newest branch (ADR-016): v3 tables go first because D1 enforces foreign keys.
-DELETE FROM digest_log; DELETE FROM digest_prefs; DELETE FROM chapter_playbooks; DELETE FROM chapter_suspensions; DELETE FROM recognition_prompts; DELETE FROM points_ledger;
+DELETE FROM help_answers; DELETE FROM help_usage; DELETE FROM digest_log; DELETE FROM digest_prefs; DELETE FROM chapter_playbooks; DELETE FROM chapter_suspensions; DELETE FROM recognition_prompts; DELETE FROM points_ledger;
 DELETE FROM referral_invites; DELETE FROM referral_routes; DELETE FROM referral_requests;
 DELETE FROM user_workplaces; DELETE FROM companies;
 DELETE FROM content_reports; DELETE FROM post_replies; DELETE FROM posts;

@@ -266,6 +266,14 @@ select.input option {
 .animate-pop {
   animation: pop-in 0.18s ease-out both;
 }
+/* Help drawer (HL1): slides in from the right. */
+@keyframes slide-left {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.animate-slide-left {
+  animation: slide-left 0.2s ease-out both;
+}
 .grow-x {
   transform-origin: left;
   animation: bar-grow 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;

@@ -210,6 +210,10 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/chapters/:slug/posts?kind&cursor&limit` | member or the chapter's facilitator (`403 members_only` otherwise); 20 a page, max 50; `nextCursor` | CH6 CH7 |
 | POST | `/chapters/:slug/posts` | member or facilitator; chapter active; principles current; caps: 10 posts a day, 1 promotion a week per chapter | CH6 CH7 |
 | GET | `/chapters/:slug/reports` | lead, co-lead or facilitator (open reports grouped by item) | CH13 |
+| GET | `/help/index` | - (generated knowledge base; cached 5 minutes) | HL2 HL3 |
+| GET | `/help/showcase/:kind` | - (chapters, posts, help, services, referrals, playbook, recognition: sample accounts only; anonymous stays anonymous; no names on referrals) | HL4 |
+| GET | `/help/search?q` | - (keyword search) | HL5 |
+| POST | `/help/ask` | - (`question` 3–300 chars; cache, then limits: 20 a day signed in, 10 signed out, `HELP_DAILY_LIMIT` overall; keyword answer without a key) | HL5 HL6 |
 | GET / PUT | `/chapters/digest` | user (CH11 settings: `isLead`, `enabled`, `lastSentAt`, this week's `preview` / switch on or off) | CH11 |
 | POST | `/chapters/digest/test` | lead or co-lead (emails their digest now; one every 10 minutes) | CH11 |
 | GET | `/chapters/:slug/playbook` | - (anyone who can see the chapter; the default until the team writes one; `canEdit`) | CH12 |
@@ -285,6 +289,7 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 | `/chapters/:slug/playbook` | Job-search playbook: numbered steps with services, anchors `#step-<id>`; editor for the chapter team | CH12 |
 | `/referrals` | My workplace, ask for a referral, requests for me, my requests, needs a connector, invite links (v3 module) | RF1 RF2 RF3 RF4 RF5 FL7 |
 | `/referrals/invite/:token` | Invite preview; sign in (returns via `?next=`) and accept | RF4 |
+| any page (`?help=<topic>` or `?help=1`) | Help drawer on the right: Ask (journeys, guided questions, free text), Browse (tree down to each workflow step), topic pages with links and sample examples | HL1 HL3 HL4 HL5 |
 | `/recognition` | My points and recent entries, pay-it-forward prompt, top helpers of my chapters, public chapter ranking, month picker (v3 module) | RC1 RC2 RC3 |
 | `/services?chapter=` | Catalogue filtered by chapter (chapter select when the chapters module is on) | S5 CH10 |
 | `/services/:id` | Service page gains "Listed in chapters" with an editor for facilitators | S7 CH10 |
@@ -308,7 +313,7 @@ Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline
 Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `Stack` comes from
 `expo-router/stack`, tabs from `expo-router/native-tabs` (native) and `expo-router/ui` (web).
 
-## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql, 0008_chapter_suspensions.sql, 0009_playbooks.sql, 0010_digest.sql)
+## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql, 0008_chapter_suspensions.sql, 0009_playbooks.sql, 0010_digest.sql, 0011_help.sql)
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
@@ -338,6 +343,8 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | referral_requests (v3) | RF2, FL7 | requester_id, chapter_id, post_id, company_id, role_title, job_url, note, share_profile, status, referrer_id, outcome_id |
 | referral_routes (v3) | RF3, RF4 | (request_id, user_id) PK, reason (employee, lead, forwarded, invited, volunteer), forwarded_by, seen_at, response |
 | referral_invites (v3) | RF3, RF4 one-time links; only the token's SHA-256 is stored | token_hash UNIQUE, request_id, created_by, reason, expires_at, used_by |
+| help_answers (v3) | HL5 answer cache, keyed by normalised question and knowledge-base version | key PK, question, answer, topics JSON, hits |
+| help_usage (v3) | HL5, HL6 daily counts for limits and cost (no question text) | (day, who) PK, answers, cached, tokens_in, tokens_out |
 | digest_prefs (v3) | CH11 per-person choice (no row = on), last test send | user_id PK, weekly, test_sent_at |
 | digest_log (v3) | CH11 one row per person and week: makes the Monday runs idempotent | (user_id, week) PK, chapters, sent |
 | chapter_playbooks (v3) | CH12; one row per chapter that wrote its own (none = the default) | chapter_id PK, steps JSON `[{id, title, body, serviceId}]`, updated_by, updated_at |
@@ -346,7 +353,7 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | recognition_prompts (v3) | RC3 dismissed prompts | (user_id, kind, entity_id) PK, dismissed_at |
 | content_reports (v3) | CH13, reusable by T4; open while `resolution` is NULL | entity_type, entity_id, chapter_id, reporter_id, reason, note, resolution (actioned, dismissed); unique per reporter and item |
 
-Schema changes go in a **new** numbered migration (`0011_…sql` next). Never edit an applied migration, and from 0003
+Schema changes go in a **new** numbered migration (`0012_…sql` next). Never edit an applied migration, and from 0003
 on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)
@@ -431,7 +438,7 @@ runs show in the Worker's logs (`weekly digest {…}` lines).
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 310 checks) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 344 checks) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)
@@ -541,15 +548,16 @@ The built tables are in §9. Differences from the plan: posts use `hidden_at` fo
   chapter. Both use the chapters module's `/chapters/service-tags/:serviceId`, so the v2 builder API is unchanged
   and a v2 Worker never sees the tags (CH10).
 
-## 16. Help assistant (HL, ADR-030, ADR-031), planned
+## 16. Help assistant (HL, ADR-030, ADR-031)
 
 ```
 scripts/build-help.mjs                 FEATURES.md + flows.ts + modules + web routes -> topics tree
                                        (+ embeddings for changed topics when OPENROUTER_API_KEY is set)
-apps/api/src/generated/help-index.json topics, guided questions, compact vectors, version (committed)
-apps/api/src/modules/help/             GET /api/help/index, /api/help/topics/:id, /api/help/showcase/:kind,
-                                       POST /api/help/ask (cache -> embed -> top topics + samples -> gpt-4o-mini)
-apps/web/src/modules/help/             HelpDrawer (right drawer), Ask (guided + free text), Browse (tree to leaf)
+apps/api/src/generated/help-index.ts   topics, guided questions, journeys, version (committed, generated)
+apps/api/src/generated/help-vectors.ts int8 topic vectors for semantic search (committed, generated; empty without a key)
+apps/api/src/modules/help/             routes.ts (GET /api/help/index, /showcase/:kind, /search; POST /ask),
+                                       search.ts (keyword + semantic), showcase.ts (sample accounts only)
+apps/web/src/modules/help/             HelpDrawer.tsx: HelpProvider, HelpButton (header), drawer with Ask, Browse, topic pages
 migration 0011_help.sql                help_answers (cache), help_usage (daily counts)
 ```
 

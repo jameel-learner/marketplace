@@ -46,6 +46,13 @@ export const MODULE_REGISTRY = [
     dependsOn: ['chapters'],
     nav: [{ to: '/recognition', label: 'Recognition' }],
   },
+  {
+    id: 'help',
+    title: 'Help',
+    features: ['HL1', 'HL2', 'HL3', 'HL4', 'HL5'],
+    dependsOn: [],
+    nav: [],
+  },
 ] as const satisfies readonly ModuleDef[];
 
 export type ModuleId = (typeof MODULE_REGISTRY)[number]['id'];
@@ -75,5 +82,6 @@ export * from './chapters';
 export * from './forum';
 export * from './playbook';
 export * from './digest';
+export * from './help';
 export * from './referrals';
 export * from './recognition';

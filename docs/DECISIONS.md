@@ -468,6 +468,6 @@ needs for free; the AI is used only for open questions, and grounded so it canno
 read-only as examples (HL4) to everyone, through a Help endpoint that only returns rows owned by sample accounts
 (addresses in `SEED_EMAIL_DOMAINS`) and keeps the forum's anonymity rules.
 **Why.** Visitors understand the app fastest by seeing it in use, and the owner asked for the samples to stay.
-**Open question for the owner:** the samples also appear in the live app (catalogue, chapters) next to real data. When
-real users arrive, should sample items be hidden from the live lists and kept only for Help? That needs a `sample` mark
-on them and is a small change.
+**Owner decision (2026-11-28):** when real users arrive, sample data is kept **only inside Help**: hidden from the live
+lists (catalogue, chapters, forums, referrals, boards) by a switch, and still shown by the Help showcase. Built as task
+H7 when the owner is ready to invite real users (together with turning demo login off).

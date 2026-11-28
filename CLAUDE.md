@@ -15,6 +15,8 @@ Bridge is a two-sided marketplace (seekers ↔ volunteer providers, curated by c
 
 ## Rules
 - Tag code with `@feature <ID>` (file header or function). New behaviour needs a FEATURES.md ID first.
+- Help is generated from the docs: after changing FEATURES.md, flows.ts or ARCHITECTURE §7, run `pnpm help:build` and
+  commit `apps/api/src/generated/*` (`pnpm verify` fails otherwise). Never edit the generated files by hand.
 - Flows live ONLY in `packages/shared/src/flows.ts`. Change a flow: FEATURES.md table and flows.ts in the same change
   (see ARCHITECTURE.md §5). Never `UPDATE … SET status` outside `apps/api/src/lib/transitions.ts`.
 - UIs render actions from `nextStates()`; never hard-code which status buttons exist.

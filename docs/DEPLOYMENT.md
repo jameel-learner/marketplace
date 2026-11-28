@@ -93,7 +93,7 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 ### A-smoke. API smoke suites (v3, local only)
 
 With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
-(`scripts/smoke/`, 310 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
+(`scripts/smoke/`, 344 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
 the **local** database only. `pnpm smoke forum help` runs some; `SMOKE_PORT=8790 pnpm smoke` targets a Worker on
 another port (for example when `pnpm dev` is busy or stuck: `cd apps/api && npx wrangler dev --port 8790`). Details: `scripts/smoke/README.md`.
 
@@ -314,6 +314,13 @@ plan's session log; load only the new pack.
 migration, Worker version `830fdd9b-fc4e-4b87-86ee-20ba3b9b3398`.
 2026-11-28 `b931026` (CH12 playbook): bookmark `0000005f-00000000-00005131-c06ee24df6fb6174949900a5ace05c9b`, migration
 0009, `db:seed9:remote`, Worker version `1ddb3659-6bf2-4179-97f2-44970bffc902`.
+
+**Help assistant (HL, ADR-030).** The release with `0011_help.sql` adds the `help` module (`MODULES` lists it) and needs
+the `OPENROUTER_API_KEY` secret (set by the owner on 2026-11-28; without it Help answers with keyword search). Set a
+spending limit on the OpenRouter key; `HELP_DAILY_LIMIT` in `wrangler.jsonc` caps written answers per day for everyone.
+`pnpm deploy` runs `pnpm help:build` first: with the key in `apps/api/.dev.vars` it also embeds new or changed topics
+(fractions of a cent) for semantic search; commit the regenerated `apps/api/src/generated/*` before releasing, so the
+stamp is not `-dirty`.
 
 **Weekly digest (CH11).** The first release with `0010_digest.sql` also registers the Cron Trigger (Mondays 03:30–12:30
 UTC). Check it in the dashboard (Workers & Pages → `bridge` → Settings → Triggers). To see what a lead receives without

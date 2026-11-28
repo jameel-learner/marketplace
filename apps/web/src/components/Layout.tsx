@@ -2,7 +2,7 @@
  * App shell, Confluence-style: glass top bar, collapsible left "space" sidebar with a
  * page tree, page content with a transition on every route change.
  * Module pages (v3) appear in the navigation only when /api/meta lists the module.
- * @feature U1 U3 U4 U5 PL2
+ * @feature U1 U3 U4 U5 PL2 HL1
  */
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -11,6 +11,7 @@ import { LISTING_TYPES, OFFERING_TYPES, SERVICE_TYPE_LABELS, TRACKS } from '@bri
 import { api, useMe, useModule } from '../api';
 import { useTheme } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
+import { HelpButton, HelpDrawer, HelpProvider } from '../modules/help/HelpDrawer';
 import { ICONS, Icon, initials, typeHue } from './ui';
 
 /** Brand mark (public/logo-mark.svg: the logo card without its wordmark; the full logo is public/logo.svg). */
@@ -112,6 +113,7 @@ export function Layout() {
     `rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors ${isActive ? 'bg-brand-50 text-brand-800' : 'text-muted hover:bg-hover hover:text-ink'}`;
 
   return (
+    <HelpProvider>
     <div className="flex min-h-screen flex-col">
       <div className="sticky top-0 z-40 h-[3px] bg-gradient-to-r from-brand-700 via-[#0b8fb0] to-sun-400" aria-hidden="true" />
       <header className="sticky top-[3px] z-30 flex h-14 items-center gap-2 border-b border-line bg-card/80 px-3 backdrop-blur-md supports-[backdrop-filter]:bg-card/70">
@@ -137,7 +139,8 @@ export function Layout() {
           <span className="flex-1 text-left">Search Bridge…</span>
           <kbd className="rounded border border-line bg-card px-1.5 text-[10px] font-semibold">Ctrl K</kbd>
         </button>
-        <button onClick={toggle} className="btn-subtle ml-auto h-8 w-8 px-0 sm:ml-1" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
+        <span className="ml-auto sm:ml-1"><HelpButton /></span>
+        <button onClick={toggle} className="btn-subtle h-8 w-8 px-0 sm:ml-1" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`} title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
           <span key={theme} className="animate-pop"><Icon d={theme === 'dark' ? ICONS.sun : ICONS.moon} /></span>
         </button>
         {me ? (
@@ -167,6 +170,8 @@ export function Layout() {
         </main>
       </div>
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
+      <HelpDrawer />
     </div>
+    </HelpProvider>
   );
 }

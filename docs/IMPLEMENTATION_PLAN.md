@@ -13,8 +13,9 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** V3.H Help assistant (HL1–HL6, ADR-030 / ADR-031), task H1 first. Mobile (V3.7) is on hold until Help
-is done (owner, 2026-11-28). GitHub pushes go over SSH. Before real users: turn demo login off (DEPLOYMENT.md B7a). Run `pnpm smoke` (with
+**Next task:** release Help (migration 0011, deploy); once `OPENROUTER_API_KEY` is saved in `apps/api/.dev.vars`, run
+`pnpm help:build` to add topic vectors and commit them. Then H5 owner screen, H7 when real users arrive. Mobile (V3.7)
+is on hold (owner, 2026-11-28). GitHub pushes go over SSH. Before real users: turn demo login off (DEPLOYMENT.md B7a). Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
 **Live:** production runs v3 (`version3_chapters` at `e623ca3`, released 2026-11-28) with migrations 0001–0010 and
 sample packs 1–9; the weekly digest Cron Trigger is registered. Local is in sync (same migrations and sample data). Email sends through the Bridge Gmail. Demo login is still on (turn off before real users, B7a). Rollback and restore bookmark: DEPLOYMENT.md B13.
@@ -88,13 +89,14 @@ again on the same database without errors.
 - [ ] V3.7 Mobile chapters: feed, post, help and referral requests; tabs from `/api/meta`. Features: CH14 PL2
 - [x] V3.8 Weekly lead digest by Cron Trigger and email (ADR-029). Features: CH11 N1
 - [x] V3.9 Job-search playbook (ADR-027), suggested referrers (ADR-028). Features: CH12 RF6
-- [ ] V3.H Help assistant (owner, 2026-11-28; mobile on hold until done): ADR-030, ADR-031.
-  - [ ] H1 Knowledge base generator `scripts/build-help.mjs` from FEATURES.md, flows.ts, modules and web routes; staleness check in `pnpm verify`; wired into `pnpm build` / `pnpm deploy`. Features: HL2
-  - [ ] H2 Help module API: index, topic, showcase of sample data (sample accounts only), keyword search. Features: HL2 HL4
-  - [ ] H3 Web drawer: Help button, Ask with guided questions, Browse tree to the leaf, topic pages with links and showcases. Features: HL1 HL3 HL4
-  - [ ] H4 Free-text answers: OpenRouter embeddings (build-time topics, ask-time question), gpt-4o-mini grounded answers with citations, cache, per-person and daily limits, keyword fallback. Features: HL5
-  - [ ] H5 Usage counts for the owner. Features: HL6
-  - [ ] H6 Owner: create an OpenRouter key, set `OPENROUTER_API_KEY` (secret, and `.dev.vars` for local builds), set a spending limit on OpenRouter.
+- [ ] V3.H Help assistant (owner, 2026-11-28; mobile on hold until done): ADR-030, ADR-031. H1–H4 done; H5 partial; H6 partial; H7 waits for real users.
+  - [x] H1 Knowledge base generator `scripts/build-help.mjs` from FEATURES.md, flows.ts, modules and web routes; staleness check in `pnpm verify`; wired into `pnpm build` / `pnpm deploy`. Features: HL2
+  - [x] H2 Help module API: index, topic, showcase of sample data (sample accounts only), keyword search. Features: HL2 HL4
+  - [x] H3 Web drawer: Help button, Ask with guided questions, Browse tree to the leaf, topic pages with links and showcases. Features: HL1 HL3 HL4
+  - [x] H4 Free-text answers: OpenRouter embeddings (build-time topics, ask-time question), gpt-4o-mini grounded answers with citations, cache, per-person and daily limits, keyword fallback. Features: HL5
+  - [ ] H5 Usage counts for the owner (counts stored; a screen for the owner still to do). Features: HL6
+  - [ ] H6 Owner: create an OpenRouter key, set `OPENROUTER_API_KEY` (secret, and `.dev.vars` for local builds), set a spending limit on OpenRouter. Secret set in production; `.dev.vars` not yet saved locally (no vectors yet).
+  - [ ] H7 Sample data only inside Help once real users arrive (owner decision, ADR-031): a switch that hides sample-owned items from live lists; with turning demo login off. Features: HL4
 - [ ] V3.10 Release: API tests for FL6–FL8 and anonymity, deploy v3 per DEPLOYMENT.md B12, verify v2 rollback and roll forward, merge `version3_chapters` into `main`.
 
 ## Phase 2: Scale and intelligence
@@ -629,3 +631,35 @@ Technical:
   as a read-only showcase; open question: hide samples from live lists once real users arrive); ARCHITECTURE §16;
   plan tasks H1–H6; `HL` prefix in `check:trace`. Checked: OpenRouter has an OpenAI-compatible embeddings endpoint and
   gpt-4o-mini at $0.15 / $0.60 per million tokens.
+
+### 2026-11-28: Session 20 (Help assistant built)
+
+- **Owner:** closed all terminals and asked to stop any leftover servers (none were running: no node, workerd, esbuild or
+  Vite process, no dev port listening); added `OPENROUTER_API_KEY` to production secrets (confirmed by name) and meant to
+  add it to `.dev.vars` (not saved yet, so no vectors locally); decided that once real users arrive, sample data stays
+  only inside Help (ADR-031, task H7). Asked to build the help assistant.
+- **Built:**
+  - H1 `scripts/build-help.mjs`: 193 topics from FEATURES.md (areas, 110 features with statuses), flows.ts (8 workflows,
+    every step as a leaf with who moves it), ARCHITECTURE §7 (links to screens, sample ids for paths with parameters),
+    roles and vision; five journeys grouped by ID prefix and by who a description mentions (ranked by focus), guided
+    questions, starters. Writes `apps/api/src/generated/help-index.ts` and `help-vectors.ts` (int8 vectors, embedded
+    only for new or changed topics when a key is available). `pnpm help:build`; run by `pnpm build` and `pnpm deploy`;
+    `pnpm check:trace` (so `pnpm verify`) fails when the index is older than the docs.
+  - H2 module `help` (registry, `MODULES`): `GET /api/help/index`, `/showcase/:kind` (sample accounts only; anonymity kept;
+    referral examples without names), `/search`.
+  - H4 `POST /api/help/ask`: cache → per-person and daily limits → semantic search (OpenRouter embeddings vs topic
+    vectors, blended with keywords) or keyword search → `openai/gpt-4o-mini` grounded in the topics and examples, citing
+    `[#topic]` → cache and count tokens; keyword answer without a key, over a limit or on any error. Migration
+    `0011_help.sql` (help_answers, help_usage).
+  - H3 web: Help button in the header; right drawer (full screen on phones), Ask with five journeys, guided questions and
+    free text, Browse tree to the leaf with a filter, topic pages with "Open" links, sample examples and "More about
+    this"; `?help=<topic>` deep links; Esc closes.
+- **Found and fixed:** clicking a guided question crashed the page: an effect returned `scrollIntoView()`, which is a
+  Promise in current browsers, and React treated it as a cleanup function. The lead journey first listed general
+  chapter features; journeys are now ranked by how much a feature is about that role.
+- **Tests:** new `assistant.mjs` suite (34). `pnpm smoke`: 59 + 86 + 49 + 68 + 35 + 13 + 34 = 344, all passing. The
+  runner now retries a reload once (a busy local database) and prints the real error.
+- **Verified locally (Chrome, `pnpm dev` on 8787):** Help button, drawer, journeys, guided answer for chapter leads, a
+  topic with live sample examples (the Java playbook), Browse tree, `?help=1`; no console errors after the fix.
+- **Not verified:** AI answers (no key locally; production has it, so they are checked after the release); semantic
+  search (no vectors until the key is in `.dev.vars` and `pnpm help:build` runs).

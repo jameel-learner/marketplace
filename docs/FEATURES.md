@@ -269,12 +269,12 @@ its fictional sample data (ADR-030, ADR-031).
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
-| HL1 | Help drawer | A "Help" button on every page opens an expandable drawer on the right (full screen on phones): Ask and Browse, plain language, keyboard accessible, deep links (`?help=<topic>`). | V3 | Planned |
-| HL2 | Help knowledge base, always current | Generated from the source of truth: every feature in this file (area → feature), every flow (states and moves as leaves), the modules, roles and screens (ARCHITECTURE §7). Rebuilt by `pnpm build` / `pnpm deploy`; `pnpm verify` fails when it is stale, so every new or changed feature appears in Help automatically. Browse it as a tree down to the leaf. | V3 | Planned |
-| HL3 | Guided questions | Ready-made questions for every journey (recipient, donor, facilitator, chapter member, lead), every area and every flow ("What happens after I apply?"). Generated from the knowledge base and answered from it, with no AI cost. | V3 | Planned |
-| HL4 | Sample-data showcase | Answers show live, read-only examples from the fictional sample data (a chapter, a help request, a referral, a playbook) with links, so the app can be understood without signing in. Only sample accounts' data is ever shown, never a real user's; anonymity rules still apply. Works with demo login switched off. | V3 | Planned |
-| HL5 | Ask in your own words | Natural-language questions: semantic search over the knowledge base and sample examples (OpenRouter embeddings), then a short, grounded answer by `openai/gpt-4o-mini` that cites the topics it used. Repeated questions come from a cache; daily limits per person and overall keep the cost to cents; without a key or over the budget it falls back to keyword search. | V3 | Planned |
-| HL6 | Help usage | Count questions, cache hits and topics opened (no question text kept beyond the cache) so the owner can see what people ask and what it costs. | V3 later | Planned |
+| HL1 | Help drawer | A "Help" button on every page opens an expandable drawer on the right (full screen on phones): Ask and Browse, plain language, keyboard accessible, deep links (`?help=<topic>`). | V3 | Built |
+| HL2 | Help knowledge base, always current | Generated from the source of truth: every feature in this file (area → feature), every flow (states and moves as leaves), the modules, roles and screens (ARCHITECTURE §7). Rebuilt by `pnpm build` / `pnpm deploy`; `pnpm verify` fails when it is stale, so every new or changed feature appears in Help automatically. Browse it as a tree down to the leaf. | V3 | Built |
+| HL3 | Guided questions | Ready-made questions for every journey (recipient, donor, facilitator, chapter member, lead), every area and every flow ("What happens after I apply?"). Generated from the knowledge base and answered from it, with no AI cost. | V3 | Built |
+| HL4 | Sample-data showcase | Answers show live, read-only examples from the fictional sample data (a chapter, a help request, a referral, a playbook) with links, so the app can be understood without signing in. Only sample accounts' data is ever shown, never a real user's; anonymity rules still apply. Works with demo login switched off. | V3 | Built |
+| HL5 | Ask in your own words | Natural-language questions: semantic search over the knowledge base and sample examples (OpenRouter embeddings), then a short, grounded answer by `openai/gpt-4o-mini` that cites the topics it used. Repeated questions come from a cache; daily limits per person and overall keep the cost to cents; without a key or over the budget it falls back to keyword search. | V3 | Built |
+| HL6 | Help usage | Count questions, cache hits and tokens per day (no question text kept beyond the cache) so the owner can see what Help costs. Built: daily counts in the database. Not yet: a screen for the owner. | V3 later | Partial |
 
 ## Flows (FL1–FL8)
 
@@ -492,6 +492,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | Help assistant built: HL1–HL5 Built, HL6 Partial (ADR-030, ADR-031, migration 0011). Owner decision: once real users arrive, sample data is shown only inside Help (task H7). |
 | 2026-11-28 | Planned the help assistant: HL1–HL6 (ADR-030, ADR-031). CH11 digest released to production (`e623ca3`). |
 | 2026-11-28 | CH11 Built: weekly lead digest by Cron Trigger (ADR-029, migration 0010). RF6 released to production (`e6cf585`). GitHub pushes now over SSH. |
 | 2026-11-28 | RF6 Built: suggested referrers for chapter leads with one-click ask (ADR-028). CH12 playbook released to production (`b931026`). Email (N1) live in production through the Bridge Gmail. |

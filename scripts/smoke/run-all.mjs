@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const api = join(here, '..', '..', 'apps', 'api');
-const ALL = ['chapters', 'forum', 'help', 'referrals', 'recognition', 'digest'];
+const ALL = ['chapters', 'forum', 'help', 'referrals', 'recognition', 'digest', 'assistant'];
 const asked = process.argv.slice(2);
 const suites = asked.length ? asked : ALL;
 const unknown = suites.filter((s) => !ALL.includes(s));
@@ -32,15 +32,16 @@ if (!health?.ok) {
 const run = (cmd, cwd) => execSync(cmd, { cwd, stdio: ['ignore', 'pipe', 'pipe'], shell: true }).toString();
 
 /** Wipe + reseed. A failure here (for example a new table missing from seed/wipe.sql) stops the run loudly. */
-function reload() {
+function reload(attempt = 1) {
   try {
     run('pnpm exec wrangler d1 execute bridge-db --local --file seed/wipe.sql', api);
     run('pnpm db:seed:local', api);
   } catch (e) {
-    const out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
-    const line = out.split('\n').find((l) => /ERROR|failed/.test(l)) ?? e.message;
+    // A busy local database (the Worker writing at the same moment) can fail once; try again before giving up.
+    if (attempt < 2) return reload(attempt + 1);
+    const out = `${e.stdout ?? ''}${e.stderr ?? ''}`.split('\n').map((l) => l.trim()).filter(Boolean);
     console.error('\nCould not reload the sample data. Is every new table in apps/api/seed/wipe.sql (children first)?');
-    console.error(line.trim());
+    console.error((out.filter((l) => /ERROR|failed|constraint|locked/i.test(l)).slice(0, 3).join('\n') || out.slice(-3).join('\n') || e.message).slice(0, 600));
     process.exit(1);
   }
 }
