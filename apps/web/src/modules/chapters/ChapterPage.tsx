@@ -2,7 +2,7 @@
  * One chapter (/chapters/:slug): what it covers, who to go to (lead, co-leads, panel),
  * lead contact, curated services listed here, chapters inside it, join / leave, and for
  * leads and facilitators: member roles and the contact settings. The forum (CH6) sits on top.
- * @feature CH1 CH2 CH3 CH4 CH6 CH10 CH13 FL6 RC2
+ * @feature CH1 CH2 CH3 CH4 CH6 CH10 CH12 CH13 FL6 RC2
  */
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -20,6 +20,7 @@ import { Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, Panel, SectionHeadi
 import { ChapterActions, ChapterCard, JoinButton, RolePill, useIndustryName, useInvalidateChapters } from './common';
 import { ChapterForum, SuspendButton } from './forum';
 import { TopHelpers } from '../recognition/RecognitionPage';
+import { PlaybookCard } from './Playbook';
 
 export function ChapterPage() {
   const { slug = '' } = useParams();
@@ -105,6 +106,7 @@ export function ChapterPage() {
             )}
           </div>
           <ContactCard chapter={c} signedIn={!!me} />
+          {c.status !== 'proposed' && c.status !== 'declined' && c.status !== 'withdrawn' && <PlaybookCard slug={c.slug} />}
           {recognitionOn && c.forum.canRead && <TopHelpers slug={c.slug} />}
         </aside>
       </div>

@@ -28,7 +28,7 @@ export const MODULE_REGISTRY = [
   {
     id: 'chapters',
     title: 'Chapters',
-    features: ['CH1', 'CH2', 'CH3', 'CH4', 'CH5', 'CH6', 'CH7', 'CH8', 'CH9', 'CH10', 'CH11', 'CH13'],
+    features: ['CH1', 'CH2', 'CH3', 'CH4', 'CH5', 'CH6', 'CH7', 'CH8', 'CH9', 'CH10', 'CH11', 'CH12', 'CH13'],
     dependsOn: [],
     nav: [{ to: '/chapters', label: 'Chapters' }],
   },
@@ -73,5 +73,6 @@ export interface AppMeta {
 
 export * from './chapters';
 export * from './forum';
+export * from './playbook';
 export * from './referrals';
 export * from './recognition';

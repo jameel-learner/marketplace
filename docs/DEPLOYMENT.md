@@ -93,8 +93,9 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 ### A-smoke. API smoke suites (v3, local only)
 
 With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
-(`scripts/smoke/`, 269 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
-the **local** database only. `pnpm smoke forum help` runs some. Details: `scripts/smoke/README.md`.
+(`scripts/smoke/`, 283 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
+the **local** database only. `pnpm smoke forum help` runs some; `SMOKE_PORT=8790 pnpm smoke` targets a Worker on
+another port (for example when `pnpm dev` is busy or stuck: `cd apps/api && npx wrangler dev --port 8790`). Details: `scripts/smoke/README.md`.
 
 ## Part B: Production on Cloudflare (free tier)
 
@@ -302,6 +303,11 @@ before the migrations: `00000059-00000000-00005131-89df9708823ad0c0a786e210fbdc8
 packs 4–8 loaded (9 chapters, 39 memberships, 12 posts, 5 referral requests, 15 point entries); Worker version
 `969376b3-19f2-4163-a353-95af32074897`. Live checks passed (below). Use the same steps for later v3 releases, skipping
 what is already applied (`db:migrate:remote` only applies new files; never reload a sample pack).
+
+**Later releases:** 2026-11-28 `7e57538` (CH13 suspensions): bookmark
+`0000005c-00000000-00005131-58147f038f55801c1bb55f59d5b9e1f9`, migration 0008, Worker version
+`0ede8199-6f70-408b-b636-d9c8a575d339`. Releases that add a sample pack (for example `db:seed9:remote`) list it in the
+plan's session log; load only the new pack.
 
 State checked on 2026-11-28 (read-only): production has migrations 0001–0002 applied and 0003–0007 pending; 41 users,
 all sample accounts (no real users); secrets `DEMO_INBOX`, `OTP_PEPPER`, `SMTP_USER` set, `SMTP_PASS` not set (email

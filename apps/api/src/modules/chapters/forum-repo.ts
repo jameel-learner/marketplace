@@ -29,12 +29,14 @@ import {
   type PostKind,
   type PostPage,
   type PostSummary,
+  type PlaybookStep,
   type ReportReason,
   type ReportedItem,
 } from '@bridge/shared';
 import type { Env, SessionUser } from '../../env';
 import { HttpError } from '../../lib/http';
 import { SERVICE_SELECT, json, mapService } from '../../lib/repo';
+import { playbookSteps } from './playbook';
 import { activeSuspension, isChapterAdmin, memberRole, type ActiveSuspension } from './repo';
 
 type Row = Record<string, unknown>;
@@ -59,6 +61,8 @@ export interface ForumAccess {
   isTeam: boolean;
   /** CH13: active forum suspension covering this chapter (ADR-026); blocks writing, not reading. */
   suspension: ActiveSuspension | null;
+  /** CH12: the chapter's playbook steps (or the default), to show the step a help request points to. */
+  playbook: PlaybookStep[];
 }
 
 export async function forumAccess(env: Env, chapter: Row, user: SessionUser | null): Promise<ForumAccess> {
@@ -66,7 +70,7 @@ export async function forumAccess(env: Env, chapter: Row, user: SessionUser | nu
   const role = await memberRole(env, id, user?.id);
   const isAdmin = isChapterAdmin(user, str(chapter.industry_id));
   const canRead = !!role || isAdmin;
-  const suspension = await activeSuspension(env, user?.id, id);
+  const [suspension, playbook] = await Promise.all([activeSuspension(env, user?.id, id), playbookSteps(env, id)]);
   return {
     chapter: { id, slug: String(chapter.slug), name: String(chapter.name), status: String(chapter.status) },
     userId: user?.id ?? null,
@@ -78,6 +82,7 @@ export async function forumAccess(env: Env, chapter: Row, user: SessionUser | nu
     seesAnonymous: isAdmin || role === 'lead' || role === 'co_lead' || role === 'panel',
     isTeam: isAdmin || role === 'lead' || role === 'co_lead' || role === 'panel',
     suspension,
+    playbook: playbook.steps,
   };
 }
 
@@ -149,11 +154,14 @@ export function helpActors(authorId: unknown, access: ForumAccess): Actor[] {
 function mapHelp(r: Row, access: ForumAccess): HelpInfo | null {
   if (r.kind !== 'help' || !r.help_status) return null;
   const problem = str(r.problem_type);
+  const stepIndex = r.playbook_step_id ? access.playbook.findIndex((s) => s.id === r.playbook_step_id) : -1;
+  const step = stepIndex >= 0 ? access.playbook[stepIndex] : undefined;
   return {
     status: r.help_status as HelpStatus,
     problemType: problem && (PROBLEM_TYPES as readonly string[]).includes(problem) ? (problem as ProblemType) : null,
     assignee: r.assignee_id ? { userId: String(r.assignee_id), name: str(r.assignee_name) ?? 'Bridge member' } : null,
     triagedAt: str(r.triaged_at),
+    playbookStep: step ? { id: step.id, title: step.title, number: stepIndex + 1 } : null,
     myActors: helpActors(r.author_id, access),
   };
 }
@@ -177,7 +185,7 @@ function mapPost(r: Row, access: ForumAccess): PostSummary {
 
 /** Post columns for summaries, including FL8 help fields. */
 const POST_COLUMNS = `p.id, p.kind, p.title, substr(p.body, 1, 240) AS excerpt, p.reply_count, p.last_activity_at,
-    p.status AS help_status, p.problem_type, p.assignee_id, p.triaged_at,
+    p.status AS help_status, p.problem_type, p.assignee_id, p.triaged_at, p.playbook_step_id,
     (SELECT name FROM users WHERE id = p.assignee_id) AS assignee_name`;
 
 /**

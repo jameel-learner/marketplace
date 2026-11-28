@@ -13,11 +13,11 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** the remaining web items the owner kept in scope (2026-11-28): CH12 job-search playbook, RF6 suggested
-referrers, CH11 weekly lead digest (needs email: the owner is setting up a Bridge Gmail, DEPLOYMENT.md B4a); then V3.7
-mobile. CH13 suspensions are built but not yet released (migration 0008). Run `pnpm smoke` (with
+**Next task:** the remaining web items the owner kept in scope (2026-11-28): RF6 suggested referrers, then CH11 weekly
+lead digest (needs email: the owner is setting up a Bridge Gmail, DEPLOYMENT.md B4a); then V3.7 mobile. CH12 playbook
+is built, not yet released (migration 0009, `db:seed9:remote`). Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
-**Live:** production runs v3 (`version3_chapters` at `b4ca341`, released 2026-11-28) with migrations 0001–0007 and
+**Live:** production runs v3 (`version3_chapters` at `7e57538`, released 2026-11-28) with migrations 0001–0008 and
 sample packs 1–8. Rollback and restore bookmark: DEPLOYMENT.md B13.
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
@@ -525,3 +525,28 @@ Technical:
   note, clean-up, all chapters); the chapter page lists the suspension with Lift and offers Suspend per member; as the
   member, the forum shows the notice and no "New post", and posts can still be read.
 - **Not verified:** production (needs the next release: migration 0008 and deploy, DEPLOYMENT.md B13 steps 2 and 4).
+
+### 2026-11-28: Session 16 (suspensions released; CH12 job-search playbook)
+
+- **Owner:** asked to push and release suspensions, then build the playbook.
+- **Released:** `7e57538` pushed; restore bookmark `0000005c-00000000-00005131-58147f038f55801c1bb55f59d5b9e1f9`;
+  migration 0008 applied remotely; deployed, Worker version `0ede8199-6f70-408b-b636-d9c8a575d339`; `/api/health` shows
+  `7e57538`; the suspensions route answers 401 signed out.
+- **Decision (ADR-027, provisional):** every chapter shows a default playbook until its team writes its own (lead,
+  co-leads, facilitators; whole-list saves; empty list returns to the default); public to read; up to 12 steps, each
+  optionally with a published service; stable step ids so triage can link help requests to a step.
+- **Built:** migration `0009_playbooks.sql` (`chapter_playbooks`, `posts.playbook_step_id`); shared
+  `modules/playbook.ts` (`DEFAULT_PLAYBOOK`, schema, DTO); API `modules/chapters/playbook.ts` (GET / PUT
+  `/chapters/:slug/playbook`); playbook steps on `ForumAccess`; triage accepts `playbookStepId`; `help.playbookStep` on
+  posts; web `/chapters/:slug/playbook` (page and editor: reorder, remove, add, services, back to default), playbook card
+  on the chapter page, step picker in triage, "Suggested step" on help requests, playbook link in the help composer;
+  seed pack 9; `wipe.sql` clears the new table. CH12 Built.
+- **Found:** the owner's `pnpm dev` on 8787 stopped serving after a reload (wrangler alive, runtime not listening); left
+  alone. Testing used a second Worker on 8790; `pnpm smoke` gained `SMOKE_PORT`, and `chapters.mjs` now takes a base URL
+  like the other suites. Restart `pnpm dev` to get 8787 back. (The "runtime crashed" lines seen while testing came from
+  stopping servers with a time limit, not from the code.)
+- **Tests:** 2 new unit tests (42 total); help suite +14 playbook checks (49). `SMOKE_PORT=8790 pnpm smoke`: 59 + 86 +
+  49 + 54 + 35 = 283, all passing on fresh data.
+- **Verified locally (Chrome, on 8790):** as the Java lead, the playbook page with services, edit, move a step up, save;
+  the help request still links to the same step under its new number; no console errors.
+- **Not verified:** production (next release: migration 0009, deploy, optionally `db:seed9:remote`).

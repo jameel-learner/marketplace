@@ -1,5 +1,5 @@
 // Chapters module smoke suite (CH1-CH5, CH10, FL6) against a local Worker. Run via `pnpm smoke chapters`.
-const B = 'http://127.0.0.1:8787/api';
+const B = process.argv[2] ?? 'http://127.0.0.1:8787/api';
 let pass = 0, fail = 0;
 const ok = (cond, msg, extra) => { if (cond) { pass++; console.log('  ok  ', msg); } else { fail++; console.log('  FAIL', msg, extra ?? ''); } };
 

@@ -1,7 +1,8 @@
 // Runs the v3 API smoke suites against a running local Worker (`pnpm dev`, http://127.0.0.1:8787),
-// reloading the sample data (wipe + seed packs 1-8) before each suite, because every suite writes.
+// reloading the sample data (wipe + seed packs 1-9) before each suite, because every suite writes.
 // Usage: pnpm smoke            (all suites)
 //        pnpm smoke forum help (only these)
+//        SMOKE_PORT=8790 pnpm smoke  (a Worker on another port)
 // LOCAL ONLY: it wipes the local D1 database. Never point it at production.
 // v2-on-v3.mjs is not run here: it needs a v2 Worker on :8788 (see docs/DEPLOYMENT.md B12).
 //
@@ -21,9 +22,10 @@ if (unknown.length) {
   process.exit(2);
 }
 
-const health = await fetch('http://127.0.0.1:8787/api/health').catch(() => null);
+const base = `http://127.0.0.1:${process.env.SMOKE_PORT ?? '8787'}/api`;
+const health = await fetch(`${base}/health`).catch(() => null);
 if (!health?.ok) {
-  console.error('No local Worker on http://127.0.0.1:8787. Start it with `pnpm dev` first.');
+  console.error(`No local Worker on ${base}. Start it with \`pnpm dev\` first (or set SMOKE_PORT).`);
   process.exit(2);
 }
 
@@ -51,7 +53,7 @@ for (const suite of suites) {
   let out = '';
   let ok = true;
   try {
-    out = run(`node ${join(here, `${suite}.mjs`)}`, here);
+    out = run(`node ${join(here, `${suite}.mjs`)} ${base}`, here);
   } catch (e) {
     ok = false;
     out = `${e.stdout ?? ''}${e.stderr ?? ''}`;

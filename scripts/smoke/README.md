@@ -7,16 +7,17 @@ behind the "N checks passed" lines in `docs/IMPLEMENTATION_PLAN.md` (session log
 pnpm dev          # terminal 1: Worker + web on http://127.0.0.1:8787
 pnpm smoke        # terminal 2: every suite, reloading sample data before each
 pnpm smoke forum  # one suite
+SMOKE_PORT=8790 pnpm smoke   # against a Worker on another port
 ```
 
-`pnpm smoke` **wipes the local database** before each suite and reseeds packs 1–8 at the end. Never run it against
+`pnpm smoke` **wipes the local database** before each suite and reseeds packs 1–9 at the end. Never run it against
 production.
 
 | Suite | Checks | Covers |
 | --- | --- | --- |
 | `chapters.mjs` | 59 | CH1–CH5, CH10, FL6: privacy of contact and member lists, roles, principles gate, join / leave, auto-join, proposals, review scoping, FL6 moves, service tags and the catalogue filter |
 | `forum.mjs` | 86 | CH6, CH7, CH9, CH13: members-only access, anonymity per viewer, paging, limits, suggested services and apply, reports, moderation, paused chapters, suspensions |
-| `help.mjs` | 35 | CH8, CH11, FL8: help desk, actors, triage and re-assign, resolve / reopen / close |
+| `help.mjs` | 49 | CH8, CH11, CH12, FL8: help desk, actors, triage and re-assign, resolve / reopen / close, playbook read / edit / reset and links from triage |
 | `referrals.mjs` | 54 | RF1–RF5, FL7: workplace privacy, who sees what, routing, limits, claim to hire (outcome), decline, volunteer, connector, invite links |
 | `recognition.mjs` | 35 | RC1–RC3: ledger, members-only and public boards, helpful replies, awards on flow moves, pay it forward |
 | `v2-on-v3.mjs` | 12 | PL1: a v2 Worker on the v3 database (manual; needs a v2 checkout on :8788, see DEPLOYMENT.md B12) |

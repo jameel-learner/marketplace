@@ -5,7 +5,7 @@
  * Help requests (CH8, FL8): status, triage form and buttons from nextStates(); the chapter
  * team's help desk (CH11).
  * Forum suspensions (CH13, ADR-026): notice, facilitator list with lift, suspend form.
- * @feature CH6 CH7 CH8 CH9 CH11 CH13 RC1
+ * @feature CH6 CH7 CH8 CH9 CH11 CH12 CH13 RC1
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -41,6 +41,7 @@ import { api, useMe } from '../../api';
 import { CostPill, Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, Panel, SectionHeading, StatTile, StatusBadge, TypeTile, initials } from '../../components/ui';
 import { PrinciplesDialog } from './common';
 import { PostReferral } from '../referrals/ReferralsPage';
+import { usePlaybook } from './Playbook';
 
 // ── Small pieces ────────────────────────────────────────────────────────────
 
@@ -240,7 +241,10 @@ function PostComposer({ chapter: c, onDone }: { chapter: ChapterDetail; onDone: 
           </label>
         ))}
       </div>
-      <p className="text-xs text-subtle">{POST_KIND_HINTS[kind]}</p>
+      <p className="text-xs text-subtle">
+        {POST_KIND_HINTS[kind]}
+        {kind === 'help' && <> Many answers are already in the <Link className="font-semibold text-brand-700" to={`/chapters/${c.slug}/playbook`}>chapter playbook</Link>.</>}
+      </p>
       <div>
         <label className="label" htmlFor="post-title">Title</label>
         <input id="post-title" className="input" required minLength={5} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -552,6 +556,14 @@ function HelpPanel({ post: p }: { post: PostDetail }) {
       <p className="text-sm text-muted">
         {h.status === 'open' && 'Waiting for the chapter team to understand what is really in the way.'}
         {h.status === 'triaged' && h.assignee && <>Taken on by <strong className="text-ink">{h.assignee.name}</strong>{h.triagedAt ? ` (${timeAgo(h.triagedAt)})` : ''}.</>}
+        {h.playbookStep && (
+          <span className="mt-1 block">
+            Suggested step:{' '}
+            <Link className="font-semibold text-brand-700 hover:underline" to={`/chapters/${p.chapter.slug}/playbook#step-${h.playbookStep.id}`}>
+              {h.playbookStep.number}. {h.playbookStep.title}
+            </Link>
+          </span>
+        )}
         {h.status === 'resolved' && 'Resolved. The author can reopen it if the problem comes back.'}
         {h.status === 'closed' && 'Closed.'}
       </p>
@@ -583,8 +595,10 @@ function TriageForm({ post: p, onDone, onCancel }: { post: PostDetail; onDone: (
   const [problemType, setProblemType] = useState<ProblemType>(p.help?.problemType ?? 'job_search');
   const [assigneeId, setAssigneeId] = useState(p.help?.assignee?.userId ?? '');
   const [note, setNote] = useState('');
+  const [stepId, setStepId] = useState(p.help?.playbookStep?.id ?? '');
+  const playbook = usePlaybook(p.chapter.slug);
   const save = useMutation({
-    mutationFn: () => api.triageHelp(p.id, { problemType, assigneeId, note: note.trim() || null }),
+    mutationFn: () => api.triageHelp(p.id, { problemType, assigneeId, note: note.trim() || null, playbookStepId: stepId || null }),
     onSuccess: ({ post }) => {
       qc.setQueriesData({ queryKey: ['chapters', 'post', p.id] }, post);
       onDone();
@@ -603,6 +617,13 @@ function TriageForm({ post: p, onDone, onCancel }: { post: PostDetail; onDone: (
         <select id="tri-assignee" className="input" required value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
           <option value="">Choose a lead or co-lead...</option>
           {leads.map((m) => <option key={m.userId} value={m.userId}>{m.name} · {CHAPTER_ROLE_LABELS[m.role]}{m.focus ? ` (${m.focus})` : ''}</option>)}
+        </select>
+      </div>
+      <div className="sm:col-span-2">
+        <label className="label" htmlFor="tri-step">Point them to a playbook step (optional)</label>
+        <select id="tri-step" className="input" value={stepId} onChange={(e) => setStepId(e.target.value)}>
+          <option value="">No step</option>
+          {(playbook.data?.steps ?? []).map((s, i) => <option key={s.id} value={s.id}>{i + 1}. {s.title}</option>)}
         </select>
       </div>
       <input className="input sm:col-span-2" placeholder="Note for the team (optional, kept in the history)" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />

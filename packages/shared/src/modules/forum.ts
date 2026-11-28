@@ -45,6 +45,8 @@ export const TriageSchema = z.object({
   /** A lead or co-lead of the chapter. */
   assigneeId: z.string().min(1).max(64),
   note: z.string().trim().max(500).nullable().default(null),
+  /** CH12: point the request at a step of the chapter's playbook (ADR-027). */
+  playbookStepId: z.string().min(1).max(40).nullable().default(null),
 });
 export type TriageInput = z.input<typeof TriageSchema>;
 
@@ -168,6 +170,8 @@ export interface HelpInfo {
   problemType: ProblemType | null;
   assignee: { userId: string; name: string } | null;
   triagedAt: string | null;
+  /** CH12: the playbook step triage pointed to (number is its position, from 1), if it still exists. */
+  playbookStep: { id: string; title: string; number: number } | null;
   /** FL8 actors the caller is for this request; the UI asks nextStates() with them. */
   myActors: Actor[];
 }

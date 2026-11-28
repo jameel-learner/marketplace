@@ -58,6 +58,7 @@ import type {
   Workplace,
   WorkplaceInput,
 } from './modules/referrals';
+import type { ChapterPlaybook, PlaybookInput } from './modules/playbook';
 import type {
   ChapterDashboard,
   ForumSuspension,
@@ -241,6 +242,9 @@ export function createApiClient(opts: ApiClientOptions) {
     createPost: (slug: string, input: NewPostInput) =>
       request<{ post: PostDetail }>('POST', `/chapters/${slug}/posts`, input),
     chapterReports: (slug: string) => request<{ reports: ReportedItem[] }>('GET', `/chapters/${slug}/reports`),
+    // CH12 job-search playbook (ADR-027): public to read; lead, co-lead or facilitator to edit.
+    playbook: (slug: string) => request<{ playbook: ChapterPlaybook }>('GET', `/chapters/${slug}/playbook`),
+    savePlaybook: (slug: string, input: PlaybookInput) => request<{ playbook: ChapterPlaybook }>('PUT', `/chapters/${slug}/playbook`, input),
     // CH13 forum suspensions (facilitators; ADR-026).
     chapterSuspensions: (slug: string) => request<{ suspensions: ForumSuspension[] }>('GET', `/chapters/${slug}/suspensions`),
     suspendMember: (slug: string, input: SuspendInput) => request<{ suspension: ForumSuspension }>('POST', `/chapters/${slug}/suspensions`, input),

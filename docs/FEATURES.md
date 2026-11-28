@@ -237,7 +237,7 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 | CH9 | Suggest a service in a reply | A reply can attach a published service (training, mentoring, job, gig). The reader sees their own status on it and applies with one click (FL3 `applied`, recipients only). Paid offerings show their cost (P14). | V3 | Built |
 | CH10 | Services in chapters | A service can be listed in several chapters: its industry's chapters and cross-industry ones. Facilitators of the service's industry choose them in the service builder and change them on the service page ("Listed in chapters"); chapter pages list their published services; the catalogue filters by chapter (`?chapter=`), and a chapter page links to its filtered catalogue. Chapter leads do not tag services: facilitators curate them. | V3 | Built |
 | CH11 | Lead dashboard and weekly digest | For the chapter team (leads, co-leads, panel) and facilitators: a help desk with help requests by status and problem type, requests assigned to me, the triage queue, unanswered posts and new members. Built: the help desk on the chapter page. Not yet: referral requests needing a connector (with RF4) and the weekly email digest (Cron Trigger, once N1 email works). | V3 | Partial |
-| CH12 | Job-search playbook | Step-by-step guidance per chapter (get a referral first, prepare for the role, interview), editable by leads and linked from help requests. | V3 later | Planned |
+| CH12 | Job-search playbook | Step-by-step guidance per chapter, up to 12 steps, each optionally pointing to a published service. Every chapter shows the Bridge default (get a referral first, prepare for the role, practise interviews, apply and follow up, pay it forward) until its lead, co-leads or a facilitator rewrite it; anyone who can see the chapter can read it. Triage can point a help request at a step, and the help request links to it; the help composer points to the playbook (ADR-027). | V3 later | Built |
 | CH13 | Chapter moderation | Report a post or reply (reason and note, once per person). Leads, co-leads and facilitators see a reports queue and hide, restore or dismiss; hidden items stay visible to moderators and their author (ADR-022). Facilitators suspend a member from writing in one chapter's forum, or in all chapters (all-industry facilitators), for 1–365 days or until lifted, optionally hiding their posts; suspended members still read and see why (ADR-026). | V3 | Built |
 | CH14 | Chapters on mobile | Chapter feed, post, help request and referral request on the mobile app. | V3 | Planned |
 
@@ -408,7 +408,7 @@ the entity's chapter), `panel` (its triage panel), `referrer` (a member the requ
 
 ## Sample data
 
-Eight seed files, loaded in order by `pnpm db:seed:local`, hold the sample marketplace (packs 4–8 are v3). All people and companies are fictional; person names
+Nine seed files, loaded in order by `pnpm db:seed:local`, hold the sample marketplace (packs 4–9 are v3). All people and companies are fictional; person names
 are Muslim names.
 - `apps/api/seed/seed.sql`: core marketplace (classic IT, Civil and Manufacturing pilots).
 - `apps/api/seed/seed-2-scenarios.sql`: GenAI training and app builds, Embedded / IoT, Cybersecurity, and QA
@@ -431,6 +431,8 @@ are Muslim names.
 - `apps/api/seed/seed-8-recognition.sql` (v3): points for the events already in packs 1–7 (helpful replies, a
   resolved help request, referrals made, services delivered), verification records for this month's verified outcomes
   and one dismissed pay-it-forward prompt. Additive (`db:seed8:remote`).
+- `apps/api/seed/seed-9-playbooks.sql` (v3): the Java chapter's own playbook (four steps, two with services) and two
+  help requests pointed at playbook steps; other chapters show the default. Additive (`db:seed9:remote`).
 
 | What | Count |
 | --- | --- |
@@ -476,6 +478,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | CH12 Built: job-search playbook per chapter with a default, edited by the chapter team, linked from help requests (ADR-027, migration 0009). Sample pack 9. CH13 suspensions released to production (`7e57538`). |
 | 2026-11-28 | CH13 Built: facilitators suspend members from writing in chapter forums (ADR-026, migration 0008). The smoke runner now stops loudly if the sample data cannot be reloaded. |
 | 2026-11-28 | v3 released to production (`version3_chapters@b4ca341`, migrations 0003–0007, sample packs 4–8). |
 | 2026-11-28 | New Bridge logo from the owner (U1): full logo on Sign in (with a dark-mode variant), the card as the header mark and favicon. Production release checklist for v3 (DEPLOYMENT.md B13). |

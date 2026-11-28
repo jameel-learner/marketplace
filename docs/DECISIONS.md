@@ -31,6 +31,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 024 | 2026-11-28 | Referrals: a module of its own, private workplaces, routing at creation, forward by one-time link (no email to non-members), FL7 | Accepted (provisional) |
 | 025 | 2026-11-28 | Recognition: point rules, awards in one hook after flow moves, members-only people boards, public chapter boards, pay-it-forward prompt | Accepted (provisional) |
 | 026 | 2026-11-28 | Forum suspensions: facilitators block writing in one chapter or all chapters, for days or until lifted; reading stays; account suspension (A16) stays separate | Accepted |
+| 027 | 2026-11-28 | Job-search playbook: a default for every chapter, rewritten by its team, public to read, linked from help requests by step | Accepted (provisional) |
 
 ---
 
@@ -369,3 +370,24 @@ are one constant each.
 **Why.** The group asked for a safe space without exploitation (principle 2). Facilitators already curate services
 and approve chapters, so the stronger tool stays with them; leads keep the lighter tools. Keeping it in the chapters
 module means v2 and the fallback branch behave exactly as before.
+
+### ADR-027 Job-search playbook (CH12)
+**Decision.**
+- Every chapter has a **playbook**: an ordered list of up to 12 steps (title, guidance text, optionally one published
+  service to take). Until its team writes one, a chapter shows the **default playbook** (shared constant): get a
+  referral first, prepare for the role, practise interviews, apply and follow up, pay it forward, which is the order
+  the group described.
+- The chapter's **lead, co-leads and facilitators** edit it; saving replaces the whole list (`chapter_playbooks`, one
+  row per chapter with the steps as JSON, `updated_by`, `updated_at`; migration 0009). Saving an empty list returns
+  the chapter to the default.
+- **Anyone who can see the chapter can read it**, signed in or not: it is general guidance, holds nothing personal,
+  and shows newcomers what the chapter does.
+- Steps keep **stable ids** (`default-1`… for the default, random ids for written ones), so triage can link a help
+  request to a step (`posts.playbook_step_id`, nullable) and the link survives reordering. A link to a step that was
+  later removed is simply not shown.
+- The help-request composer points to the playbook, and the help panel shows "Suggested step" with a link.
+
+**Why.** The group's advice for job seekers was a sequence ("get a referral first, then prepare, then interview"),
+and leads wanted to answer the same questions once. One JSON row per chapter is cheap on the free tier and fits a
+list that is always read and written whole.
+**Provisional.** The default wording is a draft for the group, like the principles.

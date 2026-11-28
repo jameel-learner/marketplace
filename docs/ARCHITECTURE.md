@@ -210,6 +210,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/chapters/:slug/posts?kind&cursor&limit` | member or the chapter's facilitator (`403 members_only` otherwise); 20 a page, max 50; `nextCursor` | CH6 CH7 |
 | POST | `/chapters/:slug/posts` | member or facilitator; chapter active; principles current; caps: 10 posts a day, 1 promotion a week per chapter | CH6 CH7 |
 | GET | `/chapters/:slug/reports` | lead, co-lead or facilitator (open reports grouped by item) | CH13 |
+| GET | `/chapters/:slug/playbook` | - (anyone who can see the chapter; the default until the team writes one; `canEdit`) | CH12 |
+| PUT | `/chapters/:slug/playbook` | lead, co-lead or facilitator (`steps`: max 12, ids kept, published services only; `[]` returns to the default) | CH12 |
 | GET / POST | `/chapters/:slug/suspensions` | facilitator of the chapter (active suspensions here and for all chapters / suspend: `userId`, `reason`, `note`, `days` 1–365 or null, `allChapters` needs an all-industry grant, `hideContent`) | CH13 |
 | POST | `/chapters/suspensions/:id/lift` | facilitator of that chapter (all-chapter ones: all-industry facilitator) | CH13 |
 | GET | `/posts/:id` | as the feed; hidden posts only for moderators and the author; up to 200 replies | CH6 CH7 CH9 |
@@ -217,7 +219,7 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | POST | `/posts/:id/report`, `/posts/:id/replies/:replyId/report` | reader, not the author (reason, note; once per person; cap 30 a day) | CH13 |
 | POST | `/posts/:id/moderate`, `/posts/:id/replies/:replyId/moderate` | lead, co-lead or facilitator (`hide`, `restore`, `dismiss`) | CH13 |
 | POST | `/posts/:id/replies/:replyId/helpful` | the post's author, not on their own reply; once (RC1 points when recognition is on) | CH6 RC1 |
-| POST | `/posts/:id/triage` | FL8 `open -> triaged` actors (panel, lead, facilitator): `problemType`, `assigneeId` (a lead or co-lead), `note`; re-assigns while triaged | CH8 FL8 |
+| POST | `/posts/:id/triage` | FL8 `open -> triaged` actors (panel, lead, facilitator): `problemType`, `assigneeId` (a lead or co-lead), `note`, optional `playbookStepId` (CH12); re-assigns while triaged | CH8 CH12 FL8 |
 | POST | `/flows/help/:id/transition` | per FL8 (`resolved`, `closed`, reopen); `triaged` refused with 422 `use_triage` | CH8 FL8 |
 | GET | `/chapters/:slug/dashboard` | chapter team (lead, co-lead, panel) or facilitator: help desk counts and queues | CH11 |
 | POST | `/flows/chapter/:id/transition` | per FL6 (approval makes the proposer the lead) | FL6 CH4 |
@@ -276,6 +278,7 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 | `/facilitate` | Overview (flow strip, KPIs, FL1–FL5 pipelines), donor offers and builder, services, match recipients, enrollments, batches and projects (finalize queue, timelines), outcomes | A1–A3 A6–A9 A11 A14 A17 A19 |
 | `/chapters` | Chapters directory grouped by industry, my chapters, propose a chapter, facilitator review queue (v3 module) | CH1 CH2 CH4 FL6 |
 | `/chapters/:slug` | Chapter page: about, forum (feed, kind filter, new post, help desk for the chapter team, reports queue for moderators), who to go to, lead contact, services, chapters inside, join / leave, members and roles, contact settings; `?welcome=1` after onboarding | CH1 CH2 CH3 CH6 CH10 CH11 CH13 FL6 |
+| `/chapters/:slug/playbook` | Job-search playbook: numbered steps with services, anchors `#step-<id>`; editor for the chapter team | CH12 |
 | `/referrals` | My workplace, ask for a referral, requests for me, my requests, needs a connector, invite links (v3 module) | RF1 RF2 RF3 RF4 RF5 FL7 |
 | `/referrals/invite/:token` | Invite preview; sign in (returns via `?next=`) and accept | RF4 |
 | `/recognition` | My points and recent entries, pay-it-forward prompt, top helpers of my chapters, public chapter ranking, month picker (v3 module) | RC1 RC2 RC3 |
@@ -301,7 +304,7 @@ Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline
 Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `Stack` comes from
 `expo-router/stack`, tabs from `expo-router/native-tabs` (native) and `expo-router/ui` (web).
 
-## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql, 0008_chapter_suspensions.sql)
+## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql, 0008_chapter_suspensions.sql, 0009_playbooks.sql)
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
@@ -324,19 +327,20 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | chapter_members (v3) | Membership and chapter roles (CH2, CH3); never in `user_roles` | role (lead, co_lead, panel, member), focus, status (active, left) |
 | chapter_services (v3) | Services listed in chapters (CH10) | chapter_id, service_id |
 | principles, principle_acceptances (v3) | CH5; version 1 is a draft inserted by 0003 | version, body; user_id, version, accepted_at |
-| posts (v3) | CH6, CH7, CH8; moderation is `hidden_at`, never a status (ADR-022); `status` is FL8 on `help` posts only (ADR-023) | chapter_id, author_id, kind, title, body, anonymous, reply_count (visible), last_activity_at, hidden_at, hidden_by, status, problem_type, assignee_id, triaged_by, triaged_at |
+| posts (v3) | CH6, CH7, CH8; moderation is `hidden_at`, never a status (ADR-022); `status` is FL8 on `help` posts only (ADR-023) | chapter_id, author_id, kind, title, body, anonymous, reply_count (visible), last_activity_at, hidden_at, hidden_by, status, problem_type, assignee_id, triaged_by, triaged_at, playbook_step_id (CH12) |
 | post_replies (v3) | CH6, CH9, RC1 | post_id, author_id, body, anonymous, service_id, helpful_at (marked by the post's author), hidden_at |
 | companies (v3) | RF1 shared company list | name, normalized_key UNIQUE |
 | user_workplaces (v3) | RF1; private, routing only | user_id PK, company_id, department, accepts_requests |
 | referral_requests (v3) | RF2, FL7 | requester_id, chapter_id, post_id, company_id, role_title, job_url, note, share_profile, status, referrer_id, outcome_id |
 | referral_routes (v3) | RF3, RF4 | (request_id, user_id) PK, reason (employee, lead, forwarded, invited, volunteer), forwarded_by, seen_at, response |
 | referral_invites (v3) | RF3, RF4 one-time links; only the token's SHA-256 is stored | token_hash UNIQUE, request_id, created_by, reason, expires_at, used_by |
+| chapter_playbooks (v3) | CH12; one row per chapter that wrote its own (none = the default) | chapter_id PK, steps JSON `[{id, title, body, serviceId}]`, updated_by, updated_at |
 | chapter_suspensions (v3) | CH13 forum suspensions (ADR-026); active while not lifted and not past `ends_at` | user_id, chapter_id (NULL = all chapters), reason, note, ends_at, created_by, lifted_by, lifted_at |
 | points_ledger (v3) | RC1, RC2; append-only, written only by `recognition/awards.ts` | user_id, chapter_id (NULL keeps it off boards), rule, points, entity_type, entity_id; UNIQUE (rule, entity_type, entity_id, user_id) |
 | recognition_prompts (v3) | RC3 dismissed prompts | (user_id, kind, entity_id) PK, dismissed_at |
 | content_reports (v3) | CH13, reusable by T4; open while `resolution` is NULL | entity_type, entity_id, chapter_id, reporter_id, reason, note, resolution (actioned, dismissed); unique per reporter and item |
 
-Schema changes go in a **new** numbered migration (`0009_…sql` next). Never edit an applied migration, and from 0003
+Schema changes go in a **new** numbered migration (`0010_…sql` next). Never edit an applied migration, and from 0003
 on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)
@@ -414,7 +418,7 @@ Mobile: set `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` to the Worker URL, t
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 269 checks) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 283 checks) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)
@@ -460,17 +464,20 @@ packages/shared/src/modules/
   index.ts              registry: { id, title, features[], dependsOn[], nav[] } per module; parseModules(); AppMeta
   chapters.ts           CH1-CH5: roles, schemas, chapter DTOs
   forum.ts              CH6-CH9, CH11, CH13: post kinds, problem types, limits, cursor, post / reply / dashboard DTOs
+  playbook.ts           CH12: DEFAULT_PLAYBOOK, schema, DTO
   referrals.ts          RF1-RF5: companyKey(), limits, schemas, request and invite DTOs
   recognition.ts        RC1-RC3: POINT_RULES (data), month helpers, DTOs
 packages/shared/src/flows.ts   FL6 chapter, FL7 referral, FL8 help (flows stay in one file, ADR-006)
 apps/api/src/
   lib/modules.ts        MODULES var -> enabled modules; requireModule() (404 when off); GET /api/meta
-  modules/chapters/     routes.ts, repo.ts (CH1-CH5, CH10), forum.ts, forum-repo.ts (CH6-CH9, CH11, CH13, FL8 triage)
+  modules/chapters/     routes.ts, repo.ts (CH1-CH5, CH10), forum.ts, forum-repo.ts (CH6-CH9, CH11, CH13, FL8 triage),
+                        playbook.ts (CH12)
   modules/referrals/    routes.ts, repo.ts (RF1-RF5; FL7 actors, hire -> outcome)
   modules/recognition/  routes.ts (RC1-RC3), awards.ts (the only writer of points_ledger)
   routes/flows.ts       resolve() for FL6-FL8 and the author / lead / panel / referrer actors; award hook
 apps/web/src/modules/
-  chapters/             ChaptersPage, ChapterPage, common, forum (feed, post page, help desk, triage, moderation)
+  chapters/             ChaptersPage, ChapterPage, common, forum (feed, post page, help desk, triage, moderation,
+                        suspensions), Playbook, ServiceChapters
   referrals/            ReferralsPage (workplace, ask, inbox, connector, invite links, invite page, post panel)
   recognition/          RecognitionPage (points, boards, pay it forward), TopHelpers
 apps/mobile/            no v3 screens yet (CH14, plan V3.7)

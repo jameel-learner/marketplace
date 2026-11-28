@@ -81,5 +81,33 @@ ok(nd.status === 201 && nd.data.post.help === null, 'other kinds have no help st
 const d2 = (await call('GET', '/chapters/ai/dashboard', T.zainab)).data.dashboard;
 ok(d2.queue.some((p) => p.id === np.data.post.id) && d2.help.byStatus.closed === 1 && d2.help.byStatus.resolved === 2, 'dashboard follows the moves', d2.help.byStatus);
 
+console.log('Job-search playbook (CH12, ADR-027)');
+const hina = await demo('hina.farooqui@example.com'); // Java lead
+const pbJava = (await call('GET', '/chapters/java/playbook')).data.playbook;
+ok(pbJava && !pbJava.isDefault && pbJava.steps.length === 4 && pbJava.steps[1].service?.id === 'sv-202' && pbJava.canEdit === false, 'public: Java has its own playbook with a service on step 2', pbJava);
+const pbAi = (await call('GET', '/chapters/ai/playbook', T.bilal)).data.playbook;
+ok(pbAi.isDefault && pbAi.steps.length === 5 && pbAi.steps[0].id === 'default-1' && pbAi.canEdit === false, 'AI shows the default playbook; a member cannot edit');
+ok((await call('GET', '/chapters/ch-sw-sales/playbook')).status === 404, 'a proposed chapter has no playbook');
+const mine = [
+  { id: 'default-1', title: 'Get a referral first', body: 'Ask for a referral in this chapter before applying anywhere cold.' },
+  { title: 'Ship one small GenAI project', body: 'Build one RAG app end to end and put it in your portfolio.', serviceId: 'sv-213' },
+];
+ok((await call('PUT', '/chapters/ai/playbook', T.bilal, { steps: mine })).status === 403, 'member cannot edit');
+ok((await call('PUT', '/chapters/ai/playbook', T.omar, { steps: mine })).status === 403, 'panel cannot edit');
+ok((await call('PUT', '/chapters/ai/playbook', T.zainab, { steps: [{ ...mine[1], serviceId: 'sv-211' }] })).status === 422, 'an unpublished service is refused');
+ok((await call('PUT', '/chapters/ai/playbook', T.zainab, { steps: Array.from({ length: 13 }, (_, i) => ({ title: `Step ${i + 1}`, body: 'Ten or more characters.' })) })).status === 422, 'more than 12 steps is refused');
+const saved = await call('PUT', '/chapters/ai/playbook', T.zainab, { steps: mine });
+ok(saved.status === 200 && !saved.data.playbook.isDefault && saved.data.playbook.steps[0].id === 'default-1' && /^ps-/.test(saved.data.playbook.steps[1].id) && saved.data.playbook.updatedBy === 'Zainab Hashmi', 'lead writes the playbook (kept and new step ids)', saved.data.playbook);
+ok((await call('POST', '/posts/po-ai-08/triage', T.omar, { problemType: 'skill_gap', assigneeId: 'pr-015', playbookStepId: 'java-modern' })).status === 422, 'triage refuses a step from another chapter');
+const tp = await call('POST', '/posts/po-ai-08/triage', T.omar, { problemType: 'skill_gap', assigneeId: 'pr-015', playbookStepId: saved.data.playbook.steps[1].id });
+ok(tp.status === 200 && tp.data.post.help.playbookStep?.number === 2 && tp.data.post.help.playbookStep.title === 'Ship one small GenAI project', 'triage points the request at step 2', tp.data.post?.help);
+const jp = (await call('GET', '/posts/po-java-01', hina)).data.post.help.playbookStep;
+ok(jp?.id === 'java-modern' && jp.number === 2, 'seeded Java request points at its step', jp);
+const javaSteps = pbJava.steps.filter((s) => s.id !== 'java-modern').map(({ id, title, body, serviceId }) => ({ id, title, body, serviceId }));
+ok((await call('PUT', '/chapters/java/playbook', hina, { steps: javaSteps })).status === 200, 'Java lead removes a step');
+ok((await call('GET', '/posts/po-java-01', hina)).data.post.help.playbookStep === null, 'a link to a removed step is not shown');
+const reset = await call('PUT', '/chapters/ai/playbook', T.zainab, { steps: [] });
+ok(reset.data.playbook.isDefault && reset.data.playbook.steps.length === 5, 'an empty list returns to the default');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

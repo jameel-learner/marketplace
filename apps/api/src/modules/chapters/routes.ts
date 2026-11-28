@@ -3,7 +3,8 @@
  * Lifecycle moves (approve, decline, withdraw, pause, archive) go through the generic
  * POST /api/flows/chapter/:id/transition endpoint (FL6), never through this file.
  *
- * The forum (CH6 CH7 CH9 CH13) adds /:slug/posts and /:slug/reports from ./forum.ts.
+ * The forum (CH6 CH7 CH9 CH13) adds /:slug/posts and /:slug/reports from ./forum.ts; the playbook (CH12)
+ * adds /:slug/playbook from ./playbook.ts.
  *
  * @feature CH1 CH2 CH3 CH4 CH5 CH10
  */
@@ -26,6 +27,7 @@ import type { AppEnv, Env, SessionUser } from '../../env';
 import { HttpError, adminIndustries, body, hasRole, newId, requireUser } from '../../lib/http';
 import { isServiceProvider } from '../../lib/repo';
 import { registerChapterForum } from './forum';
+import { registerPlaybook } from './playbook';
 import {
   chapterRow,
   currentPrinciples,
@@ -236,6 +238,7 @@ chapters.put('/service-tags/:serviceId', async (c) => {
 // ── Forum (CH6, CH13): registered before /:slug so the paths stay explicit ─
 
 registerChapterForum(chapters);
+registerPlaybook(chapters);
 
 // ── One chapter (CH1, CH3) ──────────────────────────────────────────────────
 

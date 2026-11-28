@@ -5,7 +5,7 @@
  * they start `open`, triage goes through POST /api/posts/:id/triage, every other move through
  * the generic flow endpoint (ADR-023).
  *
- * @feature CH6 CH7 CH8 CH9 CH11 CH13 RC1
+ * @feature CH6 CH7 CH8 CH9 CH11 CH12 CH13 RC1
  */
 import { Hono } from 'hono';
 import {
@@ -302,7 +302,11 @@ posts.post('/:id/triage', async (c) => {
   if (assigneeRole !== 'lead' && assigneeRole !== 'co_lead') {
     throw new HttpError(422, 'invalid', 'assigneeId: choose a lead or co-lead of this chapter');
   }
-  const fields = { problem_type: input.problemType, assignee_id: input.assigneeId, triaged_by: user.id };
+  // CH12: a playbook step must belong to this chapter's playbook (or the default it shows).
+  if (input.playbookStepId && !access.playbook.some((s) => s.id === input.playbookStepId)) {
+    throw new HttpError(422, 'invalid', 'playbookStepId: choose a step of this chapter\'s playbook');
+  }
+  const fields = { problem_type: input.problemType, assignee_id: input.assigneeId, triaged_by: user.id, playbook_step_id: input.playbookStepId };
   if (post.status === 'open') {
     await recordTransition(c.env, {
       flow: HELP_FLOW,
@@ -318,8 +322,8 @@ posts.post('/:id/triage', async (c) => {
   } else if (post.status === 'triaged') {
     await c.env.DB.batch([
       c.env.DB.prepare(
-        "UPDATE posts SET problem_type = ?, assignee_id = ?, triaged_by = ?, triaged_at = datetime('now') WHERE id = ? AND status = 'triaged'",
-      ).bind(fields.problem_type, fields.assignee_id, fields.triaged_by, post.id),
+        "UPDATE posts SET problem_type = ?, assignee_id = ?, triaged_by = ?, playbook_step_id = ?, triaged_at = datetime('now') WHERE id = ? AND status = 'triaged'",
+      ).bind(fields.problem_type, fields.assignee_id, fields.triaged_by, fields.playbook_step_id, post.id),
       c.env.DB.prepare(
         "INSERT INTO audit_log (actor_id, flow, entity_id, from_state, to_state, note) VALUES (?, ?, ?, 'triaged', 'triaged', ?)",
       ).bind(user.id, HELP_FLOW.id, post.id, input.note ?? 'reassigned'),
