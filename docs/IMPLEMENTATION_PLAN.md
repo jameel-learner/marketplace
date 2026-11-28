@@ -13,11 +13,11 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** release v3 to production by DEPLOYMENT.md B13 (owner approves the run), then finish the remaining web
-items the owner keeps in scope (see Session 14), then V3.7 mobile. Run `pnpm smoke` (with `pnpm dev`) as well as
-`pnpm verify` before and after.
-**Not deployed:** v3 is local only; production runs v2 (deployed 2026-11-25) with migrations 0001–0002. The release
-steps, checks and rollback are in DEPLOYMENT.md B13.
+**Next task:** the remaining web items the owner kept in scope (2026-11-28): CH13 suspend users, CH11 weekly lead
+digest (needs email), CH12 job-search playbook, RF6 suggested referrers; then V3.7 mobile. Run `pnpm smoke` (with
+`pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
+**Live:** production runs v3 (`version3_chapters` at `b4ca341`, released 2026-11-28) with migrations 0001–0007 and
+sample packs 1–8. Rollback and restore bookmark: DEPLOYMENT.md B13.
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -486,3 +486,17 @@ Technical:
 - **Verified locally:** Chrome: logo on Sign in in light and dark mode, header mark; `pnpm build` copies the logo files
   to `dist`; `pnpm verify` green.
 - **Not done:** the production release itself (waiting for the owner's go-ahead).
+
+### 2026-11-28: Session 14b (v3 released to production)
+
+- **Owner:** approved the release with sample packs; kept in web scope before mobile: CH11 weekly lead digest, CH13
+  suspend users, CH12 playbook and RF6 suggested referrers.
+- **Done, by DEPLOYMENT.md B13:** clean tree at `b4ca341`; Time Travel bookmark
+  `00000059-00000000-00005131-89df9708823ad0c0a786e210fbdc8e3f`; `db:migrate:remote` applied 0003–0007; packs 4–8 loaded
+  in order (no errors); `pnpm deploy` stamped `version3_chapters@b4ca341`, Worker version
+  `969376b3-19f2-4163-a353-95af32074897`, https://bridge.jameel-outskill.workers.dev.
+- **Verified live:** `/api/health` and `/api/meta` (branch, commit, three modules); chapters list; catalogue filtered by
+  the AI chapter (7 services); public chapter ranking (AI first); logo and favicon served; v2 catalogue API. Chrome:
+  signed in as a sample chapter lead through `?next=`, chapter page with forum, help desk and team; v2 donor page; no
+  console errors; signed out afterwards.
+- **Not verified live:** every v3 flow by hand (the smoke suites cover them locally); email (no `SMTP_PASS`).

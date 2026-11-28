@@ -476,6 +476,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | v3 released to production (`version3_chapters@b4ca341`, migrations 0003–0007, sample packs 4–8). |
 | 2026-11-28 | New Bridge logo from the owner (U1): full logo on Sign in (with a dark-mode variant), the card as the header mark and favicon. Production release checklist for v3 (DEPLOYMENT.md B13). |
 | 2026-11-28 | Version 3 build, part 6: CH10 Built (chapter tags in the service builder and on the service page for facilitators, catalogue filter by chapter). Completes V3.2. |
 | 2026-11-28 | Version 3 build, part 5, recognition (ADR-025): new `recognition` module; RC1–RC3 Built, S14 Partial (via RC3); CH6 gains "mark helpful". Docs audited for drift (ARCHITECTURE layout, flow engine and §15 now describe what was built); API smoke suites committed under `scripts/smoke/` (`pnpm smoke`). Sample pack 8. |

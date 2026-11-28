@@ -290,6 +290,12 @@ is safe because migrations are expand-only.
 
 ### B13. First v3 release to production (checklist)
 
+**Done 2026-11-28** from `version3_chapters` at `b4ca341` (owner approved, with sample packs). Restore bookmark taken
+before the migrations: `00000059-00000000-00005131-89df9708823ad0c0a786e210fbdc8e3f`. Migrations 0003–0007 applied;
+packs 4–8 loaded (9 chapters, 39 memberships, 12 posts, 5 referral requests, 15 point entries); Worker version
+`969376b3-19f2-4163-a353-95af32074897`. Live checks passed (below). Use the same steps for later v3 releases, skipping
+what is already applied (`db:migrate:remote` only applies new files; never reload a sample pack).
+
 State checked on 2026-11-28 (read-only): production has migrations 0001–0002 applied and 0003–0007 pending; 41 users,
 all sample accounts (no real users); secrets `DEMO_INBOX`, `OTP_PEPPER`, `SMTP_USER` set, `SMTP_PASS` not set (email
 still off, N1); last deploy 2026-11-25 (v2). `pnpm deploy -- --dry-run` from `version3_chapters` bundles about 1 MB
