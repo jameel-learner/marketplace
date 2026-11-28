@@ -2,7 +2,7 @@
  * Chapters module: D1 queries and row -> DTO mapping. Routes stay thin; SQL lives here.
  * Privacy rules (ADR-020) are applied here, so every route returns the same shapes.
  *
- * @feature CH1 CH2 CH3 CH5 CH6 CH10
+ * @feature CH1 CH2 CH3 CH5 CH6 CH10 CH13
  */
 import {
   CHAPTER_ROLES,
@@ -82,6 +82,29 @@ export function joinStatement(env: Env, chapterId: string, userId: string, role:
   ).bind(chapterId, userId, role);
 }
 
+// ── Forum suspensions (CH13, ADR-026) ───────────────────────────────────────
+
+export interface ActiveSuspension {
+  id: string;
+  reason: string;
+  endsAt: string | null;
+  allChapters: boolean;
+}
+
+/** The member's active suspension covering this chapter (its own, or one for all chapters), if any. */
+export async function activeSuspension(env: Env, userId: string | null | undefined, chapterId: string): Promise<ActiveSuspension | null> {
+  if (!userId) return null;
+  const r = await env.DB.prepare(
+    `SELECT id, reason, ends_at, chapter_id FROM chapter_suspensions
+      WHERE user_id = ? AND (chapter_id = ? OR chapter_id IS NULL)
+        AND lifted_at IS NULL AND (ends_at IS NULL OR ends_at > datetime('now'))
+      ORDER BY ends_at IS NULL DESC, ends_at DESC LIMIT 1`,
+  )
+    .bind(userId, chapterId)
+    .first<{ id: string; reason: string; ends_at: string | null; chapter_id: string | null }>();
+  return r ? { id: r.id, reason: r.reason, endsAt: r.ends_at, allChapters: r.chapter_id === null } : null;
+}
+
 // ── Reading chapters ────────────────────────────────────────────────────────
 
 const CHAPTER_SELECT = `
@@ -156,7 +179,7 @@ export async function getChapterDetail(env: Env, slugOrId: string, user: Session
 
   const canManage = canReview || myRole === 'lead' || myRole === 'co_lead';
   const canReadForum = !!myRole || canReview;
-  const [people, parent, children, domains, services, proposer, forum] = await Promise.all([
+  const [people, parent, children, domains, services, proposer, forum, suspension] = await Promise.all([
     peopleOf(env, [id], canManage ? CHAPTER_ROLES : ['lead', 'co_lead', 'panel']),
     row.parent_id ? env.DB.prepare('SELECT slug, name FROM chapters WHERE id = ?').bind(row.parent_id).first<Row>() : null,
     listChapters(env, user?.id ?? null, "c.parent_id = ?2 AND c.status = 'active'", [id]),
@@ -169,6 +192,7 @@ export async function getChapterDetail(env: Env, slugOrId: string, user: Session
       .all<Row>(),
     row.proposed_by ? env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(row.proposed_by).first<{ name: string | null }>() : null,
     forumCounts(env, id, canManage),
+    activeSuspension(env, user?.id, id),
   ]);
   const everyone = people.get(id) ?? [];
   const team = everyone.filter((p) => p.role !== 'member');
@@ -192,8 +216,10 @@ export async function getChapterDetail(env: Env, slugOrId: string, user: Session
     forum: {
       ...forum,
       canRead: canReadForum,
-      canPost: canReadForum && row.status === 'active',
+      canPost: canReadForum && row.status === 'active' && !suspension,
       canModerate: canManage,
+      canSuspend: canReview,
+      mySuspension: suspension ? { reason: suspension.reason, endsAt: suspension.endsAt, allChapters: suspension.allChapters } : null,
       isTeam: canReview || myRole === 'lead' || myRole === 'co_lead' || myRole === 'panel',
     },
     proposal:

@@ -10,6 +10,7 @@ import {
   POST_KINDS,
   PROBLEM_TYPES,
   ReportSchema,
+  SuspendSchema,
   TriageSchema,
   decodeCursor,
   encodeCursor,
@@ -29,6 +30,16 @@ describe('help requests (CH8, FL8)', () => {
     expect(TriageSchema.safeParse({ problemType: 'feelings', assigneeId: 'pr-011' }).success).toBe(false);
     expect(TriageSchema.safeParse({ problemType: 'other' }).success).toBe(false);
     expect(PROBLEM_TYPES).toHaveLength(5);
+  });
+});
+
+describe('forum suspensions (CH13, ADR-026)', () => {
+  it('needs a known reason; days are 1-365 or null (until lifted); one chapter by default', () => {
+    const s = SuspendSchema.parse({ userId: 'sk-102', reason: 'spam' });
+    expect(s).toMatchObject({ days: null, allChapters: false, hideContent: false, note: null });
+    expect(SuspendSchema.safeParse({ userId: 'sk-102', reason: 'rude' }).success).toBe(false);
+    expect(SuspendSchema.safeParse({ userId: 'sk-102', reason: 'spam', days: 0 }).success).toBe(false);
+    expect(SuspendSchema.safeParse({ userId: 'sk-102', reason: 'spam', days: 366 }).success).toBe(false);
   });
 });
 

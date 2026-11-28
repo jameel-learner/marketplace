@@ -60,7 +60,9 @@ import type {
 } from './modules/referrals';
 import type {
   ChapterDashboard,
+  ForumSuspension,
   ModerationAction,
+  SuspendInput,
   NewPostInput,
   NewReplyInput,
   PostDetail,
@@ -239,6 +241,10 @@ export function createApiClient(opts: ApiClientOptions) {
     createPost: (slug: string, input: NewPostInput) =>
       request<{ post: PostDetail }>('POST', `/chapters/${slug}/posts`, input),
     chapterReports: (slug: string) => request<{ reports: ReportedItem[] }>('GET', `/chapters/${slug}/reports`),
+    // CH13 forum suspensions (facilitators; ADR-026).
+    chapterSuspensions: (slug: string) => request<{ suspensions: ForumSuspension[] }>('GET', `/chapters/${slug}/suspensions`),
+    suspendMember: (slug: string, input: SuspendInput) => request<{ suspension: ForumSuspension }>('POST', `/chapters/${slug}/suspensions`, input),
+    liftSuspension: (id: string) => request<{ ok: true }>('POST', `/chapters/suspensions/${id}/lift`),
     post: (id: string) => request<{ post: PostDetail }>('GET', `/posts/${id}`),
     replyToPost: (id: string, input: NewReplyInput) =>
       request<{ post: PostDetail }>('POST', `/posts/${id}/replies`, input),

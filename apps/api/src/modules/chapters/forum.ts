@@ -17,13 +17,17 @@ import {
   NewPostSchema,
   NewReplySchema,
   POST_KINDS,
+  REPORT_REASONS,
   ReportSchema,
+  SuspendSchema,
   decodeCursor,
+  type ForumSuspension,
+  type ReportReason,
   type ModerationAction,
   type PostKind,
 } from '@bridge/shared';
 import type { AppEnv, Env, SessionUser } from '../../env';
-import { HttpError, body, newId, requireUser } from '../../lib/http';
+import { HttpError, adminIndustries, body, newId, requireUser } from '../../lib/http';
 import {
   chapterDashboard,
   enforceDailyCap,
@@ -34,13 +38,14 @@ import {
   listPosts,
   listReports,
   postRow,
+  requireNotSuspended,
   requirePost,
   requireRead,
   type ForumAccess,
 } from './forum-repo';
 import { recordTransition } from '../../lib/transitions';
 import { award } from '../recognition/awards';
-import { chapterRow, ensurePrinciplesAccepted, memberRole } from './repo';
+import { chapterRow, ensurePrinciplesAccepted, isChapterAdmin, memberRole } from './repo';
 
 async function accessForSlug(env: Env, slug: string, user: SessionUser | null): Promise<ForumAccess> {
   const row = await chapterRow(env, slug);
@@ -67,6 +72,28 @@ async function detailOr404(env: Env, access: ForumAccess, postId: string) {
   const post = await getPostDetail(env, access, postId);
   if (!post) throw new HttpError(404, 'not_found', 'Post not found');
   return post;
+}
+
+// ── Suspensions (CH13, ADR-026) ─────────────────────────────────────────────
+
+const SUSPENSION_SELECT = `
+  SELECT s.*, u.name AS user_name, cb.name AS created_by_name, ch.slug AS chapter_slug, ch.name AS chapter_name
+    FROM chapter_suspensions s
+    JOIN users u ON u.id = s.user_id
+    JOIN users cb ON cb.id = s.created_by
+    LEFT JOIN chapters ch ON ch.id = s.chapter_id`;
+
+function mapSuspension(r: Record<string, unknown>): ForumSuspension {
+  return {
+    id: String(r.id),
+    user: { userId: String(r.user_id), name: r.user_name ? String(r.user_name) : 'Bridge member' },
+    chapter: r.chapter_id ? { slug: String(r.chapter_slug), name: String(r.chapter_name) } : null,
+    reason: ((REPORT_REASONS as readonly string[]).includes(String(r.reason)) ? r.reason : 'other') as ReportReason,
+    note: r.note ? String(r.note) : null,
+    endsAt: r.ends_at ? String(r.ends_at) : null,
+    createdBy: r.created_by_name ? String(r.created_by_name) : 'A facilitator',
+    createdAt: String(r.created_at),
+  };
 }
 
 // ── /api/chapters/:slug/posts and /reports ──────────────────────────────────
@@ -108,6 +135,106 @@ export function registerChapterForum(app: Hono<AppEnv>) {
     const access = await accessForSlug(c.env, c.req.param('slug'), c.get('user'));
     if (!access.canModerate) throw new HttpError(403, 'forbidden', 'Only chapter leads and facilitators see reports');
     return c.json({ reports: await listReports(c.env, access.chapter.id) });
+  });
+
+  /** CH13: active suspensions covering this chapter (its own and all-chapter ones), for its facilitators. */
+  app.get('/:slug/suspensions', async (c) => {
+    requireUser(c);
+    const access = await accessForSlug(c.env, c.req.param('slug'), c.get('user'));
+    if (!access.isAdmin) throw new HttpError(403, 'forbidden', 'Only facilitators see suspensions');
+    const { results } = await c.env.DB.prepare(
+      `${SUSPENSION_SELECT}
+        WHERE (s.chapter_id = ? OR s.chapter_id IS NULL) AND s.lifted_at IS NULL AND (s.ends_at IS NULL OR s.ends_at > datetime('now'))
+        ORDER BY s.created_at DESC LIMIT 100`,
+    )
+      .bind(access.chapter.id)
+      .all<Record<string, unknown>>();
+    return c.json({ suspensions: results.map(mapSuspension) });
+  });
+
+  /** CH13 (ADR-026): a facilitator stops a member from writing here, or in all chapters. */
+  app.post('/:slug/suspensions', async (c) => {
+    const user = requireUser(c);
+    const input = await body(c, SuspendSchema);
+    const access = await accessForSlug(c.env, c.req.param('slug'), user);
+    if (!access.isAdmin) throw new HttpError(403, 'forbidden', 'Only facilitators can suspend members');
+    if (input.allChapters && adminIndustries(user) !== null) {
+      throw new HttpError(403, 'forbidden', 'Suspending from all chapters needs an all-industry facilitator');
+    }
+    if (input.userId === user.id) throw new HttpError(409, 'own_account', 'You cannot suspend yourself');
+    const target = await c.env.DB.prepare(
+      "SELECT id, (SELECT COUNT(*) FROM user_roles r WHERE r.user_id = users.id AND r.role IN ('admin', 'super_admin')) AS admin FROM users WHERE id = ?",
+    )
+      .bind(input.userId)
+      .first<{ id: string; admin: number }>();
+    if (!target) throw new HttpError(404, 'not_found', 'Member not found');
+    if (target.admin > 0) throw new HttpError(409, 'facilitator', 'Facilitators cannot be suspended here');
+    const chapterId = input.allChapters ? null : access.chapter.id;
+    const existing = await c.env.DB.prepare(
+      `SELECT 1 FROM chapter_suspensions WHERE user_id = ? AND chapter_id IS ? AND lifted_at IS NULL
+         AND (ends_at IS NULL OR ends_at > datetime('now'))`,
+    )
+      .bind(input.userId, chapterId)
+      .first();
+    if (existing) throw new HttpError(409, 'already_suspended', 'This member is already suspended here; lift it first to change it');
+
+    const id = newId('su');
+    const db = c.env.DB;
+    // Scope of the optional clean-up: this chapter's posts, or every chapter's.
+    const inScope = chapterId ? 'chapter_id = ?' : '1 = 1';
+    const scopeArgs = chapterId ? [chapterId] : [];
+    const cleanUp = input.hideContent
+      ? [
+          db.prepare(
+            `UPDATE content_reports SET resolution = 'actioned', resolved_by = ?, resolved_at = datetime('now')
+              WHERE resolution IS NULL AND (
+                (entity_type = 'post' AND entity_id IN (SELECT id FROM posts WHERE author_id = ? AND ${inScope}))
+                OR (entity_type = 'reply' AND entity_id IN (SELECT x.id FROM post_replies x WHERE x.author_id = ?
+                      AND x.post_id IN (SELECT id FROM posts WHERE ${inScope}))))`,
+          ).bind(user.id, input.userId, ...scopeArgs, input.userId, ...scopeArgs),
+          db.prepare(`UPDATE posts SET hidden_at = datetime('now'), hidden_by = ? WHERE author_id = ? AND hidden_at IS NULL AND ${inScope}`).bind(
+            user.id,
+            input.userId,
+            ...scopeArgs,
+          ),
+          db.prepare(
+            `UPDATE post_replies SET hidden_at = datetime('now'), hidden_by = ?
+              WHERE author_id = ? AND hidden_at IS NULL AND post_id IN (SELECT id FROM posts WHERE ${inScope})`,
+          ).bind(user.id, input.userId, ...scopeArgs),
+          // Visible reply counts follow the hidden replies.
+          db.prepare(
+            `UPDATE posts SET reply_count = (SELECT COUNT(*) FROM post_replies x WHERE x.post_id = posts.id AND x.hidden_at IS NULL)
+              WHERE id IN (SELECT post_id FROM post_replies WHERE author_id = ?)`,
+          ).bind(input.userId),
+        ]
+      : [];
+    await db.batch([
+      db.prepare(
+        `INSERT INTO chapter_suspensions (id, user_id, chapter_id, reason, note, ends_at, created_by)
+         VALUES (?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now', ?) END, ?)`,
+      ).bind(id, input.userId, chapterId, input.reason, input.note, input.days, `+${input.days ?? 0} days`, user.id),
+      ...cleanUp,
+    ]);
+    const row = await db.prepare(`${SUSPENSION_SELECT} WHERE s.id = ?`).bind(id).first<Record<string, unknown>>();
+    return c.json({ suspension: mapSuspension(row!) }, 201);
+  });
+
+  /** CH13: lift a suspension (facilitator of its chapter; all-chapter ones need an all-industry facilitator). */
+  app.post('/suspensions/:id/lift', async (c) => {
+    const user = requireUser(c);
+    const s = await c.env.DB.prepare(
+      `SELECT s.id, s.chapter_id, ch.industry_id FROM chapter_suspensions s LEFT JOIN chapters ch ON ch.id = s.chapter_id
+        WHERE s.id = ? AND s.lifted_at IS NULL`,
+    )
+      .bind(c.req.param('id'))
+      .first<{ id: string; chapter_id: string | null; industry_id: string | null }>();
+    if (!s) throw new HttpError(404, 'not_found', 'No active suspension with that id');
+    const allowed = s.chapter_id ? isChapterAdmin(user, s.industry_id) : adminIndustries(user) === null;
+    if (!allowed) throw new HttpError(403, 'forbidden', 'Only a facilitator of that chapter can lift it');
+    await c.env.DB.prepare("UPDATE chapter_suspensions SET lifted_by = ?, lifted_at = datetime('now') WHERE id = ? AND lifted_at IS NULL")
+      .bind(user.id, s.id)
+      .run();
+    return c.json({ ok: true });
   });
 
   /** CH11: help desk numbers and queues for the chapter team. */
@@ -210,6 +337,7 @@ posts.post('/:id/replies/:replyId/helpful', async (c) => {
   const user = requireUser(c);
   const { post, access } = await accessForPost(c.env, c.req.param('id'), user);
   if (post.author_id !== user.id) throw new HttpError(403, 'forbidden', 'Only the person who posted can mark a reply helpful');
+  requireNotSuspended(access);
   const reply = await c.env.DB.prepare('SELECT id, author_id, anonymous, hidden_at FROM post_replies WHERE id = ? AND post_id = ?')
     .bind(c.req.param('replyId'), post.id)
     .first<{ id: string; author_id: string; anonymous: number; hidden_at: string | null }>();
@@ -250,6 +378,7 @@ async function report(c: import('hono').Context<AppEnv>, replyId?: string) {
   const user = requireUser(c);
   const input = await body(c, ReportSchema);
   const { access } = await accessForPost(c.env, c.req.param('id') ?? '', user);
+  requireNotSuspended(access);
   const entity = await entityFor(c.env, access, c.req.param('id') ?? '', replyId);
   if (entity.authorId === user.id) throw new HttpError(409, 'own_content', 'You cannot report your own post or reply');
   await enforceDailyCap(c.env, 'content_reports', user.id, FORUM_LIMITS.reportsPerDay);

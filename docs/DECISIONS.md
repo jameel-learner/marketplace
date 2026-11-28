@@ -30,6 +30,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 023 | 2026-11-28 | Help requests: FL8 on `help` posts, triage through its own endpoint, the chapter team's help desk | Accepted |
 | 024 | 2026-11-28 | Referrals: a module of its own, private workplaces, routing at creation, forward by one-time link (no email to non-members), FL7 | Accepted (provisional) |
 | 025 | 2026-11-28 | Recognition: point rules, awards in one hook after flow moves, members-only people boards, public chapter boards, pay-it-forward prompt | Accepted (provisional) |
+| 026 | 2026-11-28 | Forum suspensions: facilitators block writing in one chapter or all chapters, for days or until lifted; reading stays; account suspension (A16) stays separate | Accepted |
 
 ---
 
@@ -348,3 +349,23 @@ hook after flow moves keeps every rule next to the flow that triggers it and tes
 people boards and the anonymous-reply rule keep recognition from undoing the privacy promises of ADR-020.
 **Provisional.** The weights, and whether people boards should be public, are open questions for the group; weights
 are one constant each.
+
+### ADR-026 Forum suspensions (CH13)
+**Decision.**
+- A **forum suspension** stops a member from writing in chapter forums: no posts (including the referral post a
+  referral request can create), replies, reports or "mark helpful". They can still read, and their membership, role
+  and points are unchanged. It is not an account suspension: `users.status` (A16) is v2 data and stays untouched.
+- Only **facilitators** suspend: of the chapter's industry for one chapter, or with an all-industry grant for all
+  chapters at once (`chapter_id` NULL). Leads report and hide; they do not suspend. Facilitators cannot suspend
+  themselves or another facilitator.
+- A suspension has a reason (the report reasons), an optional note, and either an end (1–365 days) or no end until a
+  facilitator lifts it. It is active while not lifted and not past its end. Rows are kept for the record
+  (`created_by`, `lifted_by`, timestamps) in `chapter_suspensions` (migration 0008).
+- Optionally, suspending also **hides the member's visible posts and replies** in that scope (spam clean-up), resolving
+  their open reports as actioned and recounting visible replies. Lifting does not restore them; moderators restore
+  items one by one (ADR-022).
+- The member sees why and until when on the chapter page; the API answers `403 suspended`.
+
+**Why.** The group asked for a safe space without exploitation (principle 2). Facilitators already curate services
+and approve chapters, so the stronger tool stays with them; leads keep the lighter tools. Keeping it in the chapters
+module means v2 and the fallback branch behave exactly as before.

@@ -159,7 +159,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | A13 | Delivery tracker | Live services, attendance, drop-off and no-show alerts. | MVP | Planned |
 | A14 | Outcome verification | Verify or reject reported outcomes (FL4). | MVP | Built |
 | A15 | Communications | Templated email; later SMS and WhatsApp, bulk by segment. | MVP | Planned |
-| A16 | Moderation | Reports, suspensions, rating review. | MVP | Planned |
+| A16 | Moderation | Reports, suspensions, rating review. v3: chapter forum reports and suspensions are built as CH13 (ADR-026); account-wide suspension (`users.status`) and rating review are still planned. | MVP | Planned |
 | A17 | Reports | KPI tiles plus a live workflow-pipeline view (count per state for FL1–FL5, drawn from `flows.ts`). Later: funnel over time, time-to-outcome, unmet demand. | MVP | Partial |
 | A18 | Configuration (Super Admin) | Industries, domains, skills, role profiles, service types, weights. Seeded as data now; admin UI later. | MVP | Partial |
 | A19 | Finalize into training batches and projects | "Ready to finalize" queue of accepted recipients not yet placed, grouped by service. Offerings become **training batches**, company listings become **projects to execute**; each has start and end dates and a milestone timeline (FL5). Facilitators and the delivering donors tick milestones; recipients see their own batch without other members' names. | MVP | Built |
@@ -238,7 +238,7 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 | CH10 | Services in chapters | A service can be listed in several chapters: its industry's chapters and cross-industry ones. Facilitators of the service's industry choose them in the service builder and change them on the service page ("Listed in chapters"); chapter pages list their published services; the catalogue filters by chapter (`?chapter=`), and a chapter page links to its filtered catalogue. Chapter leads do not tag services: facilitators curate them. | V3 | Built |
 | CH11 | Lead dashboard and weekly digest | For the chapter team (leads, co-leads, panel) and facilitators: a help desk with help requests by status and problem type, requests assigned to me, the triage queue, unanswered posts and new members. Built: the help desk on the chapter page. Not yet: referral requests needing a connector (with RF4) and the weekly email digest (Cron Trigger, once N1 email works). | V3 | Partial |
 | CH12 | Job-search playbook | Step-by-step guidance per chapter (get a referral first, prepare for the role, interview), editable by leads and linked from help requests. | V3 later | Planned |
-| CH13 | Chapter moderation | Report a post or reply (reason and note, once per person). Leads, co-leads and facilitators see a reports queue and hide, restore or dismiss; hidden items stay visible to moderators and their author (ADR-022). Built: report, queue, hide / restore / dismiss. Not yet: facilitators suspending users (A16). | V3 | Partial |
+| CH13 | Chapter moderation | Report a post or reply (reason and note, once per person). Leads, co-leads and facilitators see a reports queue and hide, restore or dismiss; hidden items stay visible to moderators and their author (ADR-022). Facilitators suspend a member from writing in one chapter's forum, or in all chapters (all-industry facilitators), for 1–365 days or until lifted, optionally hiding their posts; suspended members still read and see why (ADR-026). | V3 | Built |
 | CH14 | Chapters on mobile | Chapter feed, post, help request and referral request on the mobile app. | V3 | Planned |
 
 ### Referrals (RF), version 3
@@ -476,6 +476,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | CH13 Built: facilitators suspend members from writing in chapter forums (ADR-026, migration 0008). The smoke runner now stops loudly if the sample data cannot be reloaded. |
 | 2026-11-28 | v3 released to production (`version3_chapters@b4ca341`, migrations 0003–0007, sample packs 4–8). |
 | 2026-11-28 | New Bridge logo from the owner (U1): full logo on Sign in (with a dark-mode variant), the card as the header mark and favicon. Production release checklist for v3 (DEPLOYMENT.md B13). |
 | 2026-11-28 | Version 3 build, part 6: CH10 Built (chapter tags in the service builder and on the service page for facilitators, catalogue filter by chapter). Completes V3.2. |

@@ -4,6 +4,8 @@
  *
  * Help requests (CH8, FL8) and the lead dashboard (CH11) live here too (ADR-023).
  *
+ * Forum suspensions (CH13, ADR-026) are enforced through ForumAccess.suspension.
+ *
  * @feature CH6 CH7 CH8 CH9 CH11 CH13
  */
 import {
@@ -33,7 +35,7 @@ import {
 import type { Env, SessionUser } from '../../env';
 import { HttpError } from '../../lib/http';
 import { SERVICE_SELECT, json, mapService } from '../../lib/repo';
-import { isChapterAdmin, memberRole } from './repo';
+import { activeSuspension, isChapterAdmin, memberRole, type ActiveSuspension } from './repo';
 
 type Row = Record<string, unknown>;
 
@@ -55,6 +57,8 @@ export interface ForumAccess {
   seesAnonymous: boolean;
   /** Chapter team for help requests and the dashboard (CH8, CH11): same people as seesAnonymous. */
   isTeam: boolean;
+  /** CH13: active forum suspension covering this chapter (ADR-026); blocks writing, not reading. */
+  suspension: ActiveSuspension | null;
 }
 
 export async function forumAccess(env: Env, chapter: Row, user: SessionUser | null): Promise<ForumAccess> {
@@ -62,16 +66,18 @@ export async function forumAccess(env: Env, chapter: Row, user: SessionUser | nu
   const role = await memberRole(env, id, user?.id);
   const isAdmin = isChapterAdmin(user, str(chapter.industry_id));
   const canRead = !!role || isAdmin;
+  const suspension = await activeSuspension(env, user?.id, id);
   return {
     chapter: { id, slug: String(chapter.slug), name: String(chapter.name), status: String(chapter.status) },
     userId: user?.id ?? null,
     role,
     isAdmin,
     canRead,
-    canPost: canRead && chapter.status === 'active',
+    canPost: canRead && chapter.status === 'active' && !suspension,
     canModerate: isAdmin || role === 'lead' || role === 'co_lead',
     seesAnonymous: isAdmin || role === 'lead' || role === 'co_lead' || role === 'panel',
     isTeam: isAdmin || role === 'lead' || role === 'co_lead' || role === 'panel',
+    suspension,
   };
 }
 
@@ -80,8 +86,17 @@ export function requireRead(access: ForumAccess): void {
   if (!access.canRead) throw new HttpError(403, 'members_only', 'Join this chapter to read and write in its forum');
 }
 
+/** CH13: 403 `suspended` with the reason and end, for every write in the forum (ADR-026). */
+export function requireNotSuspended(access: ForumAccess): void {
+  const s = access.suspension;
+  if (!s) return;
+  const until = s.endsAt ? `until ${s.endsAt.slice(0, 16)} UTC` : 'until a facilitator lifts it';
+  throw new HttpError(403, 'suspended', `A facilitator has suspended you from writing in ${s.allChapters ? 'chapter forums' : 'this forum'} (${s.reason}), ${until}.`);
+}
+
 export function requirePost(access: ForumAccess): void {
   requireRead(access);
+  requireNotSuspended(access);
   if (!access.canPost) throw new HttpError(409, 'chapter_inactive', 'This chapter is paused or closed, so its forum is read-only');
 }
 
@@ -284,7 +299,9 @@ export async function getPostDetail(env: Env, access: ForumAccess, postId: strin
     replies,
     canReply: access.canPost && post.hidden_at === null,
     canModerate: access.canModerate,
-    canMarkHelpful: access.userId !== null && post.author_id === access.userId,
+    canMarkHelpful: access.userId !== null && post.author_id === access.userId && !access.suspension,
+    canSuspend: access.isAdmin,
+    suspended: !!access.suspension,
   };
 }
 

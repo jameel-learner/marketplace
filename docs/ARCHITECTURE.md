@@ -210,6 +210,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/chapters/:slug/posts?kind&cursor&limit` | member or the chapter's facilitator (`403 members_only` otherwise); 20 a page, max 50; `nextCursor` | CH6 CH7 |
 | POST | `/chapters/:slug/posts` | member or facilitator; chapter active; principles current; caps: 10 posts a day, 1 promotion a week per chapter | CH6 CH7 |
 | GET | `/chapters/:slug/reports` | lead, co-lead or facilitator (open reports grouped by item) | CH13 |
+| GET / POST | `/chapters/:slug/suspensions` | facilitator of the chapter (active suspensions here and for all chapters / suspend: `userId`, `reason`, `note`, `days` 1–365 or null, `allChapters` needs an all-industry grant, `hideContent`) | CH13 |
+| POST | `/chapters/suspensions/:id/lift` | facilitator of that chapter (all-chapter ones: all-industry facilitator) | CH13 |
 | GET | `/posts/:id` | as the feed; hidden posts only for moderators and the author; up to 200 replies | CH6 CH7 CH9 |
 | POST | `/posts/:id/replies` | as posting; `serviceId` must be a published service; cap 60 a day | CH6 CH9 |
 | POST | `/posts/:id/report`, `/posts/:id/replies/:replyId/report` | reader, not the author (reason, note; once per person; cap 30 a day) | CH13 |
@@ -252,7 +254,8 @@ Points are written only by `modules/recognition/awards.ts`: from the transition 
 Errors are always `{ "error": { "code", "message" } }`. The codes are `unauthenticated` 401, `forbidden` 403,
 `not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` / `not_placeable` /
 `not_live` / `closed` / `limit` / `slug_taken` / `principles_required` / `not_member` / `lead_cannot_leave` / `chapter_inactive` /
-`post_hidden` / `own_content` / `not_help` / `not_routed` / `not_open` / `own_request` / `own_invite` / `invite_used` 409, `members_only` 403, `use_triage` 422, `too_soon` / `rate_limited` 429
+`post_hidden` / `own_content` / `not_help` / `not_routed` / `not_open` / `own_request` / `own_invite` / `invite_used` /
+`already_suspended` / `own_account` / `facilitator` 409, `suspended` 403, `members_only` 403, `use_triage` 422, `too_soon` / `rate_limited` 429
 and `email_unconfigured` 503.
 
 ## 7. Web routes (apps/web/src/router.tsx)
@@ -278,7 +281,7 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 | `/recognition` | My points and recent entries, pay-it-forward prompt, top helpers of my chapters, public chapter ranking, month picker (v3 module) | RC1 RC2 RC3 |
 | `/services?chapter=` | Catalogue filtered by chapter (chapter select when the chapters module is on) | S5 CH10 |
 | `/services/:id` | Service page gains "Listed in chapters" with an editor for facilitators | S7 CH10 |
-| `/chapters/:slug/posts/:id` | Post with replies, reply with a suggested service and one-click apply, report, hide / restore / dismiss; for help requests: status, triage form, FL8 buttons from `nextStates()`; for referral posts: the request or "I can refer" | CH6 CH7 CH8 CH9 CH13 FL8 RF3 |
+| `/chapters/:slug/posts/:id` | Post with replies, reply with a suggested service and one-click apply, report, hide / restore / dismiss, suspend author (facilitators); for help requests: status, triage form, FL8 buttons from `nextStates()`; for referral posts: the request or "I can refer" | CH6 CH7 CH8 CH9 CH13 FL8 RF3 |
 | `/journey`, `/provider`, `/admin` | Redirect to `/recipient`, `/donor`, `/facilitate` | — |
 
 Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline), `components/MarketplaceFlow.tsx`
@@ -298,7 +301,7 @@ Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline
 Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `Stack` comes from
 `expo-router/stack`, tabs from `expo-router/native-tabs` (native) and `expo-router/ui` (web).
 
-## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql)
+## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql, 0008_chapter_suspensions.sql)
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
@@ -328,11 +331,12 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | referral_requests (v3) | RF2, FL7 | requester_id, chapter_id, post_id, company_id, role_title, job_url, note, share_profile, status, referrer_id, outcome_id |
 | referral_routes (v3) | RF3, RF4 | (request_id, user_id) PK, reason (employee, lead, forwarded, invited, volunteer), forwarded_by, seen_at, response |
 | referral_invites (v3) | RF3, RF4 one-time links; only the token's SHA-256 is stored | token_hash UNIQUE, request_id, created_by, reason, expires_at, used_by |
+| chapter_suspensions (v3) | CH13 forum suspensions (ADR-026); active while not lifted and not past `ends_at` | user_id, chapter_id (NULL = all chapters), reason, note, ends_at, created_by, lifted_by, lifted_at |
 | points_ledger (v3) | RC1, RC2; append-only, written only by `recognition/awards.ts` | user_id, chapter_id (NULL keeps it off boards), rule, points, entity_type, entity_id; UNIQUE (rule, entity_type, entity_id, user_id) |
 | recognition_prompts (v3) | RC3 dismissed prompts | (user_id, kind, entity_id) PK, dismissed_at |
 | content_reports (v3) | CH13, reusable by T4; open while `resolution` is NULL | entity_type, entity_id, chapter_id, reporter_id, reason, note, resolution (actioned, dismissed); unique per reporter and item |
 
-Schema changes go in a **new** numbered migration (`0008_…sql` next). Never edit an applied migration, and from 0003
+Schema changes go in a **new** numbered migration (`0009_…sql` next). Never edit an applied migration, and from 0003
 on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)
@@ -410,7 +414,7 @@ Mobile: set `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` to the Worker URL, t
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 244 checks) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 269 checks) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)

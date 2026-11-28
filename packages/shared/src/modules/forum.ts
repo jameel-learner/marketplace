@@ -102,6 +102,20 @@ export const ReportSchema = z.object({
 export type ReportInput = z.input<typeof ReportSchema>;
 
 export const ModerateSchema = z.object({ action: z.enum(MODERATION_ACTIONS) });
+
+/** CH13 (ADR-026): a facilitator stops a member from writing in this chapter's forum, or in all chapters. */
+export const SuspendSchema = z.object({
+  userId: z.string().min(1).max(64),
+  reason: z.enum(REPORT_REASONS),
+  note: z.string().trim().max(500).nullable().default(null),
+  /** 1-365 days; null = until a facilitator lifts it. */
+  days: z.number().int().min(1).max(365).nullable().default(null),
+  /** All chapters at once (needs an all-industry facilitator). */
+  allChapters: z.boolean().default(false),
+  /** Also hide their visible posts and replies in that scope (spam clean-up). */
+  hideContent: z.boolean().default(false),
+});
+export type SuspendInput = z.input<typeof SuspendSchema>;
 export type ModerateInput = z.input<typeof ModerateSchema>;
 
 // ── Cursor (feed ordered by last_activity_at DESC, id DESC) ─────────────────
@@ -196,6 +210,10 @@ export interface PostDetail extends PostSummary {
   canModerate: boolean;
   /** Caller wrote the post, so may mark other people's replies helpful. */
   canMarkHelpful: boolean;
+  /** CH13: facilitator of the chapter, so may suspend authors (ADR-026). */
+  canSuspend: boolean;
+  /** CH13: the caller is suspended from writing here. */
+  suspended: boolean;
 }
 
 export interface PostPage {
@@ -232,4 +250,18 @@ export interface ChapterDashboard {
   assignedToMe: PostSummary[];
   /** Visible posts with no reply yet, oldest first (max 10). */
   unanswered: PostSummary[];
+}
+
+/** CH13: an active forum suspension, as facilitators see it (ADR-026). */
+export interface ForumSuspension {
+  id: string;
+  user: { userId: string; name: string };
+  /** null = all chapters. */
+  chapter: { slug: string; name: string } | null;
+  reason: ReportReason;
+  note: string | null;
+  /** null = until lifted. */
+  endsAt: string | null;
+  createdBy: string;
+  createdAt: string;
 }

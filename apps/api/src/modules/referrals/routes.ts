@@ -17,7 +17,7 @@ import {
 } from '@bridge/shared';
 import type { AppEnv, Env } from '../../env';
 import { HttpError, body, newId, requireUser } from '../../lib/http';
-import { ensurePrinciplesAccepted, joinStatement, memberRole } from '../chapters/repo';
+import { activeSuspension, ensurePrinciplesAccepted, joinStatement, memberRole } from '../chapters/repo';
 import {
   MAX_LIST,
   REQUEST_SELECT,
@@ -98,6 +98,10 @@ referrals.post('/', async (c) => {
   if (input.postInChapter) {
     if (!chapter) throw new HttpError(422, 'invalid', 'postInChapter: choose a chapter to post in');
     if (chapter.status !== 'active') throw new HttpError(409, 'chapter_inactive', 'That chapter is paused, so you cannot post in it');
+    // CH13: a forum suspension also blocks the referral post (ADR-026); the request itself is still allowed.
+    if (await activeSuspension(c.env, user.id, chapter.id)) {
+      throw new HttpError(403, 'suspended', 'You are suspended from writing in this chapter forum; send the request without posting it');
+    }
     await ensurePrinciplesAccepted(c.env, user.id);
   }
 

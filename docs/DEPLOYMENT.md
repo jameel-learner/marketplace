@@ -93,7 +93,7 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 ### A-smoke. API smoke suites (v3, local only)
 
 With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
-(`scripts/smoke/`, 244 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
+(`scripts/smoke/`, 269 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
 the **local** database only. `pnpm smoke forum help` runs some. Details: `scripts/smoke/README.md`.
 
 ## Part B: Production on Cloudflare (free tier)
@@ -158,6 +158,13 @@ npx wrangler secret put DEMO_INBOX    # inbox that receives codes for sample acc
 ```
 
 Secrets apply immediately; no redeploy is needed. Gmail allows about 500 emails a day, which is fine for a pilot.
+Use a Gmail account made for Bridge (not a personal one): every sign-in email shows it as the sender ("Bridge
+<address>"). Keep the address out of the repository (it is public).
+
+**Check it works:** on the live site, sign in with a real address you can read. The 6-digit code should arrive from the
+Bridge Gmail within a minute (look in Spam the first time and mark it "Not spam"). Sample-account codes go to
+`DEMO_INBOX`. If no code arrives: `npx wrangler tail` while you sign in shows the SMTP error; a wrong App Password
+shows as an authentication failure. **Before inviting real users,** turn demo login off (B7a).
 
 ### B5. Store the secrets in Cloudflare
 

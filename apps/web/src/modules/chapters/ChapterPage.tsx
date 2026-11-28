@@ -2,7 +2,7 @@
  * One chapter (/chapters/:slug): what it covers, who to go to (lead, co-leads, panel),
  * lead contact, curated services listed here, chapters inside it, join / leave, and for
  * leads and facilitators: member roles and the contact settings. The forum (CH6) sits on top.
- * @feature CH1 CH2 CH3 CH4 CH6 CH10 FL6 RC2
+ * @feature CH1 CH2 CH3 CH4 CH6 CH10 CH13 FL6 RC2
  */
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -18,7 +18,7 @@ import {
 import { api, useMe, useModule, useSkillNames, useTaxonomy } from '../../api';
 import { Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, Panel, SectionHeading, ServiceCard, StatusBadge, initials } from '../../components/ui';
 import { ChapterActions, ChapterCard, JoinButton, RolePill, useIndustryName, useInvalidateChapters } from './common';
-import { ChapterForum } from './forum';
+import { ChapterForum, SuspendButton } from './forum';
 import { TopHelpers } from '../recognition/RecognitionPage';
 
 export function ChapterPage() {
@@ -160,15 +160,20 @@ function ManageMembers({ chapter: c }: { chapter: ChapterDetail }) {
     <section>
       <SectionHeading aside={<span className="text-sm text-subtle">Visible to leads and facilitators only</span>}>Members and roles</SectionHeading>
       <div className="card divide-y divide-line p-0">
-        {c.members!.map((m) => <MemberRow key={m.userId} member={m} roles={roles} locked={!c.canReview && m.role === 'lead'} onSave={(role, focus) => save.mutate({ userId: m.userId, role, focus })} busy={save.isPending} />)}
+        {c.members!.map((m) => (
+          <MemberRow key={m.userId} member={m} roles={roles} locked={!c.canReview && m.role === 'lead'} onSave={(role, focus) => save.mutate({ userId: m.userId, role, focus })} busy={save.isPending}>
+            {c.forum.canSuspend && <SuspendButton slug={c.slug} userId={m.userId} name={m.name} />}
+          </MemberRow>
+        ))}
       </div>
       <div className="mt-2"><ErrorNote error={save.error} /></div>
     </section>
   );
 }
 
-function MemberRow({ member: m, roles, locked, onSave, busy }: {
+function MemberRow({ member: m, roles, locked, onSave, busy, children }: {
   member: ChapterPerson; roles: readonly ChapterRole[]; locked: boolean; onSave: (role: ChapterRole, focus: string | null) => void; busy: boolean;
+  children?: React.ReactNode;
 }) {
   const [role, setRole] = useState<ChapterRole>(m.role);
   const [focus, setFocus] = useState(m.focus ?? '');
@@ -186,6 +191,7 @@ function MemberRow({ member: m, roles, locked, onSave, busy }: {
           <button className="btn-subtle btn-sm" disabled={!dirty || busy} onClick={() => onSave(role, focus.trim() || null)}>Save</button>
         </>
       )}
+      {children}
     </div>
   );
 }

@@ -156,5 +156,41 @@ ok(pp.status === 409, 'posting in a paused chapter: 409', pp.data);
 ok((await call('GET', '/posts/po-emb-01', T.faisal)).data.post.canReply === false, 'canReply false while paused');
 ok((await call('POST', '/flows/chapter/ch-embedded/transition', T.admin, { to: 'active' })).status === 200, 'facilitator reopens');
 
+console.log('Forum suspensions (CH13, ADR-026)');
+const sana = await demo('sana.mirza@example.com'); // Java and AI member, author of po-java-02
+const hina = await demo('hina.farooqui@example.com'); // Java lead
+const susp = { userId: 'sk-102', reason: 'spam', note: 'Repeated paid promotions', days: 7, hideContent: true };
+ok((await call('POST', '/chapters/java/suspensions', hina, susp)).status === 403, 'a chapter lead cannot suspend');
+ok((await call('POST', '/chapters/java/suspensions', T.admin, { ...susp, userId: 'adm-it' })).status === 409, 'a facilitator cannot suspend themselves');
+ok((await call('POST', '/chapters/java/suspensions', T.admin, { ...susp, userId: 'adm-super' })).status === 409, 'facilitators cannot be suspended');
+ok((await call('POST', '/chapters/java/suspensions', T.admin, { ...susp, allChapters: true })).status === 403, 'all chapters needs an all-industry facilitator');
+const s1 = await call('POST', '/chapters/java/suspensions', T.admin, susp);
+ok(s1.status === 201 && s1.data.suspension.endsAt && s1.data.suspension.chapter?.slug === 'java', 'IT facilitator suspends a member from the Java forum for 7 days', s1.data);
+ok((await call('POST', '/chapters/java/suspensions', T.admin, susp)).status === 409, 'already suspended: 409');
+ok(!(await call('GET', '/chapters/java/posts?limit=50', T.bilal)).data.posts.some((p) => p.id === 'po-java-02'), 'their posts are hidden (clean-up)');
+const sp = await call('POST', '/chapters/java/posts', sana, { kind: 'discussion', title: 'Am I still able to post?', body: 'Checking whether posting works.' });
+ok(sp.status === 403 && JSON.stringify(sp.data).includes('suspended'), 'suspended member cannot post', sp.data);
+ok((await call('POST', '/posts/po-java-01/replies', sana, { body: 'Trying to reply here.' })).status === 403, '... nor reply');
+ok((await call('POST', '/posts/po-java-01/report', sana, { reason: 'spam' })).status === 403, '... nor report');
+ok((await call('GET', '/chapters/java/posts', sana)).status === 200, '... but can still read');
+const sd = (await call('GET', '/chapters/java', sana)).data.chapter.forum;
+ok(sd.canPost === false && sd.mySuspension?.reason === 'spam' && sd.mySuspension.allChapters === false, 'chapter page tells them why', sd);
+ok((await call('POST', '/chapters/ai/posts', sana, { kind: 'discussion', title: 'Hello from the AI chapter', body: 'This chapter is not covered by the suspension.' })).status === 201, 'other chapters are unaffected');
+const list = await call('GET', '/chapters/java/suspensions', T.admin);
+ok(list.status === 200 && list.data.suspensions.length === 1 && list.data.suspensions[0].user.name === 'Sana Mirza', 'facilitator sees the suspension list');
+ok((await call('GET', '/chapters/java/suspensions', hina)).status === 403, 'leads do not see it');
+ok((await call('GET', '/chapters/java', T.admin)).data.chapter.forum.canSuspend === true && (await call('GET', '/chapters/java', hina)).data.chapter.forum.canSuspend === false, 'canSuspend for facilitators only');
+ok((await call('POST', `/chapters/suspensions/${s1.data.suspension.id}/lift`, hina)).status === 403, 'a lead cannot lift');
+ok((await call('POST', `/chapters/suspensions/${s1.data.suspension.id}/lift`, T.admin)).status === 200, 'facilitator lifts');
+ok((await call('POST', '/chapters/java/posts', sana, { kind: 'discussion', title: 'Back after the suspension', body: 'Thanks for lifting it, I will follow the principles.' })).status === 201, 'can post again after lifting');
+ok(!(await call('GET', '/chapters/java/posts?limit=50', T.bilal)).data.posts.some((p) => p.id === 'po-java-02'), 'lifting does not restore hidden posts');
+const allSusp = await call('POST', '/chapters/ai/suspensions', T.super, { userId: 'sk-120', reason: 'harassment', allChapters: true });
+ok(allSusp.status === 201 && allSusp.data.suspension.chapter === null && allSusp.data.suspension.endsAt === null, 'all-industry facilitator suspends from all chapters, until lifted', allSusp.data);
+ok((await call('POST', '/chapters/ai/posts', T.zoya, { kind: 'discussion', title: 'Is posting blocked?', body: 'Checking an all-chapter suspension.' })).status === 403, 'blocked in every chapter');
+const rq = await call('POST', '/referrals', T.zoya, { companyName: 'Zephyr Systems', roleTitle: 'ML Engineer', note: 'One RAG project shipped, evals with a golden dataset, looking for a role.', chapterId: 'ch-ai', postInChapter: true, shareProfile: true });
+ok(rq.status === 403, 'nor via a referral post', rq.data);
+ok((await call('POST', `/chapters/suspensions/${allSusp.data.suspension.id}/lift`, T.admin)).status === 403, 'IT facilitator cannot lift an all-chapter suspension');
+ok((await call('POST', `/chapters/suspensions/${allSusp.data.suspension.id}/lift`, T.super)).status === 200, 'all-industry facilitator lifts it');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -28,11 +28,25 @@ if (!health?.ok) {
 }
 
 const run = (cmd, cwd) => execSync(cmd, { cwd, stdio: ['ignore', 'pipe', 'pipe'], shell: true }).toString();
+
+/** Wipe + reseed. A failure here (for example a new table missing from seed/wipe.sql) stops the run loudly. */
+function reload() {
+  try {
+    run('pnpm exec wrangler d1 execute bridge-db --local --file seed/wipe.sql', api);
+    run('pnpm db:seed:local', api);
+  } catch (e) {
+    const out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
+    const line = out.split('\n').find((l) => /ERROR|failed/.test(l)) ?? e.message;
+    console.error('\nCould not reload the sample data. Is every new table in apps/api/seed/wipe.sql (children first)?');
+    console.error(line.trim());
+    process.exit(1);
+  }
+}
+
 const results = [];
 for (const suite of suites) {
   process.stdout.write(`\n== ${suite}: reloading sample data… `);
-  run('pnpm exec wrangler d1 execute bridge-db --local --file seed/wipe.sql', api);
-  run('pnpm db:seed:local', api);
+  reload();
   console.log('done');
   let out = '';
   let ok = true;
@@ -47,7 +61,6 @@ for (const suite of suites) {
 }
 
 // Leave clean sample data behind.
-run('pnpm exec wrangler d1 execute bridge-db --local --file seed/wipe.sql', api);
-run('pnpm db:seed:local', api);
+reload();
 console.log(`\n${results.map((r) => `${r.ok ? 'PASS' : 'FAIL'} ${r.suite}`).join('\n')}`);
 process.exit(results.every((r) => r.ok) ? 0 : 1);

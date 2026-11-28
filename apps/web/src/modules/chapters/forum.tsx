@@ -4,6 +4,7 @@
  * Every rule (who sees whom, who moderates) comes from the API's flags, never from the UI.
  * Help requests (CH8, FL8): status, triage form and buttons from nextStates(); the chapter
  * team's help desk (CH11).
+ * Forum suspensions (CH13, ADR-026): notice, facilitator list with lift, suspend form.
  * @feature CH6 CH7 CH8 CH9 CH11 CH13 RC1
  */
 import { useState, type FormEvent } from 'react';
@@ -150,6 +151,8 @@ export function ChapterForum({ chapter: c }: { chapter: ChapterDetail }) {
     <section className="space-y-3">
       {heading}
       {c.status !== 'active' && <Panel tone="note">This chapter is {stateLabel(c.status).toLowerCase()}, so its forum is read-only.</Panel>}
+      {f.mySuspension && <SuspendedNotice s={f.mySuspension} />}
+      {f.canSuspend && <SuspensionsList slug={c.slug} />}
       {f.isTeam && <HelpDesk slug={c.slug} />}
       {showReports && f.canModerate && <ReportsQueue slug={c.slug} />}
       {composing && <PostComposer chapter={c} onDone={() => setComposing(false)} />}
@@ -331,7 +334,7 @@ export function PostPage() {
           {(p.openReports ?? 0) > 0 && <span className="lozenge lz-removed">{p.openReports} open {p.openReports === 1 ? 'report' : 'reports'}</span>}
         </div>
         <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{p.body}</p>
-        <ItemTools post={p} hidden={p.hidden} openReports={p.openReports} reportedByMe={p.reportedByMe} mine={p.author.isMe} />
+        <ItemTools post={p} hidden={p.hidden} openReports={p.openReports} reportedByMe={p.reportedByMe} mine={p.author.isMe} authorId={p.author.userId} authorName={p.author.name} />
       </article>
       {p.help && <HelpPanel post={p} />}
       {p.kind === 'referral' && <PostReferral postId={p.id} />}
@@ -344,7 +347,13 @@ export function PostPage() {
       ) : (
         <Empty>No replies yet.</Empty>
       )}
-      {p.canReply ? <ReplyComposer post={p} /> : !p.hidden && <Panel tone="note">Replies are closed while the chapter is paused.</Panel>}
+      {p.canReply ? (
+        <ReplyComposer post={p} />
+      ) : p.suspended ? (
+        <Panel tone="note">A facilitator has suspended you from writing in this forum. You can still read it.</Panel>
+      ) : (
+        !p.hidden && <Panel tone="note">Replies are closed while the chapter is paused.</Panel>
+      )}
     </div>
   );
 }
@@ -361,7 +370,7 @@ function ReplyCard({ post, reply: r, canApply }: { post: PostDetail; reply: Foru
       </div>
       <p className="whitespace-pre-wrap text-sm text-ink">{r.body}</p>
       {r.service && <SuggestedService post={post} service={r.service} status={r.myEnrollmentStatus} canApply={canApply} />}
-      <ItemTools post={post} replyId={r.id} hidden={r.hidden} openReports={r.openReports} reportedByMe={r.reportedByMe} mine={r.author.isMe} />
+      <ItemTools post={post} replyId={r.id} hidden={r.hidden} openReports={r.openReports} reportedByMe={r.reportedByMe} mine={r.author.isMe} authorId={r.author.userId} authorName={r.author.name} />
     </li>
   );
 }
@@ -459,8 +468,9 @@ function ServicePicker({ chapterSlug, value, onChange, onClose }: { chapterSlug:
 }
 
 /** Report (members) and hide / restore / dismiss (moderators). CH13. */
-function ItemTools({ post, replyId, hidden, openReports, reportedByMe, mine }: {
+function ItemTools({ post, replyId, hidden, openReports, reportedByMe, mine, authorId, authorName }: {
   post: PostDetail; replyId?: string; hidden: boolean; openReports: number | null; reportedByMe: boolean; mine: boolean;
+  authorId?: string | null; authorName?: string;
 }) {
   const qc = useQueryClient();
   const [reporting, setReporting] = useState(false);
@@ -490,6 +500,7 @@ function ItemTools({ post, replyId, hidden, openReports, reportedByMe, mine }: {
             <Icon d={ICONS.flag} className="h-3.5 w-3.5" />Report
           </button>
         ))}
+        {post.canSuspend && authorId && !mine && <SuspendButton slug={post.chapter.slug} userId={authorId} name={authorName ?? 'this member'} />}
         {post.canModerate && (
           <span className="ml-auto flex flex-wrap gap-1.5">
             {hidden ? (
@@ -674,5 +685,99 @@ function MarkHelpful({ postId, replyId }: { postId: string; replyId: string }) {
         <Icon d={ICONS.check} className="h-3.5 w-3.5" />Mark helpful
       </button>
     </span>
+  );
+}
+
+// ── Forum suspensions (CH13, ADR-026) ───────────────────────────────────────
+
+function SuspendedNotice({ s }: { s: { reason: string; endsAt: string | null; allChapters: boolean } }) {
+  const reason = REPORT_REASON_LABELS[s.reason as ReportReason] ?? s.reason;
+  return (
+    <Panel tone="note">
+      A facilitator has suspended you from writing in {s.allChapters ? 'chapter forums' : 'this forum'} ({reason.toLowerCase()})
+      {s.endsAt ? ` until ${new Date(s.endsAt.replace(' ', 'T') + 'Z').toLocaleString()}` : ' until they lift it'}. You can still read.
+    </Panel>
+  );
+}
+
+/** Facilitators: active suspensions covering this chapter, with Lift. */
+function SuspensionsList({ slug }: { slug: string }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['chapters', 'suspensions', slug], queryFn: () => api.chapterSuspensions(slug).then((r) => r.suspensions) });
+  const lift = useMutation({
+    mutationFn: (id: string) => api.liftSuspension(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['chapters'] }),
+  });
+  if (!q.data?.length) return null;
+  return (
+    <div className="card space-y-2 border-l-4 border-l-[var(--lz-moved-fg)]">
+      <h3 className="font-semibold text-ink">Suspended from writing</h3>
+      <ul className="divide-y divide-line text-sm">
+        {q.data.map((s) => (
+          <li key={s.id} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold text-ink">{s.user.name}</span>
+              <span className="block text-xs text-subtle">
+                {s.chapter ? s.chapter.name : 'All chapters'} · {REPORT_REASON_LABELS[s.reason]} · {s.endsAt ? `until ${s.endsAt.slice(0, 16)} UTC` : 'until lifted'} · by {s.createdBy}
+                {s.note ? ` · “${s.note}”` : ''}
+              </span>
+            </span>
+            <button className="btn-subtle btn-sm" disabled={lift.isPending} onClick={() => lift.mutate(s.id)}>Lift</button>
+          </li>
+        ))}
+      </ul>
+      <ErrorNote error={lift.error} />
+    </div>
+  );
+}
+
+const SUSPEND_DAYS: { label: string; days: number | null }[] = [
+  { label: '1 day', days: 1 },
+  { label: '7 days', days: 7 },
+  { label: '30 days', days: 30 },
+  { label: '90 days', days: 90 },
+  { label: 'Until I lift it', days: null },
+];
+
+/** Facilitators: suspend a member from writing in this chapter's forum (or all chapters). */
+export function SuspendButton({ slug, userId, name }: { slug: string; userId: string; name: string }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<ReportReason>('spam');
+  const [daysIdx, setDaysIdx] = useState(1);
+  const [note, setNote] = useState('');
+  const [allChapters, setAllChapters] = useState(false);
+  const [hideContent, setHideContent] = useState(false);
+  const save = useMutation({
+    mutationFn: () => api.suspendMember(slug, { userId, reason, note: note.trim() || null, days: SUSPEND_DAYS[daysIdx]!.days, allChapters, hideContent }),
+    onSuccess: () => {
+      setOpen(false);
+      qc.invalidateQueries({ queryKey: ['chapters'] });
+    },
+  });
+  if (!open) {
+    return <button className="text-xs text-subtle hover:text-ink" onClick={() => setOpen(true)}>Suspend {name}</button>;
+  }
+  return (
+    <div className="basis-full space-y-2 rounded-lg border border-line bg-raised/50 p-3 text-sm">
+      <p className="font-semibold text-ink">Suspend {name} from writing</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <select className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
+          {REPORT_REASONS.map((r) => <option key={r} value={r}>{REPORT_REASON_LABELS[r]}</option>)}
+        </select>
+        <select className="input" aria-label="How long" value={daysIdx} onChange={(e) => setDaysIdx(Number(e.target.value))}>
+          {SUSPEND_DAYS.map((d, i) => <option key={d.label} value={i}>{d.label}</option>)}
+        </select>
+        <input className="input sm:col-span-2" placeholder="Note for the record (optional)" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={hideContent} onChange={(e) => setHideContent(e.target.checked)} />Also hide their posts and replies here</label>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={allChapters} onChange={(e) => setAllChapters(e.target.checked)} />All chapters (needs an all-industry facilitator)</label>
+      <p className="text-xs text-subtle">They can still read. Lifting it later does not restore hidden posts.</p>
+      <div className="flex gap-2">
+        <button className="btn-primary btn-sm" disabled={save.isPending} onClick={() => save.mutate()}>Suspend</button>
+        <button className="btn-subtle btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+      <ErrorNote error={save.error} />
+    </div>
   );
 }

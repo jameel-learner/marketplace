@@ -23,7 +23,7 @@ export const LEAD_ASSIGNABLE_ROLES = ['co_lead', 'panel', 'member'] as const sat
 export const TEAM_ROLES = ['lead', 'co_lead', 'panel'] as const satisfies readonly ChapterRole[];
 
 /** Path words under /api/chapters that can never be a chapter slug. */
-export const RESERVED_CHAPTER_SLUGS = ['mine', 'principles', 'proposals', 'review', 'auto-join', 'posts', 'service-tags'] as const;
+export const RESERVED_CHAPTER_SLUGS = ['mine', 'principles', 'proposals', 'review', 'auto-join', 'posts', 'service-tags', 'suspensions'] as const;
 
 /** "Embedded & IoT" -> "embedded-iot". */
 export function chapterSlug(name: string): string {
@@ -140,6 +140,10 @@ export interface ChapterDetail extends ChapterSummary {
     canModerate: boolean;
     /** Lead, co-lead, panel or facilitator: sees the help desk and dashboard (CH8, CH11). */
     isTeam: boolean;
+    /** CH13: facilitator of this chapter, so may suspend members from its forum (ADR-026). */
+    canSuspend: boolean;
+    /** CH13: the caller's own active suspension covering this chapter, if any. */
+    mySuspension: { reason: string; endsAt: string | null; allChapters: boolean } | null;
     /** Open reports waiting for the chapter's moderators; null for everyone else. */
     openReports: number | null;
   };

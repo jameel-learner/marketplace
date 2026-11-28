@@ -13,8 +13,9 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** the remaining web items the owner kept in scope (2026-11-28): CH13 suspend users, CH11 weekly lead
-digest (needs email), CH12 job-search playbook, RF6 suggested referrers; then V3.7 mobile. Run `pnpm smoke` (with
+**Next task:** the remaining web items the owner kept in scope (2026-11-28): CH12 job-search playbook, RF6 suggested
+referrers, CH11 weekly lead digest (needs email: the owner is setting up a Bridge Gmail, DEPLOYMENT.md B4a); then V3.7
+mobile. CH13 suspensions are built but not yet released (migration 0008). Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
 **Live:** production runs v3 (`version3_chapters` at `b4ca341`, released 2026-11-28) with migrations 0001–0007 and
 sample packs 1–8. Rollback and restore bookmark: DEPLOYMENT.md B13.
@@ -500,3 +501,27 @@ Technical:
   signed in as a sample chapter lead through `?next=`, chapter page with forum, help desk and team; v2 donor page; no
   console errors; signed out afterwards.
 - **Not verified live:** every v3 flow by hand (the smoke suites cover them locally); email (no `SMTP_PASS`).
+
+### 2026-11-28: Session 15 (CH13 forum suspensions; email set-up)
+
+- **Owner:** asked for suspensions; has created a dedicated Gmail account for Bridge and asked for the steps to make
+  sign-up and sign-in emails real (answered in chat; DEPLOYMENT.md B4a gains the check and troubleshooting steps; the
+  address is not written into the public repo).
+- **Decision (ADR-026):** forum suspension, not account suspension: facilitators block writing (posts, referral posts,
+  replies, reports, mark helpful) in one chapter or all chapters (all-industry facilitators), 1–365 days or until
+  lifted, optional clean-up that hides the member's posts; reading stays; leads do not suspend; facilitators cannot be
+  suspended; `users.status` (A16, v2) untouched.
+- **Built:** migration `0008_chapter_suspensions.sql`; `activeSuspension()`; `ForumAccess.suspension` and
+  `requireNotSuspended()`; routes `GET/POST /chapters/:slug/suspensions`, `POST /chapters/suspensions/:id/lift`;
+  chapter detail `forum.canSuspend` / `forum.mySuspension`; post `canSuspend` / `suspended`; referral post blocked when
+  suspended; web: notice for the member, "Suspended from writing" list with Lift, "Suspend …" on posts, replies and the
+  members list. CH13 Built.
+- **Found and fixed:** `seed/wipe.sql` did not clear the new table, so the local reset failed half-way (D1 foreign
+  keys) and left stale data; the smoke runner crashed but the failure was easy to miss. Wipe fixed, and the runner now
+  stops with "Could not reload the sample data … wipe.sql" and the SQL error.
+- **Tests:** 1 new unit test (40 total); forum suite +25 checks (86). `pnpm smoke`: 59 + 86 + 35 + 54 + 35 = 269, all
+  passing on fresh data.
+- **Verified locally (Chrome):** as the IT facilitator, suspended a member from a Java post (form: reason, length,
+  note, clean-up, all chapters); the chapter page lists the suspension with Lift and offers Suspend per member; as the
+  member, the forum shows the notice and no "New post", and posts can still be read.
+- **Not verified:** production (needs the next release: migration 0008 and deploy, DEPLOYMENT.md B13 steps 2 and 4).
