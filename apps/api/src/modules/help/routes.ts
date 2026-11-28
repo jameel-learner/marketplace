@@ -169,7 +169,7 @@ help.post('/ask', async (c) => {
       }),
       signal: AbortSignal.timeout(25_000),
     });
-    if (!res.ok) throw await openrouterError('chat', res);
+    if (!res.ok) throw await openrouterError('chat', res, env);
     const json = (await res.json()) as { choices: { message: { content: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
     const answer = (json.choices[0]?.message.content ?? '').trim();
     if (!answer) throw new Error('empty answer');

@@ -22,8 +22,15 @@ export const openrouterHeaders = (env: Env) => ({
   ...(env.APP_URL ? { 'HTTP-Referer': env.APP_URL } : {}),
 });
 /** An error that carries the start of OpenRouter's reply (never the key) so the Worker log says why. */
-export const openrouterError = async (what: string, res: Response) =>
-  new Error(`${what} ${res.status}: ${(await res.text().catch(() => '')).replace(/s+/g, ' ').slice(0, 200)}`);
+export const openrouterError = async (what: string, res: Response, env?: Env) => {
+  const body = (await res.text().catch(() => '')).replace(/s+/g, ' ').slice(0, 200);
+  return new Error(`${what} ${res.status}: ${body}${env && res.status < 500 ? ` (key ${keyShape(env)})` : ''}`);
+};
+/** Describes the key without revealing it, to diagnose a mis-pasted secret. */
+export const keyShape = (env: Env) => {
+  const k = openrouterKey(env);
+  return `length ${k.length}, ${k.startsWith('sk-or-') ? 'starts sk-or-' : 'does NOT start sk-or-'}${/s/.test(k) ? ', has spaces or line breaks' : ''}${/[^!-~]/.test(k) ? ', has unusual characters' : ''}`;
+};
 
 type Topic = HelpTopic & { vector?: string };
 const topics = Object.values(HELP_INDEX.topics) as Topic[];
@@ -78,7 +85,7 @@ export async function embedQuestion(env: Env, question: string): Promise<{ vecto
     body: JSON.stringify({ model: embedModel(env), input: question, dimensions: HELP_VECTORS.dims }),
     signal: AbortSignal.timeout(15_000),
   });
-  if (!res.ok) throw await openrouterError('embeddings', res);
+  if (!res.ok) throw await openrouterError('embeddings', res, env);
   const json = (await res.json()) as { data: { embedding: number[] }[]; usage?: { prompt_tokens?: number } };
   const v = json.data[0]!.embedding;
   const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1;
