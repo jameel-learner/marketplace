@@ -7,7 +7,7 @@ Bridge is a two-sided marketplace (seekers ↔ volunteer providers, curated by c
 2. Run `pnpm verify` (typecheck + tests + traceability). Fix anything red before new work.
 
 ## The three living docs (keep them true)
-- `docs/FEATURES.md` is the **source of truth**: feature IDs, statuses (`Built`/`Partial`/`Planned`), flow tables FL1–FL4, changelog.
+- `docs/FEATURES.md` is the **source of truth**: feature IDs, statuses (`Built`/`Partial`/`Planned`), flow tables FL1–FL8, changelog.
 - `docs/ARCHITECTURE.md`: route maps (API, web, mobile) with feature IDs, data model, design tokens, deploy.
 - `docs/IMPLEMENTATION_PLAN.md`: phases and tasks (checkboxes), decisions summary, open questions, session log.
 - `docs/DECISIONS.md`: ADRs. Append; never rewrite history.
@@ -31,8 +31,8 @@ Bridge is a two-sided marketplace (seekers ↔ volunteer providers, curated by c
 
 ## End of every session
 Tick tasks, move "Resume here", append a Session log entry (what changed, decisions, what was and was not verified),
-update FEATURES statuses and ARCHITECTURE routes, then `pnpm verify`.
+update FEATURES statuses and ARCHITECTURE routes, then `pnpm verify` (and `pnpm smoke` when v3 modules changed).
 
 ## Commands
 `pnpm db:reset:local` · `pnpm dev` (Worker + web on :8787) · `pnpm dev:web` (Vite HMR :5173) · `pnpm dev:mobile` ·
-`pnpm verify` · `pnpm deploy`
+`pnpm verify` · `pnpm smoke` (v3 API suites; needs `pnpm dev`; reloads local sample data) · `pnpm deploy`

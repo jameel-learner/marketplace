@@ -14,6 +14,7 @@ import { ChaptersPage } from './modules/chapters/ChaptersPage';
 import { ChapterPage } from './modules/chapters/ChapterPage';
 import { PostPage } from './modules/chapters/forum';
 import { InvitePage, ReferralsPage } from './modules/referrals/ReferralsPage';
+import { RecognitionPage } from './modules/recognition/RecognitionPage';
 
 export const router = createBrowserRouter([
   {
@@ -34,6 +35,8 @@ export const router = createBrowserRouter([
       // v3 referrals module (ADR-024).
       { path: '/referrals', element: <ReferralsPage /> },
       { path: '/referrals/invite/:token', element: <InvitePage /> },
+      // v3 recognition module (ADR-025).
+      { path: '/recognition', element: <RecognitionPage /> },
       // Earlier URLs keep working (ADR-015).
       { path: '/journey', element: <Navigate to="/recipient" replace /> },
       { path: '/provider', element: <Navigate to="/donor" replace /> },

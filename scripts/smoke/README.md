@@ -1,0 +1,25 @@
+# API smoke suites (v3)
+
+End-to-end checks of the v3 modules against a **local** Worker with the fictional sample data. They are the evidence
+behind the "N checks passed" lines in `docs/IMPLEMENTATION_PLAN.md` (session log).
+
+```bash
+pnpm dev          # terminal 1: Worker + web on http://127.0.0.1:8787
+pnpm smoke        # terminal 2: every suite, reloading sample data before each
+pnpm smoke forum  # one suite
+```
+
+`pnpm smoke` **wipes the local database** before each suite and reseeds packs 1–8 at the end. Never run it against
+production.
+
+| Suite | Checks | Covers |
+| --- | --- | --- |
+| `chapters.mjs` | 45 | CH1–CH5, CH10, FL6: privacy of contact and member lists, roles, principles gate, join / leave, auto-join, proposals, review scoping, FL6 moves |
+| `forum.mjs` | 61 | CH6, CH7, CH9, CH13: members-only access, anonymity per viewer, paging, limits, suggested services and apply, reports, moderation, paused chapters |
+| `help.mjs` | 35 | CH8, CH11, FL8: help desk, actors, triage and re-assign, resolve / reopen / close |
+| `referrals.mjs` | 54 | RF1–RF5, FL7: workplace privacy, who sees what, routing, limits, claim to hire (outcome), decline, volunteer, connector, invite links |
+| `recognition.mjs` | 35 | RC1–RC3: ledger, members-only and public boards, helpful replies, awards on flow moves, pay it forward |
+| `v2-on-v3.mjs` | 12 | PL1: a v2 Worker on the v3 database (manual; needs a v2 checkout on :8788, see DEPLOYMENT.md B12) |
+
+Expected counts assume the sample data as committed and run in the sample month (November 2026) where a suite checks
+monthly figures (`recognition.mjs`).

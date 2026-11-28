@@ -5,7 +5,7 @@
  * they start `open`, triage goes through POST /api/posts/:id/triage, every other move through
  * the generic flow endpoint (ADR-023).
  *
- * @feature CH6 CH7 CH8 CH9 CH11 CH13
+ * @feature CH6 CH7 CH8 CH9 CH11 CH13 RC1
  */
 import { Hono } from 'hono';
 import {
@@ -39,6 +39,7 @@ import {
   type ForumAccess,
 } from './forum-repo';
 import { recordTransition } from '../../lib/transitions';
+import { award } from '../recognition/awards';
 import { chapterRow, ensurePrinciplesAccepted, memberRole } from './repo';
 
 async function accessForSlug(env: Env, slug: string, user: SessionUser | null): Promise<ForumAccess> {
@@ -199,6 +200,30 @@ posts.post('/:id/triage', async (c) => {
   } else {
     throw new HttpError(409, 'bad_transition', `help: a ${post.status} request cannot be triaged; reopen it first`);
   }
+  return c.json({ post: await detailOr404(c.env, access, String(post.id)) });
+});
+
+// ── Helpful replies (CH6; RC1 points when recognition is on, ADR-025) ───────
+
+/** The post's author marks someone else's reply helpful. Once only; cannot be undone. */
+posts.post('/:id/replies/:replyId/helpful', async (c) => {
+  const user = requireUser(c);
+  const { post, access } = await accessForPost(c.env, c.req.param('id'), user);
+  if (post.author_id !== user.id) throw new HttpError(403, 'forbidden', 'Only the person who posted can mark a reply helpful');
+  const reply = await c.env.DB.prepare('SELECT id, author_id, anonymous, hidden_at FROM post_replies WHERE id = ? AND post_id = ?')
+    .bind(c.req.param('replyId'), post.id)
+    .first<{ id: string; author_id: string; anonymous: number; hidden_at: string | null }>();
+  if (!reply || reply.hidden_at !== null) throw new HttpError(404, 'not_found', 'Reply not found');
+  if (reply.author_id === user.id) throw new HttpError(409, 'own_content', 'You cannot mark your own reply helpful');
+  await c.env.DB.prepare("UPDATE post_replies SET helpful_at = datetime('now') WHERE id = ? AND helpful_at IS NULL").bind(reply.id).run();
+  // Anonymous replies earn points off the chapter board, so the board cannot reveal who wrote them.
+  await award(c.env, {
+    userId: reply.author_id,
+    rule: 'helpful_reply',
+    entityType: 'reply',
+    entityId: reply.id,
+    chapterId: Number(reply.anonymous) === 1 ? null : String(post.chapter_id),
+  });
   return c.json({ post: await detailOr404(c.env, access, String(post.id)) });
 });
 

@@ -29,6 +29,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 022 | 2026-11-28 | Chapter forum: members-only, moderation by hide (not a flow), cursor pages, provisional answers to the forum questions | Accepted (provisional) |
 | 023 | 2026-11-28 | Help requests: FL8 on `help` posts, triage through its own endpoint, the chapter team's help desk | Accepted |
 | 024 | 2026-11-28 | Referrals: a module of its own, private workplaces, routing at creation, forward by one-time link (no email to non-members), FL7 | Accepted (provisional) |
+| 025 | 2026-11-28 | Recognition: point rules, awards in one hook after flow moves, members-only people boards, public chapter boards, pay-it-forward prompt | Accepted (provisional) |
 
 ---
 
@@ -317,3 +318,33 @@ private data (where people work). Routing once at creation keeps the cost per re
 behaviour explainable. One-time links let the feature work now without deciding, for the group, how Bridge may contact
 people who never signed up.
 **Provisional.** Emailing invites from Bridge, the limits and the routing caps are small changes once the group decides.
+
+### ADR-025 Recognition: rules, awards and boards (V3.6)
+Builds on ADR-021 (points are an append-only ledger, unique per rule, entity and user).
+**Decision.**
+- Recognition is its own module, `recognition`, which depends on `chapters` (ADR-017), with migration
+  `0007_recognition.sql` (`points_ledger`, `recognition_prompts`). With it off, nothing is awarded or shown.
+- **Rules (RC1)**, as data in `packages/shared/src/modules/recognition.ts`:
+  `helpful_reply` 5 (the post's author marks a reply helpful), `help_resolved` 10 (to the lead or co-lead a help
+  request was assigned to, when it is resolved), `referral_made` 10 (to the referrer, on `referred`),
+  `referral_hired` 25 (to the referrer, on `hired`), `service_delivered` 5 (to each donor of a service, per
+  enrolment `completed`). Nobody earns points for their own post or request.
+- **One award hook.** The generic transition endpoint calls `awardForTransition(flow, id, to)` after every successful
+  move; marking a reply helpful calls the same award function. Awards are `INSERT OR IGNORE`, so a repeat move (for
+  example resolve, reopen, resolve) never earns twice, and points are never taken back.
+- **Marking helpful** belongs to the forum (CH6): only the post's author, never on their own reply, and it cannot be
+  undone. It works without the recognition module (a "Helpful" badge); points are added only when the module is on.
+- **Privacy (ADR-020).** Points from anonymous replies are recorded without a chapter, so they never appear on a
+  chapter board where they could reveal the author. A person's ledger is shown only to them.
+- **Boards (RC2)**, per calendar month (UTC): the top 10 people of a chapter by points, shown to its members and
+  facilitators only; and a public ranking of active chapters by verified outcomes of their members, referrals made,
+  help requests resolved and average hours from a help request to its triage. Both are capped aggregate queries.
+- **Pay it forward (RC3, S14).** When a member has a verified outcome, their recognition page asks them to help in
+  their chapter, add their workplace to become a referrer, or become a donor (adds the self-serve `provider` role,
+  as onboarding does). "Not now" hides the prompt for that outcome.
+
+**Why.** The group wanted people who help to be seen, and leaders to see which chapters are working. Awarding in one
+hook after flow moves keeps every rule next to the flow that triggers it and testable in one place. Members-only
+people boards and the anonymous-reply rule keep recognition from undoing the privacy promises of ADR-020.
+**Provisional.** The weights, and whether people boards should be public, are open questions for the group; weights
+are one constant each.

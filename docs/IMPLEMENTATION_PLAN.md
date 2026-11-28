@@ -9,14 +9,14 @@
 **Branches (ADR-016):** you should be on `version3_chapters`. v2 is frozen as branch `version2_donor_recipient` and tag
 `v2.0-donor-recipient` (`3932ff4`); `main` stays on v2 until v3 is accepted. Both branches deploy to the same Worker.
 **Current phase:** Version 3, Chapters. V3.0 (platform), V3.1 (chapters core), V3.3 (forum), V3.4 (help
-requests) and V3.5 (referrals) are built, with most of V3.2 (roles, contact, proposals). Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
+requests), V3.5 (referrals) and V3.6 (recognition) are built, with most of V3.2 (roles, contact, proposals). Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** V3.6 recognition (points ledger, leaderboards, pay-it-forward), or first finish V3.2 (chapter tags in
-the service builder, catalogue filter by chapter).
-**Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003 to 0006), then optionally
-`db:seed4:remote` to `db:seed7:remote` in order (DEPLOYMENT.md B12).
+**Next task:** finish V3.2 (chapter tags in the service builder, catalogue filter by chapter; the last web gap), then
+V3.7 mobile chapters. Run `pnpm smoke` (with `pnpm dev`) as well as `pnpm verify` before and after.
+**Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003 to 0007), then optionally
+`db:seed4:remote` to `db:seed8:remote` in order (DEPLOYMENT.md B12).
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -83,7 +83,7 @@ again on the same database without errors.
 - [x] V3.3 Forum: posts and replies, kinds, anonymous handling in every response, cursor paging, report / hide, suggested service on a reply with one-click apply. Features: CH6 CH7 CH9 CH13
 - [x] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard (help desk; digest waits for N1). Features: CH8 CH11 FL8
 - [x] V3.5 Referrals: companies + workplace on profile, request form, routing across chapters, inbox, forward by one-time invite link (ADR-024), "needs a connector" queue, FL7, hire → FL4 outcome. Features: RF1 RF2 RF3 RF4 RF5 FL7
-- [ ] V3.6 Recognition: points ledger and rules, awards on events, leaderboards, pay-it-forward invite on verified outcomes. Features: RC1 RC2 RC3
+- [x] V3.6 Recognition: points ledger and rules, awards on events, leaderboards, pay-it-forward invite on verified outcomes. Features: RC1 RC2 RC3
 - [ ] V3.7 Mobile chapters: feed, post, help and referral requests; tabs from `/api/meta`. Features: CH14 PL2
 - [ ] V3.8 Weekly lead digest by Cron Trigger and email (needs N1 working, i.e. `SMTP_PASS`). Features: CH11 N1
 - [ ] V3.9 Later: job-search playbook, suggested referrers. Features: CH12 RF6
@@ -127,6 +127,10 @@ The summary is below; full reasoning is in [DECISIONS.md](DECISIONS.md).
 - Chapters overlay industries; chapter roles live on the membership, not in `user_roles` (ADR-018).
 - Chapter, referral and help-request lifecycles are flows FL6–FL8 with per-entity actors (ADR-019).
 - Anonymous posts and workplace data are hidden by default (ADR-020); recognition is a points ledger (ADR-021).
+- The forum is members-only and moderation is `hidden_at`, not a flow (ADR-022, provisional).
+- Help requests are `help` posts with FL8; triage has its own endpoint; the team gets a help desk (ADR-023).
+- Referrals are a module; workplaces are private; forwarding is by one-time link, no email to non-members (ADR-024, provisional).
+- Recognition: point rules as data, one award hook after flow moves, members-only people boards (ADR-025, provisional).
 
 ## Open questions (owner to decide)
 
@@ -139,7 +143,8 @@ From the 2026-11-28 chapters discussion (to settle in V3.G):
 - Promotion posts and paid offerings: allowed in every chapter? Built as labelled, one per person per chapter a week (ADR-022).
 - Referral routing: may Bridge email a member's colleague who is not on Bridge (RF3 forward), and with what consent text? Built
   for now as a one-time link the member sends themselves (ADR-024).
-- What earns points, and whether leaderboards are public or members-only.
+- What earns points and how much, and whether people boards are public. Built: the five rules in ADR-025; people
+  boards members-only, chapter ranking public.
 - How the triage panel is chosen (lead picks, or volunteers).
 
 From FEATURES.md:
@@ -411,3 +416,35 @@ Technical:
 - **Not verified:** production deploy; the ask form and the "I can refer" button in the browser (API only); module
   switch `MODULES=chapters` was checked through the unit test of `parseModules`, not on a running Worker; v2 on
   migration 0006 was not re-run (new tables only).
+
+### 2026-11-28: Session 12 (v3 build part 5: recognition; docs audit)
+
+- **Owner:** pushed `f1f1a7a`, asked to continue with recognition (V3.6) and to keep every relevant document updated so
+  everything is traceable.
+- **Decisions (ADR-025, provisional):** recognition is a module (needs chapters); five rules as data (helpful reply 5,
+  help resolved 10, referral made 10, hired through referral 25, service delivered 5); one award hook after every flow
+  move plus "mark helpful"; awards never repeat or reverse; anonymous replies earn off-board; people boards are
+  members-only, the chapter ranking is public aggregates; pay-it-forward prompt after a verified outcome.
+- **Built:** migration `0007_recognition.sql` (points_ledger, recognition_prompts); shared `modules/recognition.ts`;
+  API `modules/recognition/{routes,awards}.ts`; `awardForTransition` in the transition endpoint;
+  `POST /posts/:id/replies/:replyId/helpful`; `MODULES: "chapters,referrals,recognition"`; web `/recognition`, "Mark
+  helpful" on replies, top helpers on chapter pages; seed pack 8. RC1–RC3 Built, S14 Partial.
+- **Fixed while testing:** after a forum action the post page did not refresh when only the post was updated (the
+  cache key includes the viewer); every forum action now updates all cached copies of the post.
+- **Docs audit (traceability):** ARCHITECTURE §2 (layout), §5 (flow engine now FL1–FL8 with v3 actors, triage
+  endpoint, hooks, award hook), §13 (gaps), §14 (seeds, v2 re-check), and §15 rewritten to describe what was built,
+  with a planned-to-built route table and data-model differences; README gains versions and modules; FEATURES sample
+  data now lists eight packs; the plan's decisions summary gains ADR-022 to ADR-025; CLAUDE.md gains `pnpm smoke`.
+  The API smoke suites that back every "N checks" line are now in the repo (`scripts/smoke/`, `pnpm smoke`).
+- **Tests:** 3 new unit tests (38 total). `check:trace`: 8 flows match.
+- **Verified locally:**
+  - `pnpm smoke`: chapters 45, forum 61, help 35, referrals 54, recognition 35, all passing (230 checks), each on a
+    freshly reloaded database. Recognition covers: own ledger only; members-only boards (outsider and an IT facilitator
+    refused for a cross-industry chapter); anonymous points off the board but in the total; public ranking figures
+    (verified outcomes, referrals, help resolved, hours to triage 1.4 and 7); empty month; helpful marking (author only,
+    once, not own reply); awards on resolve (once despite reopen), referral and hire (requester earns nothing), and
+    enrolment completion (v2 flow); pay-it-forward show, dismiss, become a donor.
+  - Chrome: as Asma (verified outcome), the pay-it-forward prompt, points and the AI chapter's top helpers; on her post,
+    "Mark helpful" turns into "Helpful" at once (after the fix); no console errors.
+- **Not verified:** production deploy; v2 on migrations 0004–0007 (only v3 tables and nullable v3 columns, see
+  ARCHITECTURE §14); the public chapter ranking and the month picker were checked through the API, not clicked.

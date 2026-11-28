@@ -39,6 +39,13 @@ export const MODULE_REGISTRY = [
     dependsOn: ['chapters'],
     nav: [{ to: '/referrals', label: 'Referrals' }],
   },
+  {
+    id: 'recognition',
+    title: 'Recognition',
+    features: ['RC1', 'RC2', 'RC3'],
+    dependsOn: ['chapters'],
+    nav: [{ to: '/recognition', label: 'Recognition' }],
+  },
 ] as const satisfies readonly ModuleDef[];
 
 export type ModuleId = (typeof MODULE_REGISTRY)[number]['id'];
@@ -67,3 +74,4 @@ export interface AppMeta {
 export * from './chapters';
 export * from './forum';
 export * from './referrals';
+export * from './recognition';

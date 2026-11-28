@@ -23,6 +23,16 @@ pnpm dev              # http://127.0.0.1:8787
 Sign in as `admin@bridge.example` (coordinator) or `rizwan.khan@example.com` (seeker). In development the 6-digit code
 is shown on screen. More sample accounts are listed in [docs/FEATURES.md](docs/FEATURES.md#sample-data).
 
+## Versions
+
+| Version | Branch | What it adds |
+| --- | --- | --- |
+| v2 | `version2_donor_recipient` (tag `v2.0-donor-recipient`) | Donor / recipient / facilitator marketplace |
+| v3 | `version3_chapters` | Chapters, forum and help requests, referrals, recognition, as switchable modules (`MODULES` in `apps/api/wrangler.jsonc`) |
+
+Both deploy to the same Worker and database (ADR-016, docs/DEPLOYMENT.md B12). `GET /api/health` shows which branch
+and commit are live; `GET /api/meta` lists the modules that are on.
+
 ## Docs
 
 - [FEATURES.md](docs/FEATURES.md): what Bridge does (source of truth).
@@ -31,4 +41,5 @@ is shown on screen. More sample accounts are listed in [docs/FEATURES.md](docs/F
 - [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): phases, progress, where to resume.
 - [DECISIONS.md](docs/DECISIONS.md): why.
 
-`pnpm verify` runs typecheck, tests and the docs↔code traceability check.
+`pnpm verify` runs typecheck, tests and the docs↔code traceability check. With `pnpm dev` running, `pnpm smoke` runs
+the v3 API smoke suites against the local database (it reloads the sample data).

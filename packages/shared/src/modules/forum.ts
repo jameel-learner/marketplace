@@ -183,6 +183,8 @@ export interface ForumReply extends Moderation {
   service: ServiceSummary | null;
   /** The caller's enrolment status on that service (FL3), or null. */
   myEnrollmentStatus: string | null;
+  /** Marked helpful by the post's author (RC1 awards points when recognition is on). */
+  helpful: boolean;
 }
 
 export interface PostDetail extends PostSummary {
@@ -192,6 +194,8 @@ export interface PostDetail extends PostSummary {
   canReply: boolean;
   /** Caller may hide, restore and dismiss reports (lead, co-lead, facilitator). */
   canModerate: boolean;
+  /** Caller wrote the post, so may mark other people's replies helpful. */
+  canMarkHelpful: boolean;
 }
 
 export interface PostPage {

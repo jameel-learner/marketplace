@@ -1,0 +1,53 @@
+// Runs the v3 API smoke suites against a running local Worker (`pnpm dev`, http://127.0.0.1:8787),
+// reloading the sample data (wipe + seed packs 1-8) before each suite, because every suite writes.
+// Usage: pnpm smoke            (all suites)
+//        pnpm smoke forum help (only these)
+// LOCAL ONLY: it wipes the local D1 database. Never point it at production.
+// v2-on-v3.mjs is not run here: it needs a v2 Worker on :8788 (see docs/DEPLOYMENT.md B12).
+//
+// @feature PL1 CH1 CH6 CH8 RF2 RC1
+import { execSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const api = join(here, '..', '..', 'apps', 'api');
+const ALL = ['chapters', 'forum', 'help', 'referrals', 'recognition'];
+const asked = process.argv.slice(2);
+const suites = asked.length ? asked : ALL;
+const unknown = suites.filter((s) => !ALL.includes(s));
+if (unknown.length) {
+  console.error(`Unknown suite(s): ${unknown.join(', ')}. Choose from: ${ALL.join(', ')}`);
+  process.exit(2);
+}
+
+const health = await fetch('http://127.0.0.1:8787/api/health').catch(() => null);
+if (!health?.ok) {
+  console.error('No local Worker on http://127.0.0.1:8787. Start it with `pnpm dev` first.');
+  process.exit(2);
+}
+
+const run = (cmd, cwd) => execSync(cmd, { cwd, stdio: ['ignore', 'pipe', 'pipe'], shell: true }).toString();
+const results = [];
+for (const suite of suites) {
+  process.stdout.write(`\n== ${suite}: reloading sample data… `);
+  run('pnpm exec wrangler d1 execute bridge-db --local --file seed/wipe.sql', api);
+  run('pnpm db:seed:local', api);
+  console.log('done');
+  let out = '';
+  let ok = true;
+  try {
+    out = run(`node ${join(here, `${suite}.mjs`)}`, here);
+  } catch (e) {
+    ok = false;
+    out = `${e.stdout ?? ''}${e.stderr ?? ''}`;
+  }
+  for (const line of out.split('\n')) if (/FAIL|passed/.test(line)) console.log(line);
+  results.push({ suite, ok });
+}
+
+// Leave clean sample data behind.
+run('pnpm exec wrangler d1 execute bridge-db --local --file seed/wipe.sql', api);
+run('pnpm db:seed:local', api);
+console.log(`\n${results.map((r) => `${r.ok ? 'PASS' : 'FAIL'} ${r.suite}`).join('\n')}`);
+process.exit(results.every((r) => r.ok) ? 0 : 1);

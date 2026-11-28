@@ -2,7 +2,7 @@
  * One chapter (/chapters/:slug): what it covers, who to go to (lead, co-leads, panel),
  * lead contact, curated services listed here, chapters inside it, join / leave, and for
  * leads and facilitators: member roles and the contact settings. The forum (CH6) sits on top.
- * @feature CH1 CH2 CH3 CH4 CH6 CH10 FL6
+ * @feature CH1 CH2 CH3 CH4 CH6 CH10 FL6 RC2
  */
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -15,10 +15,11 @@ import {
   type ChapterPerson,
   type ChapterRole,
 } from '@bridge/shared';
-import { api, useMe, useSkillNames, useTaxonomy } from '../../api';
+import { api, useMe, useModule, useSkillNames, useTaxonomy } from '../../api';
 import { Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, Panel, SectionHeading, ServiceCard, StatusBadge, initials } from '../../components/ui';
 import { ChapterActions, ChapterCard, JoinButton, RolePill, useIndustryName, useInvalidateChapters } from './common';
 import { ChapterForum } from './forum';
+import { TopHelpers } from '../recognition/RecognitionPage';
 
 export function ChapterPage() {
   const { slug = '' } = useParams();
@@ -28,6 +29,7 @@ export function ChapterPage() {
   const industryName = useIndustryName();
   const c = q.data;
   const taxonomy = useTaxonomy(c?.industryId ?? 'it');
+  const recognitionOn = useModule('recognition');
   const skillNames = useSkillNames(c?.industryId ?? 'it');
 
   if (q.isLoading) return <Loading />;
@@ -103,6 +105,7 @@ export function ChapterPage() {
             )}
           </div>
           <ContactCard chapter={c} signedIn={!!me} />
+          {recognitionOn && c.forum.canRead && <TopHelpers slug={c.slug} />}
         </aside>
       </div>
 

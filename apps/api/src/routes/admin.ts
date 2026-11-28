@@ -322,7 +322,7 @@ admin.get('/reports/summary', async (c) => {
     q(`SELECT COUNT(*) AS n FROM outcomes o JOIN profiles p ON p.user_id = o.seeker_id WHERE o.status = 'verified' AND ${p.sql}`, p.args),
     q(`SELECT COUNT(*) AS n FROM offers WHERE status IN ('submitted','under_review') AND ${s.sql}`, s.args),
   ]);
-  // Live state distribution of every workflow (FL1-FL4), scoped to the admin's industries.
+  // Live state distribution of each v2 workflow (FL1-FL5), scoped to the admin's industries.
   const byState = async (sql: string, args: string[]) => {
     const { results } = await c.env.DB.prepare(sql).bind(...args).all<{ status: string; n: number }>();
     return Object.fromEntries(results.map((r) => [r.status, r.n]));

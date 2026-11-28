@@ -238,7 +238,7 @@ export async function getPostDetail(env: Env, access: ForumAccess, postId: strin
   if (!post) return null;
 
   const { results: replyRows } = await env.DB.prepare(
-    `SELECT x.id, x.body, x.service_id, ${itemColumns('x')}
+    `SELECT x.id, x.body, x.service_id, x.helpful_at, ${itemColumns('x')}
        FROM post_replies x JOIN users u ON u.id = x.author_id
       WHERE x.post_id = ?5 AND ${VISIBLE('x')}
       ORDER BY x.created_at, x.id
@@ -273,6 +273,7 @@ export async function getPostDetail(env: Env, access: ForumAccess, postId: strin
       createdAt: String(r.created_at),
       service: sid ? (serviceById.get(sid) ?? null) : null,
       myEnrollmentStatus: sid ? (enrolledBy.get(sid) ?? null) : null,
+      helpful: r.helpful_at !== null && r.helpful_at !== undefined,
       ...moderation(r, access),
     };
   });
@@ -283,6 +284,7 @@ export async function getPostDetail(env: Env, access: ForumAccess, postId: strin
     replies,
     canReply: access.canPost && post.hidden_at === null,
     canModerate: access.canModerate,
+    canMarkHelpful: access.userId !== null && post.author_id === access.userId,
   };
 }
 

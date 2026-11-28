@@ -16,6 +16,7 @@ import { appMeta, buildStamp, requireModule } from './lib/modules';
 import { posts } from './modules/chapters/forum';
 import { chapters } from './modules/chapters/routes';
 import { referrals } from './modules/referrals/routes';
+import { recognition } from './modules/recognition/routes';
 import { admin } from './routes/admin';
 import { auth } from './routes/auth';
 import { catalogue } from './routes/catalogue';
@@ -64,6 +65,9 @@ app.route('/posts', posts);
 app.use('/referrals/*', requireModule('referrals'));
 app.use('/referrals', requireModule('referrals'));
 app.route('/referrals', referrals);
+app.use('/recognition/*', requireModule('recognition'));
+app.use('/recognition', requireModule('recognition'));
+app.route('/recognition', recognition);
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'No such API route' } }, 404));
 app.onError((err, c) => {

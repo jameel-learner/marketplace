@@ -118,7 +118,7 @@ export const ServiceSchema = z.object({
   providerIds: z.array(id).min(1).max(10),
 });
 
-/** Any flow transition (FL1-FL4). */
+/** Any flow transition (FL1-FL8). */
 export const TransitionSchema = z.object({
   to: z.string().min(1).max(40),
   note: z.string().trim().max(1000).nullable().optional(),

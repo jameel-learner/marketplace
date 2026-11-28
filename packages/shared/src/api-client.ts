@@ -47,6 +47,7 @@ import type {
   JoinChapterInput,
   Principles,
 } from './modules/chapters';
+import type { ChapterBoardRow, MyRecognition, PeopleBoard } from './modules/recognition';
 import type {
   AcceptInviteInput,
   InvitePreview,
@@ -173,7 +174,7 @@ export function createApiClient(opts: ApiClientOptions) {
     addOfferComment: (offerId: string, body: string) =>
       request<{ comment: OfferComment }>('POST', `/offers/${offerId}/comments`, { body }),
 
-    // Any flow transition (FL1-FL5), authorised by flows.ts
+    // Any flow transition (FL1-FL8), authorised by flows.ts
     transition: (flow: FlowId, id: string, to: string, note?: string) =>
       request<{ id: string; status: string }>('POST', `/flows/${flow}/${id}/transition`, { to, note }),
 
@@ -257,6 +258,15 @@ export function createApiClient(opts: ApiClientOptions) {
     referralInvite: (token: string) => request<{ invite: InvitePreview }>('GET', `/referrals/invites/${token}`),
     acceptReferralInvite: (token: string, input: AcceptInviteInput = {}) =>
       request<{ referral: ReferralRequest }>('POST', `/referrals/invites/${token}/accept`, input),
+
+    // Forum: mark a reply helpful (CH6; RC1 points when recognition is on).
+    markHelpful: (postId: string, replyId: string) => request<{ post: PostDetail }>('POST', `/posts/${postId}/replies/${replyId}/helpful`),
+    // Recognition module (RC1-RC3; ADR-025). Only when /meta lists 'recognition'.
+    myRecognition: () => request<{ recognition: MyRecognition }>('GET', '/recognition/me'),
+    peopleBoard: (slug: string, month?: string) => request<{ board: PeopleBoard }>('GET', `/recognition/chapters/${slug}${qs({ month })}`),
+    chapterBoard: (month?: string) => request<{ month: string; chapters: ChapterBoardRow[] }>('GET', `/recognition/chapters${qs({ month })}`),
+    dismissPayItForward: (outcomeId: string) => request<{ ok: true }>('POST', '/recognition/pay-it-forward/dismiss', { outcomeId }),
+    becomeDonor: () => request<{ ok: true }>('POST', '/recognition/pay-it-forward/donor'),
   };
 }
 

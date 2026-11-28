@@ -90,6 +90,12 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 
 ---
 
+### A-smoke. API smoke suites (v3, local only)
+
+With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
+(`scripts/smoke/`, 230 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
+the **local** database only. `pnpm smoke forum help` runs some. Details: `scripts/smoke/README.md`.
+
 ## Part B: Production on Cloudflare (free tier)
 
 You need:
@@ -260,15 +266,16 @@ curl https://bridge.<subdomain>.workers.dev/api/health   # shows the branch and 
 ```
 
 **First v3 deploy on the existing database** (once): from `version3_chapters`,
-`pnpm --filter @bridge/api db:migrate:remote` (applies `0003_chapters.sql` to `0006_referrals.sql`), then
+`pnpm --filter @bridge/api db:migrate:remote` (applies `0003_chapters.sql` to `0007_recognition.sql`), then
 optionally `pnpm --filter @bridge/api db:seed4:remote` (sample chapters; needs packs 1–3 loaded), `db:seed5:remote`
-(sample forum posts), `db:seed6:remote` (help requests) and `db:seed7:remote` (companies, workplaces, referral
-requests), in that order, then `pnpm deploy`. `wrangler.jsonc` has `MODULES: "chapters,referrals"`.
+(sample forum posts), `db:seed6:remote` (help requests), `db:seed7:remote` (companies, workplaces, referral
+requests) and `db:seed8:remote` (points), in that order, then `pnpm deploy`. `wrangler.jsonc` has
+`MODULES: "chapters,referrals,recognition"`.
 The flowchart release (B11) must be applied first if it has not been.
 
-**Switch a module off without changing branch:** set `MODULES` in `wrangler.jsonc` to `"none"` (everything off) or
-`"chapters"` (referrals off) and deploy. The switched-off routes answer 404 and the nav hides them; the data stays.
-Referrals cannot be on without chapters.
+**Switch a module off without changing branch:** set `MODULES` in `wrangler.jsonc` to `"none"` (everything off), or
+list only the modules you want (for example `"chapters,referrals"` turns recognition off) and deploy. The
+switched-off routes answer 404 and the nav hides them; the data stays. Referrals and recognition need chapters.
 
 **Fast rollback** without checking anything out: Cloudflare dashboard → Workers & Pages → `bridge` → Deployments →
 pick the deployment whose message names the branch you want → Rollback. Code only; the database is unchanged, which

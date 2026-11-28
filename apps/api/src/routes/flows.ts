@@ -3,7 +3,7 @@
  * Who may move what is decided ONLY by packages/shared/src/flows.ts; this file
  * works out which actors the caller is for the entity, then asks the flow.
  *
- * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL7 FL8 P5 A2 A6 A11 A14 A19 CH4 CH8 RF5
+ * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL7 FL8 P5 A2 A6 A11 A14 A19 CH4 CH8 RF5 RC1
  */
 import { Hono } from 'hono';
 import { FLOWS, TransitionSchema, canTransition, type Actor, type FlowId } from '@bridge/shared';
@@ -15,6 +15,7 @@ import { isModuleOn } from '../lib/modules';
 import { chapterRow, isChapterAdmin, joinStatement, memberRole } from '../modules/chapters/repo';
 import { forumAccess, helpActors } from '../modules/chapters/forum-repo';
 import { recordHire, referralActors, requestRow } from '../modules/referrals/repo';
+import { awardForTransition } from '../modules/recognition/awards';
 
 export const flows = new Hono<AppEnv>();
 
@@ -187,5 +188,7 @@ flows.post('/:flow/:id/transition', async (c) => {
     extraValues: r.extraValues?.(to),
   });
   await r.after?.(to);
+  // RC1 (ADR-025): points for the moves that earn them; a no-op when recognition is off.
+  await awardForTransition(c.env, flowId, id, to);
   return c.json({ id, status: to });
 });

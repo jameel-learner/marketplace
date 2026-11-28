@@ -135,7 +135,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | S11 | Talk to a Coordinator | Request a 1:1; chat thread with the Admin. | MVP | Planned |
 | S12 | Peer circles | Cohort groups for accountability. | Phase 2 | Planned |
 | S13 | Outcome reporting | "I got hired / completed a gig / got certified" (FL4). | MVP | Built |
-| S14 | Become a provider | Placed seekers invited to give back (pay-it-forward). | Phase 2 | Planned |
+| S14 | Become a provider | Placed seekers invited to give back (pay-it-forward). v3: delivered by RC3 (prompt after a verified outcome; one click adds the donor role). | Phase 2 | Partial |
 | S15 | Privacy controls | Hide layoff status, anonymous browsing, data export and delete. | MVP | Planned |
 | S16 | Portfolio | Recipient page "Portfolio": projects, certificates, work samples, publications and links (up to 30). Donors will see it on shortlists (A10). Auto-collection stays in S10. | MVP | Built |
 | S17 | Short-term and long-term needs | One active need per horizon. Matching ranks against both; each match says which need it serves best. Triage uses the short-term need. | MVP | Built |
@@ -160,7 +160,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | A14 | Outcome verification | Verify or reject reported outcomes (FL4). | MVP | Built |
 | A15 | Communications | Templated email; later SMS and WhatsApp, bulk by segment. | MVP | Planned |
 | A16 | Moderation | Reports, suspensions, rating review. | MVP | Planned |
-| A17 | Reports | KPI tiles plus a live workflow-pipeline view (count per state for FL1–FL4, drawn from `flows.ts`). Later: funnel over time, time-to-outcome, unmet demand. | MVP | Partial |
+| A17 | Reports | KPI tiles plus a live workflow-pipeline view (count per state for FL1–FL5, drawn from `flows.ts`). Later: funnel over time, time-to-outcome, unmet demand. | MVP | Partial |
 | A18 | Configuration (Super Admin) | Industries, domains, skills, role profiles, service types, weights. Seeded as data now; admin UI later. | MVP | Partial |
 | A19 | Finalize into training batches and projects | "Ready to finalize" queue of accepted recipients not yet placed, grouped by service. Offerings become **training batches**, company listings become **projects to execute**; each has start and end dates and a milestone timeline (FL5). Facilitators and the delivering donors tick milestones; recipients see their own batch without other members' names. | MVP | Built |
 
@@ -231,7 +231,7 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 | CH3 | Chapter roles and contact matrix | Lead, co-leads with a focus (HR, freshers, interview prep…), triage panel and members. The chapter page shows who to go to for what. Lead contact (email or WhatsApp) is always shown to members, and to everyone only if the lead opts in (ADR-020). Leads assign co-leads and panel; only facilitators appoint leads. | V3 | Built |
 | CH4 | Propose a chapter | A member proposes a chapter (name, scope, who it serves, why they will lead it). A facilitator talks to them, then approves or declines (FL6). The proposer must accept the core principles (CH5) and becomes the lead. Up to 3 open proposals per person. | V3 | Built |
 | CH5 | Core principles | Versioned principles text (economic upliftment, no exploitation, honest selling). Accepted on first chapter join and by leads before approval; re-accepted when the version changes; every acceptance is logged. Version 1 is a draft for the group to agree. | V3 | Built |
-| CH6 | Chapter forum | Reddit-style feed per chapter, for members and the chapter's facilitators (ADR-022). Post kinds: discussion, help request, referral request, story, promotion (labelled, one per person per chapter every 7 days). Replies; ordered by latest activity; cursor-paged (20 a page). Daily caps: 10 posts, 60 replies. A paused chapter is read-only. Supersedes CM2. Web; mobile in CH14. | V3 | Built |
+| CH6 | Chapter forum | Reddit-style feed per chapter, for members and the chapter's facilitators (ADR-022). Post kinds: discussion, help request, referral request, story, promotion (labelled, one per person per chapter every 7 days). Replies; ordered by latest activity; cursor-paged (20 a page). Daily caps: 10 posts, 60 replies. A paused chapter is read-only. Supersedes CM2. Web; mobile in CH14. The author of a post can mark other people's replies helpful (once; RC1 points). | V3 | Built |
 | CH7 | Anonymous posting | A checkbox on each post and reply. Other members see "Anonymous member"; the author, the chapter's leads and panel, and facilitators see who it is (ADR-020). | V3 | Built |
 | CH8 | Help requests and triage | A help-request post enters FL8 as `open`. The chapter's triage panel (or a lead, or a facilitator) tags the problem (motivation, job-search approach, skill gap, outdated skills, other) and assigns a lead or co-lead, and may re-assign later. The author resolves it and can reopen; author, leads and facilitators close it (ADR-023). | V3 | Built |
 | CH9 | Suggest a service in a reply | A reply can attach a published service (training, mentoring, job, gig). The reader sees their own status on it and applies with one click (FL3 `applied`, recipients only). Paid offerings show their cost (P14). | V3 | Built |
@@ -256,9 +256,9 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
-| RC1 | Points | Points for replies marked helpful, referrals made, hires through a referral, help requests resolved and services delivered. Rules are data; each event earns once (ADR-021). Points are recognition only, with no money value. | V3 | Planned |
-| RC2 | Leaderboards | Top helpers per chapter, and chapters ranked by verified outcomes, referrals and response time, per month. | V3 | Planned |
-| RC3 | Pay it forward from chapters | When a recipient's outcome is verified, invite them to help in their chapter, become a referrer or a donor. Delivers S14. | V3 | Planned |
+| RC1 | Points | Points, as rules in data (ADR-021, ADR-025): reply marked helpful 5, help request resolved 10 (to its assignee), referral made 10, hire through a referral 25, service delivered 5 (per completed enrolment, to each donor). Each earns once and is never taken back; nobody earns for their own post or request. Points from anonymous replies carry no chapter. Recognition only, no money value. A person sees only their own ledger. | V3 | Built |
+| RC2 | Leaderboards | Per calendar month: a chapter's top 10 helpers, shown to its members and facilitators; and a public ranking of active chapters by verified outcomes of their members, referrals made, help requests resolved and average hours from a help request to its triage. | V3 | Built |
+| RC3 | Pay it forward from chapters | When a member's outcome is verified, their recognition page asks them to help in their chapter, add their workplace to become a referrer, or become a donor; "Not now" hides it for that outcome. Delivers S14. | V3 | Built |
 
 ---
 
@@ -408,7 +408,7 @@ the entity's chapter), `panel` (its triage panel), `referrer` (a member the requ
 
 ## Sample data
 
-Three seed files, loaded in order, hold the sample marketplace. All people and companies are fictional; person names
+Eight seed files, loaded in order by `pnpm db:seed:local`, hold the sample marketplace (packs 4–8 are v3). All people and companies are fictional; person names
 are Muslim names.
 - `apps/api/seed/seed.sql`: core marketplace (classic IT, Civil and Manufacturing pilots).
 - `apps/api/seed/seed-2-scenarios.sql`: GenAI training and app builds, Embedded / IoT, Cybersecurity, and QA
@@ -428,6 +428,9 @@ are Muslim names.
 - `apps/api/seed/seed-7-referrals.sql` (v3): 5 fictional companies, 6 private workplaces (one with requests switched
   off) and 5 referral requests: open with employees reached, claimed, interviewing, not selected, and one at a company
   where nobody is on Bridge (needs a connector). Additive (`db:seed7:remote`).
+- `apps/api/seed/seed-8-recognition.sql` (v3): points for the events already in packs 1–7 (helpful replies, a
+  resolved help request, referrals made, services delivered), verification records for this month's verified outcomes
+  and one dismissed pay-it-forward prompt. Additive (`db:seed8:remote`).
 
 | What | Count |
 | --- | --- |
@@ -473,6 +476,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | Version 3 build, part 5, recognition (ADR-025): new `recognition` module; RC1–RC3 Built, S14 Partial (via RC3); CH6 gains "mark helpful". Docs audited for drift (ARCHITECTURE layout, flow engine and §15 now describe what was built); API smoke suites committed under `scripts/smoke/` (`pnpm smoke`). Sample pack 8. |
 | 2026-11-28 | Version 3 build, part 4, referrals (ADR-024): new `referrals` module; RF1–RF5 Built, FL7 in code with the `referrer` actor. Forwarding uses one-time links the member sends; Bridge emails no non-member. Sample pack 7. |
 | 2026-11-28 | Version 3 build, part 3, help requests (ADR-023): FL8 in code with the new `panel` actor, CH8 Built (triage with problem type and assignee, resolve, reopen, close), CH11 Partial (help desk for the chapter team; digest and connector queue later). Sample pack 6. |
 | 2026-11-28 | Version 3 build, part 2, the chapter forum (ADR-022): CH6, CH7 and CH9 Built, CH13 Partial (suspending users still to come). The forum is members-only; anonymous authors are visible to the chapter team and facilitators; promotions are limited to one a week. Sample pack 5. |

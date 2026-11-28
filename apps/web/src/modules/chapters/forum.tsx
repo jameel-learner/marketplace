@@ -4,7 +4,7 @@
  * Every rule (who sees whom, who moderates) comes from the API's flags, never from the UI.
  * Help requests (CH8, FL8): status, triage form and buttons from nextStates(); the chapter
  * team's help desk (CH11).
- * @feature CH6 CH7 CH8 CH9 CH11 CH13
+ * @feature CH6 CH7 CH8 CH9 CH11 CH13 RC1
  */
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -354,8 +354,10 @@ function ReplyCard({ post, reply: r, canApply }: { post: PostDetail; reply: Foru
     <li className={`card space-y-2 ${r.hidden ? 'opacity-70' : ''}`}>
       <div className="flex flex-wrap items-center gap-2">
         <AuthorLine author={r.author} at={r.createdAt} anonymous={r.anonymous} />
+        {r.helpful && <span className="lozenge lz-success">Helpful</span>}
         {r.hidden && <span className="lozenge lz-removed">Hidden</span>}
         {(r.openReports ?? 0) > 0 && <span className="lozenge lz-removed">{r.openReports} reported</span>}
+        {post.canMarkHelpful && !r.helpful && !r.author.isMe && !r.hidden && <MarkHelpful postId={post.id} replyId={r.id} />}
       </div>
       <p className="whitespace-pre-wrap text-sm text-ink">{r.body}</p>
       {r.service && <SuggestedService post={post} service={r.service} status={r.myEnrollmentStatus} canApply={canApply} />}
@@ -404,7 +406,7 @@ function ReplyComposer({ post }: { post: PostDetail }) {
   const send = useMutation({
     mutationFn: (version?: number) => api.replyToPost(post.id, { body, anonymous, serviceId: serviceId || null, acceptPrinciplesVersion: version }),
     onSuccess: ({ post: updated }) => {
-      qc.setQueryData(['chapters', 'post', post.id], updated);
+      qc.setQueriesData({ queryKey: ['chapters', 'post', post.id] }, updated);
       qc.invalidateQueries({ queryKey: ['chapters'] });
       setBody('');
       setServiceId('');
@@ -465,7 +467,7 @@ function ItemTools({ post, replyId, hidden, openReports, reportedByMe, mine }: {
   const [reason, setReason] = useState<ReportReason>('spam');
   const [note, setNote] = useState('');
   const done = (updated: PostDetail) => {
-    qc.setQueryData(['chapters', 'post', post.id], updated);
+    qc.setQueriesData({ queryKey: ['chapters', 'post', post.id] }, updated);
     qc.invalidateQueries({ queryKey: ['chapters'] });
   };
   const report = useMutation({
@@ -573,7 +575,7 @@ function TriageForm({ post: p, onDone, onCancel }: { post: PostDetail; onDone: (
   const save = useMutation({
     mutationFn: () => api.triageHelp(p.id, { problemType, assigneeId, note: note.trim() || null }),
     onSuccess: ({ post }) => {
-      qc.setQueryData(['chapters', 'post', p.id], post);
+      qc.setQueriesData({ queryKey: ['chapters', 'post', p.id] }, post);
       onDone();
     },
   });
@@ -652,5 +654,25 @@ function DeskList({ title, posts, empty }: { title: string; posts: PostSummary[]
         <p className="text-sm text-subtle">{empty}</p>
       )}
     </div>
+  );
+}
+
+/** CH6 / RC1: the post's author thanks a reply; it earns points when recognition is on. */
+function MarkHelpful({ postId, replyId }: { postId: string; replyId: string }) {
+  const qc = useQueryClient();
+  const mark = useMutation({
+    mutationFn: () => api.markHelpful(postId, replyId),
+    onSuccess: ({ post }) => {
+      qc.setQueriesData({ queryKey: ['chapters', 'post', postId] }, post);
+      qc.invalidateQueries({ queryKey: ['recognition'] });
+    },
+  });
+  return (
+    <span className="ml-auto flex items-center gap-2">
+      <ErrorNote error={mark.error} />
+      <button className="flex items-center gap-1 text-xs text-brand-700 hover:underline" disabled={mark.isPending} onClick={() => mark.mutate()} title="Tell them this helped">
+        <Icon d={ICONS.check} className="h-3.5 w-3.5" />Mark helpful
+      </button>
+    </span>
   );
 }

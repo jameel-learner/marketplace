@@ -267,7 +267,7 @@ export interface MarketplaceStats {
 }
 
 export interface ReportSummary {
-  /** Count of entities in each state, per flow (FL1-FL4). */
+  /** Count of entities in each state, per v2 flow (FL1-FL5). */
   pipeline: Record<'offer' | 'service' | 'enrollment' | 'outcome' | 'delivery', Record<string, number>>;
   providers: number;
   seekers: number;

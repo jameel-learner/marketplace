@@ -45,31 +45,34 @@ marketplace/                    pnpm workspace (pnpm 12, Node >= 22)
 │  ├─ FEATURES.md               source of truth: feature IDs, statuses, flow tables
 │  ├─ ARCHITECTURE.md           this file
 │  ├─ IMPLEMENTATION_PLAN.md    phases, tasks, session log, "resume here"
-│  └─ DECISIONS.md              architecture decision records (ADR-001…)
+│  ├─ DECISIONS.md              architecture decision records (ADR-001…)
+│  ├─ DEPLOYMENT.md             local and production runbook
+│  └─ chapters_discussion/      meeting notes (git-ignored: they name real people)
 ├─ packages/shared/src/
-│  ├─ flows.ts                  FL1-FL4 state machines (ONE implementation)
+│  ├─ flows.ts                  FL1-FL8 state machines (ONE implementation)
 │  ├─ matching.ts               M1/M3 matching engine (pure)
-│  ├─ schemas.ts                zod request schemas (API + forms)
-│  ├─ types.ts                  API response DTOs
-│  ├─ constants.ts              closed vocabularies, default weights
+│  ├─ schemas.ts, types.ts, constants.ts
+│  ├─ modules/                  v3 modules: index.ts (registry), chapters.ts, forum.ts, referrals.ts, recognition.ts (+ tests)
 │  ├─ api-client.ts             typed fetch client (web + mobile)
 │  └─ shared.test.ts            vitest: flows + matching
 ├─ apps/api/                    Cloudflare Worker
-│  ├─ wrangler.jsonc            Worker + static assets + D1 binding
-│  ├─ migrations/0001_init.sql  D1 schema
-│  ├─ seed/seed.sql             sample marketplace (core)
-│  ├─ seed/seed-2-scenarios.sql GenAI, Embedded, Cyber, QA guardrails pack
-│  ├─ seed/wipe.sql             empties all tables (db:reseed:remote)
+│  ├─ wrangler.jsonc            Worker + static assets + D1 binding + MODULES var
+│  ├─ migrations/0001…0007      D1 schema (0003 on: v3, expand-only)
+│  ├─ seed/seed*.sql            sample packs 1-8 (all fictional); wipe.sql empties every table
 │  └─ src/
-│     ├─ index.ts               app, CORS, session middleware, error handler
+│     ├─ index.ts               app, CORS, session middleware, module mounts, error handler
 │     ├─ env.ts                 bindings + session types
-│     ├─ lib/{auth,email,http,repo,transitions}.ts
-│     └─ routes/{auth,me,catalogue,offers,flows,admin}.ts
+│     ├─ lib/{auth,email,http,modules,repo,transitions}.ts
+│     ├─ routes/{auth,me,catalogue,offers,deliveries,flows,admin}.ts
+│     └─ modules/chapters/{routes,repo,forum,forum-repo}.ts, referrals/{routes,repo}.ts, recognition/{routes,awards}.ts
 ├─ apps/web/                    React 19 + React Router 7 + TanStack Query + Tailwind 4
-│  └─ src/{router.tsx,api.ts,components/,pages/}
+│  └─ src/{router.tsx,api.ts,components/,pages/,modules/{chapters,referrals,recognition}/}
 ├─ apps/mobile/                 Expo SDK 58, expo-router (file routes in src/app/)
 │  └─ src/{app/,components/,constants/theme.ts,lib/api.ts}
-└─ scripts/check-traceability.mjs
+└─ scripts/
+   ├─ check-traceability.mjs    docs <-> code check (part of pnpm verify)
+   ├─ deploy.mjs                pnpm deploy with the branch / commit stamp (PL1)
+   └─ smoke/                    API smoke suites for the v3 modules (pnpm smoke)
 ```
 
 ## 3. Cloudflare free-tier fit
@@ -107,7 +110,7 @@ also produces a static web build that could be hosted on Cloudflare Pages if eve
    (`flow = auth`). The sign-in screens read `GET /api/auth/config` to decide whether to offer it.
 6. CSRF: the cookie is `SameSite=Lax` and every mutation takes JSON. CORS allows only `ALLOWED_ORIGINS`, with credentials.
 
-## 5. Flow engine (FL1–FL5)
+## 5. Flow engine (FL1–FL8)
 
 Flows are data in `packages/shared/src/flows.ts`: `states`, `initial` and `transitions` (each with `from`, `to` and
 the `actors` allowed).
@@ -116,6 +119,14 @@ the `actors` allowed).
   actors the caller is *for this entity*: owner provider, service provider, the seeker, or admin of the entity's
   industry. Actor codes are internal; the UI calls them Donor (`provider`), Recipient (`seeker`) and Facilitator
   (`admin`) (`ROLE_LABELS`, ADR-015). It then asks `canTransition`, runs guards (seat limit on accept) and calls `recordTransition`.
+- **v3 actors** (ADR-019) are worked out per entity in `resolve()`: `author` (created it), `lead` (lead or co-lead of
+  its chapter), `panel` (its triage panel), `referrer` (FL7: routed while open, then the person who took it on).
+  Module flows (FL6–FL8) answer 404 when their module is off.
+- **Moves that carry data** keep their own endpoint but still ask `canTransition` and call `recordTransition`:
+  FL8 `open -> triaged` is `POST /api/posts/:id/triage` (problem type, assignee; ADR-023).
+- **Side effects** live in `resolve()` hooks (`extraValues`, `after`): FL6 approval makes the proposer lead, FL7 claim
+  sets the referrer and `hired` creates an FL4 outcome. After every move the endpoint calls the recognition award hook
+  (`awardForTransition`, ADR-025), which does nothing when that module is off.
 - **`recordTransition`** (`lib/transitions.ts`) runs `UPDATE … WHERE id = ? AND status = ?`. A changed row gives
   409 `stale_state`. Every move writes an `audit_log` row (actor, flow, from, to, note).
 - **UIs** never hard-code buttons. They render `nextStates(flow, status, actor)`.
@@ -161,7 +172,7 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/offers/mine` | provider | P3 | routes/offers.ts |
 | POST | `/offers` | provider (`costModel` must suit the family; listings get `company`) | P3 P14 P15 FL1 | routes/offers.ts |
 | GET / POST | `/offers/:id/comments` | owner provider or admin | P4 | routes/offers.ts |
-| POST | `/flows/:flow/:id/transition` | per flows.ts | FL1–FL5 P5 A2 A6 A11 A14 A19 | routes/flows.ts |
+| POST | `/flows/:flow/:id/transition` | per flows.ts (v3 flows FL6–FL8 only when their module is on; awards points after each move) | FL1–FL8 P5 A2 A6 A11 A14 A19 CH4 CH8 RF5 RC1 | routes/flows.ts |
 | GET | `/deliveries/mine` | user (recipients: batches they are in, no member names; donors: batches of services they deliver) | A19 S8 P8 | routes/deliveries.ts |
 | POST | `/deliveries/:id/milestones/:mid/toggle` | admin of the industry or delivering donor | A19 | routes/deliveries.ts |
 | GET | `/admin/offers?status` | admin | A1 | routes/admin.ts |
@@ -201,6 +212,7 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | POST | `/posts/:id/replies` | as posting; `serviceId` must be a published service; cap 60 a day | CH6 CH9 |
 | POST | `/posts/:id/report`, `/posts/:id/replies/:replyId/report` | reader, not the author (reason, note; once per person; cap 30 a day) | CH13 |
 | POST | `/posts/:id/moderate`, `/posts/:id/replies/:replyId/moderate` | lead, co-lead or facilitator (`hide`, `restore`, `dismiss`) | CH13 |
+| POST | `/posts/:id/replies/:replyId/helpful` | the post's author, not on their own reply; once (RC1 points when recognition is on) | CH6 RC1 |
 | POST | `/posts/:id/triage` | FL8 `open -> triaged` actors (panel, lead, facilitator): `problemType`, `assigneeId` (a lead or co-lead), `note`; re-assigns while triaged | CH8 FL8 |
 | POST | `/flows/help/:id/transition` | per FL8 (`resolved`, `closed`, reopen); `triaged` refused with 422 `use_triage` | CH8 FL8 |
 | GET | `/chapters/:slug/dashboard` | chapter team (lead, co-lead, panel) or facilitator: help desk counts and queues | CH11 |
@@ -221,6 +233,19 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/referrals/invites/:token` | - (company, role, chapter, inviter's first name) | RF4 |
 | POST | `/referrals/invites/:token/accept` | user (principles when the request has a chapter; joins it) | RF4 |
 | POST | `/flows/referral/:id/transition` | per FL7; `hired` creates an FL4 outcome | FL7 RF5 |
+
+**Recognition module** (v3, `apps/api/src/modules/recognition/`; 404 unless `MODULES` lists `recognition`, which needs `chapters`):
+
+| Method | Path | Auth | Features |
+| --- | --- | --- | --- |
+| GET | `/recognition/me` | user (own ledger only: total, this month, by rule, last 30; pay-it-forward prompt) | RC1 RC3 |
+| GET | `/recognition/chapters?month` | - (public: active chapters ranked by verified outcomes, referrals, help resolved, hours to triage) | RC2 |
+| GET | `/recognition/chapters/:slug?month` | chapter member or facilitator (top 10 helpers) | RC2 |
+| POST | `/recognition/pay-it-forward/dismiss` | user (own verified outcome) | RC3 |
+| POST | `/recognition/pay-it-forward/donor` | user (adds the self-serve `provider` role) | RC3 S14 |
+
+Points are written only by `modules/recognition/awards.ts`: from the transition endpoint after every move and from
+"mark helpful" (ADR-025).
 
 Errors are always `{ "error": { "code", "message" } }`. The codes are `unauthenticated` 401, `forbidden` 403,
 `not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` / `not_placeable` /
@@ -248,6 +273,7 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 | `/chapters/:slug` | Chapter page: about, forum (feed, kind filter, new post, help desk for the chapter team, reports queue for moderators), who to go to, lead contact, services, chapters inside, join / leave, members and roles, contact settings; `?welcome=1` after onboarding | CH1 CH2 CH3 CH6 CH10 CH11 CH13 FL6 |
 | `/referrals` | My workplace, ask for a referral, requests for me, my requests, needs a connector, invite links (v3 module) | RF1 RF2 RF3 RF4 RF5 FL7 |
 | `/referrals/invite/:token` | Invite preview; sign in (returns via `?next=`) and accept | RF4 |
+| `/recognition` | My points and recent entries, pay-it-forward prompt, top helpers of my chapters, public chapter ranking, month picker (v3 module) | RC1 RC2 RC3 |
 | `/chapters/:slug/posts/:id` | Post with replies, reply with a suggested service and one-click apply, report, hide / restore / dismiss; for help requests: status, triage form, FL8 buttons from `nextStates()`; for referral posts: the request or "I can refer" | CH6 CH7 CH8 CH9 CH13 FL8 RF3 |
 | `/journey`, `/provider`, `/admin` | Redirect to `/recipient`, `/donor`, `/facilitate` | — |
 
@@ -268,7 +294,7 @@ Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline
 Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `Stack` comes from
 `expo-router/stack`, tabs from `expo-router/native-tabs` (native) and `expo-router/ui` (web).
 
-## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql)
+## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql)
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
@@ -292,15 +318,17 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | chapter_services (v3) | Services listed in chapters (CH10) | chapter_id, service_id |
 | principles, principle_acceptances (v3) | CH5; version 1 is a draft inserted by 0003 | version, body; user_id, version, accepted_at |
 | posts (v3) | CH6, CH7, CH8; moderation is `hidden_at`, never a status (ADR-022); `status` is FL8 on `help` posts only (ADR-023) | chapter_id, author_id, kind, title, body, anonymous, reply_count (visible), last_activity_at, hidden_at, hidden_by, status, problem_type, assignee_id, triaged_by, triaged_at |
-| post_replies (v3) | CH6, CH9 | post_id, author_id, body, anonymous, service_id, helpful_at (RC1, later), hidden_at |
+| post_replies (v3) | CH6, CH9, RC1 | post_id, author_id, body, anonymous, service_id, helpful_at (marked by the post's author), hidden_at |
 | companies (v3) | RF1 shared company list | name, normalized_key UNIQUE |
 | user_workplaces (v3) | RF1; private, routing only | user_id PK, company_id, department, accepts_requests |
 | referral_requests (v3) | RF2, FL7 | requester_id, chapter_id, post_id, company_id, role_title, job_url, note, share_profile, status, referrer_id, outcome_id |
 | referral_routes (v3) | RF3, RF4 | (request_id, user_id) PK, reason (employee, lead, forwarded, invited, volunteer), forwarded_by, seen_at, response |
 | referral_invites (v3) | RF3, RF4 one-time links; only the token's SHA-256 is stored | token_hash UNIQUE, request_id, created_by, reason, expires_at, used_by |
+| points_ledger (v3) | RC1, RC2; append-only, written only by `recognition/awards.ts` | user_id, chapter_id (NULL keeps it off boards), rule, points, entity_type, entity_id; UNIQUE (rule, entity_type, entity_id, user_id) |
+| recognition_prompts (v3) | RC3 dismissed prompts | (user_id, kind, entity_id) PK, dismissed_at |
 | content_reports (v3) | CH13, reusable by T4; open while `resolution` is NULL | entity_type, entity_id, chapter_id, reporter_id, reason, note, resolution (actioned, dismissed); unique per reporter and item |
 
-Schema changes go in a **new** numbered migration (`0007_…sql` next). Never edit an applied migration, and from 0003
+Schema changes go in a **new** numbered migration (`0008_…sql` next). Never edit an applied migration, and from 0003
 on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)
@@ -372,6 +400,8 @@ Mobile: set `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` to the Worker URL, t
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 230 checks) run against a local Worker, not
+  yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)
 
@@ -402,95 +432,74 @@ flowchart LR
    list, so a dashboard rollback is still available.
 4. **Clients:** `GET /api/meta` lists enabled modules. The web app is bundled with the Worker so it always matches;
    the mobile app reads `/api/meta` and hides tabs for modules the live Worker does not have.
-5. **Seeds:** v3 sample data is an additive pack (`seed-4-chapters.sql`). Reseeding (`wipe.sql`) only from the newest
-   branch, because v2's wipe does not know v3 tables and D1 enforces foreign keys.
+5. **Seeds:** v3 sample data is additive packs 4–8 (chapters, forum, help, referrals, recognition). Reseeding
+   (`wipe.sql`) only from the newest branch, because v2's wipe does not know v3 tables and D1 enforces foreign keys.
+6. **Re-checking v2:** `scripts/smoke/v2-on-v3.mjs` (12 checks) against a v2 Worker on the v3 database. Last run on
+   migration 0003; 0004–0007 add only v3 tables and nullable columns on v3 tables.
 
-## 15. Modules and the chapters design (PL2, CH, RF, RC; ADR-017 to ADR-021)
+## 15. Modules and the chapters design (PL2, CH, RF, RC; ADR-017 to ADR-025)
 
-### 15.1 Module layout
+### 15.1 Module layout (as built)
 
 ```
 packages/shared/src/modules/
-  index.ts              registry: { id, title, features[], dependsOn[], nav[] } per module
-  chapters.ts           CH: schemas, constants (post kinds, problem types, chapter roles), DTOs
-  referrals.ts          RF
-  recognition.ts        RC: point rules as data
-packages/shared/src/flows.ts   FL6-FL8 added here (flows stay in one file, ADR-006)
+  index.ts              registry: { id, title, features[], dependsOn[], nav[] } per module; parseModules(); AppMeta
+  chapters.ts           CH1-CH5: roles, schemas, chapter DTOs
+  forum.ts              CH6-CH9, CH11, CH13: post kinds, problem types, limits, cursor, post / reply / dashboard DTOs
+  referrals.ts          RF1-RF5: companyKey(), limits, schemas, request and invite DTOs
+  recognition.ts        RC1-RC3: POINT_RULES (data), month helpers, DTOs
+packages/shared/src/flows.ts   FL6 chapter, FL7 referral, FL8 help (flows stay in one file, ADR-006)
 apps/api/src/
-  lib/modules.ts        reads env.MODULES, mounts enabled module routers, serves GET /api/meta
-  modules/chapters/{routes,repo}.ts     /api/chapters/*, /api/posts/*
-  modules/referrals/{routes,repo}.ts    /api/referrals/*, /api/companies
-  modules/recognition/{routes,repo}.ts  /api/recognition/*
-  routes/flows.ts       resolve() learns FL6-FL8 and the author / lead / panel / referrer actors
-apps/web/src/modules/{chapters,referrals,recognition}/   pages and components
-apps/mobile/src/app/(tabs)/chapters.tsx, chapter/[slug].tsx, post/[id].tsx   (CH14)
+  lib/modules.ts        MODULES var -> enabled modules; requireModule() (404 when off); GET /api/meta
+  modules/chapters/     routes.ts, repo.ts (CH1-CH5, CH10), forum.ts, forum-repo.ts (CH6-CH9, CH11, CH13, FL8 triage)
+  modules/referrals/    routes.ts, repo.ts (RF1-RF5; FL7 actors, hire -> outcome)
+  modules/recognition/  routes.ts (RC1-RC3), awards.ts (the only writer of points_ledger)
+  routes/flows.ts       resolve() for FL6-FL8 and the author / lead / panel / referrer actors; award hook
+apps/web/src/modules/
+  chapters/             ChaptersPage, ChapterPage, common, forum (feed, post page, help desk, triage, moderation)
+  referrals/            ReferralsPage (workplace, ask, inbox, connector, invite links, invite page, post panel)
+  recognition/          RecognitionPage (points, boards, pay it forward), TopHelpers
+apps/mobile/            no v3 screens yet (CH14, plan V3.7)
 ```
 
-**Built so far:** registry, `lib/modules.ts`, `/meta`, `modules/chapters/{routes,repo,forum,forum-repo}.ts`,
-`modules/referrals/{routes,repo}.ts`, web `modules/referrals/ReferralsPage.tsx` and
-`modules/chapters/{ChaptersPage,ChapterPage,common}.tsx`. Switching off: any `MODULES` value without `chapters` (for
-example `none`; wrangler ignores an empty `--var`).
+Module ids and dependencies: `chapters` (CH1–CH14), `referrals` (RF1–RF6, needs chapters), `recognition` (RC1–RC3,
+needs chapters). `MODULES` in `wrangler.jsonc` is `"chapters,referrals,recognition"` on v3 and unset on v2. Switching
+one off: list the others (for example `"chapters"`), or `"none"` for all (wrangler ignores an empty `--var`). Its
+routes answer 404, the nav hides it, its data stays, and awards stop.
 
-Module ids: `chapters` (CH1–CH14), `referrals` (RF1–RF6, depends on chapters), `recognition` (RC1–RC3, depends on
-chapters). `MODULES` in `wrangler.jsonc` is `""` on v2 and `"chapters,referrals"` on v3 today (`recognition` is added when built).
+### 15.2 From the planning routes to what was built
 
-### 15.2 Planned API routes (built chapter routes are in §6; paths changed while building: `/me/chapters` became
-`/chapters/mine`, `/principles/*` became `/chapters/principles*`, `/admin/chapters` became `/chapters/review`)
+The planning session (ADR-016 to ADR-021) listed routes before any code existed. Built routes are in §6; this table
+keeps the trail from each planned route to its built form.
 
-| Method | Path | Auth | Features |
-| --- | --- | --- | --- |
-| GET | `/meta` | - | PL2 |
-| GET | `/chapters?industry&parent` | - (active chapters only) | CH1 |
-| GET | `/chapters/:slug` | - (members, lead contact only if opted in) | CH1 CH3 |
-| POST | `/chapters/:slug/join`, `/leave` | user (join requires current principles accepted) | CH2 CH5 |
-| GET | `/me/chapters` | user (memberships and roles) | CH2 |
-| POST | `/chapters/proposals` | user | CH4 FL6 |
-| GET | `/admin/chapters?status` | admin | CH4 FL6 |
-| PUT | `/chapters/:slug/members/:userId` | lead or admin (role, focus) | CH3 |
-| GET / POST | `/principles/current`, `/principles/accept` | - / user | CH5 |
-| GET | `/chapters/:slug/posts?kind&cursor` | member (public preview of titles: open question) | CH6 |
-| POST | `/chapters/:slug/posts` | member (`kind`, `anonymous`) | CH6 CH7 CH8 |
-| GET / POST | `/posts/:id`, `/posts/:id/replies` | member (`serviceId` optional on a reply) | CH6 CH7 CH9 |
-| POST | `/posts/:id/report`, `/posts/:id/hide` | member / lead or admin | CH13 |
-| GET | `/chapters/:slug/lead` | lead (dashboard counts and queues) | CH11 |
-| PUT | `/me/workplace` | user (company, department, `acceptsReferralRequests`) | RF1 |
-| GET | `/companies?q` | user (capped 20) | RF1 |
-| POST | `/referrals` | user | RF2 FL7 |
-| GET | `/referrals/inbox` | user (requests routed to me) | RF3 |
-| POST | `/referrals/:id/forward` | referrer (email invite) | RF3 RF4 |
-| GET | `/recognition/leaderboard?chapter&month` | - | RC2 |
-| GET | `/me/points` | user (ledger with reasons) | RC1 |
-| POST | `/flows/:flow/:id/transition` | existing endpoint, now also `chapter`, `referral`, `help` | FL6 FL7 FL8 |
-
-All lists keep the free-tier caps (max 50 per page, cursor on `last_activity_at, id`). No full-text index at first:
-`LIKE` on titles within one chapter, capped.
-
-### 15.3 Planned data model (migration `0003_chapters.sql` and later, all additive)
-
-| Table | Purpose | Key columns |
+| Planned | Built | Why it changed |
 | --- | --- | --- |
-| chapters | CH1, FL6 | slug UNIQUE, name, description, industry_id NULL, parent_id NULL, status (FL6), contact_email, contact_whatsapp, contact_public, settings JSON, proposed_by, approved_by |
-| chapter_domains | CH2 auto-join | chapter_id, domain_id |
-| chapter_members | CH2 CH3 | (chapter_id, user_id) PK, role (member, panel, co_lead, lead), focus, status (active, left), joined_at |
-| chapter_services | CH10 | chapter_id, service_id |
-| principles, principle_acceptances | CH5 (T5 consent log) | version, body; user_id, version, accepted_at |
-| posts | CH6 CH7 CH8 | chapter_id, author_id, kind, title, body, anonymous, status (`visible`/`hidden`, or FL8 for help), problem_type, assignee_id, reply_count, last_activity_at |
-| post_replies | CH6 CH9 | post_id, author_id, body, anonymous, service_id NULL, helpful_at |
-| content_reports | CH13 (generic, reusable by T4) | entity_type, entity_id, reporter_id, reason, status |
-| companies | RF1 | name, normalized_key UNIQUE |
-| user_workplaces | RF1 | user_id PK, company_id, department, domain_id, accepts_requests, updated_at |
-| referral_requests | RF2 RF5, FL7 | requester_id, chapter_id NULL, post_id NULL, company_id, role_title, job_url, note, status, referrer_id NULL, outcome_id NULL |
-| referral_routes | RF3 RF4 | request_id, user_id NULL, invite_email_hash NULL, reason (employee, lead, forwarded, invited), forwarded_by, seen_at, response |
-| points_ledger | RC1 RC2 | user_id, chapter_id NULL, rule, points, entity_type, entity_id; UNIQUE (rule, entity_type, entity_id, user_id) |
+| `GET /me/chapters` | `GET /chapters/mine` | Module routes live under the module's mount (ADR-017) |
+| `GET /principles/current`, `POST /principles/accept` | `GET /chapters/principles`, `POST /chapters/principles/accept` | Same |
+| `GET /admin/chapters?status` | `GET /chapters/review?status` | Same; review stays on `/chapters`, not `/facilitate` |
+| `GET /chapters/:slug/posts` (public titles: open question) | Members and facilitators only | ADR-022 |
+| `POST /posts/:id/hide` | `POST /posts/:id/moderate` (`hide`, `restore`, `dismiss`), also on replies | ADR-022: moderation is not a flow |
+| `GET /chapters/:slug/lead` | `GET /chapters/:slug/dashboard` | Team (lead, co-leads, panel) and facilitators, not only leads (ADR-023) |
+| — | `POST /posts/:id/triage` | FL8 triage carries data (ADR-023) |
+| `PUT /me/workplace`, `GET /companies` | `GET / PUT /referrals/workplace`, `GET /referrals/companies` | Module mount (ADR-024) |
+| `POST /referrals/:id/forward` (email invite) | `POST /referrals/:id/invites` (one-time link the member sends) | Bridge emails no non-member (ADR-024) |
+| — | `/referrals/mine`, `/connector`, `/by-post/:postId`, `/:id/decline`, `/:id/volunteer`, `/invites/:token[/accept]` | Needed by RF3, RF4 |
+| `GET /recognition/leaderboard?chapter&month` | `GET /recognition/chapters?month` (public) and `/recognition/chapters/:slug?month` (members) | ADR-025: people boards are members-only |
+| `GET /me/points` | `GET /recognition/me` | Module mount |
+| `POST /flows/:flow/:id/transition` + `chapter`, `referral`, `help` | As planned | — |
 
-No v2 table is altered except by optional new columns. Chapter roles never go into `user_roles` (ADR-016, ADR-018).
-Indexes: `posts(chapter_id, last_activity_at)`, `chapter_members(user_id)`, `user_workplaces(company_id)`,
-`referral_routes(user_id, seen_at)`, `points_ledger(chapter_id, created_at)`.
+### 15.3 Data model: planned vs built
 
-### 15.4 How chapters join the v2 marketplace
+The built tables are in §9. Differences from the plan: posts use `hidden_at` for moderation and a separate FL8
+`status` only on help posts (ADR-022, ADR-023); `content_reports` resolves with `resolution`, not `status`;
+`user_workplaces` has no `domain_id`; `referral_routes` stores no email hash, because invites became one-time links in
+`referral_invites`, which store only the token's SHA-256 (ADR-024); recognition adds `recognition_prompts` (RC3).
 
-- Onboarding (S1) adds an industry/domain step; the API joins the chapter mapped to that domain (CH2).
-- A reply's suggested service links to `/services/:id`; applying uses the existing enrol endpoint (FL3, S7).
-- A referral `hired` creates an FL4 outcome (`reported`) for the requester; verifying it awards points (RC1) and
-  triggers the pay-it-forward invite (RC3, S14).
-- Facilitators see chapter proposals and the chapter tags on services inside `/facilitate`.
+### 15.4 How chapters join the v2 marketplace (as built)
+
+- Onboarding (S1) has a chapter step: domain and principles, then the API joins the mapped chapter (CH2).
+- A reply's suggested service links to `/services/:id`; Apply uses the existing enrol endpoint (FL3, S7).
+- A referral `hired` creates an FL4 outcome (`reported`) for the requester, crediting the referrer; facilitators
+  verify it in `/facilitate` as any other outcome. A verified outcome then shows the pay-it-forward prompt (RC3, S14).
+- Completing an enrolment (FL3, v2 flow) awards `service_delivered` to the service's donors when recognition is on.
+- Not built yet: chapter tags in the facilitator's service builder and a catalogue filter by chapter (CH10, plan V3.2).
