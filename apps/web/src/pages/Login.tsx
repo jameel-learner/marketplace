@@ -140,6 +140,8 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
+      <img src="/logo.svg" alt="Bridge: seekers and providers" className="mx-auto h-36 w-auto dark:hidden" width={122} height={144} />
+      <img src="/logo-dark.svg" alt="Bridge: seekers and providers" className="mx-auto hidden h-36 w-auto dark:block" width={122} height={144} />
       <PageHeader
         crumbs={[{ label: 'Sign in' }]}
         title={as === 'donor' ? 'Sign in as a donor' : as === 'recipient' ? 'Sign in as a recipient' : 'Sign in to Bridge'}

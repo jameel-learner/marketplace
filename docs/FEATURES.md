@@ -206,7 +206,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
-| U1 | Confluence-style design language | Web: top bar, collapsible left "space" sidebar with page tree, breadcrumbs, page title with byline, uppercase status lozenges, info panels, blue brand on neutral surfaces. Mobile: same tokens, breadcrumb overlines, lozenges. Bridge keeps its own name and logo, with no Atlassian marks. | MVP | Built |
+| U1 | Confluence-style design language | Web: top bar, collapsible left "space" sidebar with page tree, breadcrumbs, page title with byline, uppercase status lozenges, info panels, blue brand on neutral surfaces. Mobile: same tokens, breadcrumb overlines, lozenges. Bridge keeps its own name and logo, with no Atlassian marks. Logo (2026-11-28, from the owner): `apps/web/public/logo.svg` (full, on Sign in), `logo-dark.svg` (same, light wordmark for dark mode), `logo-mark.svg` (card only: header and favicon). | MVP | Built |
 | U2 | Partner colour flavour | Theme colours come from the partner (MFIRD) palette: ocean blue `#0273BE` brand, sun gold `#E8BD51` and sunset `#C58540` accents, cream `#FDF6CC` highlight. The partner logo itself is **not** used anywhere. | MVP | Built |
 | U3 | Light / dark mode | Every colour is a light/dark token pair; toggle in the top bar; follows the OS until the user picks, then remembers it; no flash on load. Dark values are their own validated steps, not an inversion. | MVP | Built |
 | U4 | Showcase motion and interactive UI | Animated gradient hero with live count-up stats (public `/api/stats`); track tiles; cards that lift with a cursor-following spotlight; per-type identity hue and icon (validated categorical palette, always shown with its label); seat progress bars; animated fit-score rings; staggered entrances, page transitions and shimmer skeletons. All motion is off under "reduce motion". | MVP | Built |
@@ -476,6 +476,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | New Bridge logo from the owner (U1): full logo on Sign in (with a dark-mode variant), the card as the header mark and favicon. Production release checklist for v3 (DEPLOYMENT.md B13). |
 | 2026-11-28 | Version 3 build, part 6: CH10 Built (chapter tags in the service builder and on the service page for facilitators, catalogue filter by chapter). Completes V3.2. |
 | 2026-11-28 | Version 3 build, part 5, recognition (ADR-025): new `recognition` module; RC1–RC3 Built, S14 Partial (via RC3); CH6 gains "mark helpful". Docs audited for drift (ARCHITECTURE layout, flow engine and §15 now describe what was built); API smoke suites committed under `scripts/smoke/` (`pnpm smoke`). Sample pack 8. |
 | 2026-11-28 | Version 3 build, part 4, referrals (ADR-024): new `referrals` module; RF1–RF5 Built, FL7 in code with the `referrer` actor. Forwarding uses one-time links the member sends; Bridge emails no non-member. Sample pack 7. |

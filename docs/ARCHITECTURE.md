@@ -340,6 +340,12 @@ on every migration is expand-only (§14, ADR-016).
 Confluence-inspired layout with colours from the partner palette (U2; the partner logo is not used), defined once per platform. Bridge uses its own name and logo, with no Atlassian marks
 (ADR-008).
 
+**Logo** (`apps/web/public/`, served as static assets): `logo.svg` is the full logo (card, BRIDGE, "Seekers ·
+Providers") shown on Sign in; `logo-dark.svg` is the same with a light wordmark, shown in dark mode; `logo-mark.svg`
+is the card without the wordmark (viewBox cropped) for the 32 px header mark, and `favicon.svg` is a copy of it.
+The mobile app icons (`apps/mobile/assets/images/`) are still the earlier ones; regenerate them from `logo-mark.svg`
+in the mobile slice (V3.7).
+
 | Token | Value | Use |
 | --- | --- | --- |
 | brand-700 / brand-800 | `#0273BE` / `#025C98` | Primary buttons, links, selected nav (ocean blue, U2) |

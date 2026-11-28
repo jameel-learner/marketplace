@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 236" role="img" aria-label="Bridge">
+  <title>Bridge</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3f0fa"/>
+      <stop offset="1" stop-color="#fdf1d2"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f93d1"/>
+      <stop offset="1" stop-color="#0a5d96"/>
+    </linearGradient>
+    <clipPath id="card"><rect x="10" y="10" width="180" height="170" rx="24"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect x="10" y="10" width="180" height="170" fill="url(#sky)"/>
+    <!-- sun rays -->
+    <g stroke="#e8bd51" stroke-width="4" stroke-linecap="round" opacity=".85">
+      <path d="M100 52v-14M70 62l-9-10M130 62l9-10M52 86H38M148 86h14"/>
+    </g>
+    <circle cx="100" cy="100" r="30" fill="#e8bd51"/>
+    <!-- distant hills -->
+    <path d="M10 130c20-22 36-26 54-14 14-14 30-20 48-6 22-16 52-8 78 12v16H10z" fill="#9cc7e6"/>
+    <!-- water -->
+    <rect x="10" y="128" width="180" height="52" fill="url(#sea)"/>
+    <path d="M10 146c10-6 20-6 30 0s20 6 30 0 20-6 30 0 20 6 30 0 20-6 30 0 20 6 30 0" stroke="#bfe0f5" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>
+    <path d="M10 162c10-6 20-6 30 0s20 6 30 0 20-6 30 0 20 6 30 0 20-6 30 0 20 6 30 0" stroke="#bfe0f5" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/>
+    <!-- sailboat under the arch -->
+    <path d="M100 160v-22l-16 22z" fill="#fff"/>
+    <path d="M103 160v-14l10 14z" fill="#e8bd51"/>
+    <path d="M83 163h32l-5 7H88z" fill="#10304f"/>
+    <!-- bridge -->
+    <g stroke="#10304f" stroke-linecap="round" fill="none">
+      <path d="M26 128Q100 32 174 128" stroke-width="6"/>
+      <path d="M46 107v21M64 92v36M82 83v45M100 80v48M118 83v45M136 92v36M154 107v21" stroke-width="3"/>
+      <path d="M10 128h180" stroke-width="7" stroke-linecap="butt"/>
+    </g>
+      </g>
+  <rect x="10" y="10" width="180" height="170" rx="24" fill="none" stroke="#10304f" stroke-width="4"/>
+
+  <text x="100" y="214" text-anchor="middle" font-family="Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-weight="800" font-size="30" letter-spacing="6" fill="#10304f">BRIDGE</text>
+  <text x="100" y="230" text-anchor="middle" font-family="Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-weight="600" font-size="8" letter-spacing="2.4" fill="#0273be">SEEKERS · PROVIDERS</text>
+</svg>

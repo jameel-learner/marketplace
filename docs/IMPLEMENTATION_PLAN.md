@@ -13,11 +13,11 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** V3.7 mobile chapters (read `apps/mobile/AGENTS.md` first), or V3.10 release prep (deploy v3 per
-DEPLOYMENT.md B12) if the group wants to try it online first. Run `pnpm smoke` (with `pnpm dev`) as well as
+**Next task:** release v3 to production by DEPLOYMENT.md B13 (owner approves the run), then finish the remaining web
+items the owner keeps in scope (see Session 14), then V3.7 mobile. Run `pnpm smoke` (with `pnpm dev`) as well as
 `pnpm verify` before and after.
-**Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003 to 0007), then optionally
-`db:seed4:remote` to `db:seed8:remote` in order (DEPLOYMENT.md B12).
+**Not deployed:** v3 is local only; production runs v2 (deployed 2026-11-25) with migrations 0001–0002. The release
+steps, checks and rollback are in DEPLOYMENT.md B13.
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -468,3 +468,21 @@ Technical:
   filtered by AI shows it; built a draft service from an offer with AI and QA & Testing ticked, and both tags were
   saved; no console errors.
 - **Not verified:** production deploy; mobile (no catalogue chapter filter there yet, CH14).
+
+### 2026-11-28: Session 14 (logo, production release prep)
+
+- **Owner:** supplied the Bridge logo (SVG); asked to push, prepare the production deploy of the Cloudflare Worker, and
+  to finish all web action items of the chapters enhancement before the mobile build.
+- **Built:** `apps/web/public/logo.svg` (as supplied), `logo-dark.svg` (only the wordmark colours changed, for dark
+  mode), `logo-mark.svg` (the card, viewBox cropped, no wordmark) used as the header mark, and `favicon.svg`. Sign in
+  shows the full logo. Mobile icons are left for V3.7.
+- **Release prep (read-only checks, nothing changed in production):** wrangler logged in; production D1 has 0001–0002,
+  with 0003–0007 pending; 41 users, all sample; secrets `DEMO_INBOX`, `OTP_PEPPER`, `SMTP_USER` (no `SMTP_PASS`); last
+  deploy 2026-11-25. Dry-run deploy: about 1 MB, all three modules on, stamp applied. Checklist with Time Travel
+  bookmark, migrations, sample packs, deploy, live checks and rollback written as DEPLOYMENT.md B13.
+- **Remaining web items of the chapters enhancement** (for the owner to keep or defer before mobile): CH13 suspending
+  users (A16, Partial); CH11 weekly digest (needs email: `SMTP_PASS`, N1); CH12 job-search playbook and RF6 suggested
+  referrers (planned as "later", V3.9); V3.G group review of the open questions. PL2 is Partial only because of mobile.
+- **Verified locally:** Chrome: logo on Sign in in light and dark mode, header mark; `pnpm build` copies the logo files
+  to `dist`; `pnpm verify` green.
+- **Not done:** the production release itself (waiting for the owner's go-ahead).

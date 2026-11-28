@@ -13,15 +13,9 @@ import { useTheme } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
 import { ICONS, Icon, initials, typeHue } from './ui';
 
+/** Brand mark (public/logo-mark.svg: the logo card without its wordmark; the full logo is public/logo.svg). */
 function Logo() {
-  return (
-    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-brand-700 to-[#0b8fb0] shadow-sm">
-      <svg viewBox="0 0 32 32" className="h-4 w-4" aria-hidden="true">
-        <path d="M5 21c3-8 19-8 22 0" stroke="#e8bd51" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M9 21v5M23 21v5M16 14v12" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" />
-      </svg>
-    </span>
-  );
+  return <img src="/logo-mark.svg" alt="" className="h-8 w-auto drop-shadow-sm" width={34} height={32} />;
 }
 
 const sideLink = ({ isActive }: { isActive: boolean }) =>

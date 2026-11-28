@@ -243,7 +243,7 @@ pnpm deploy
 ```
 
 Run `db:seed3:remote` once. A second run stops at the first duplicate id. To start the sample data over, use
-`db:reseed:remote` (it wipes and reloads all three packs; never on a database with real users).
+`db:reseed:remote` (it wipes and reloads every sample pack, 1–8 on v3; never on a database with real users).
 
 ### B12. Deploy from a version branch (v2 or v3), same Worker
 
@@ -287,6 +287,49 @@ is safe because migrations are expand-only.
 - After switching back to v2, v3 data (chapters, posts, referrals) stays in the database unused and reappears when v3
   is deployed again.
 - If a v3 deploy wrote bad data, restore with D1 Time Travel (B10) before redeploying.
+
+### B13. First v3 release to production (checklist)
+
+State checked on 2026-11-28 (read-only): production has migrations 0001–0002 applied and 0003–0007 pending; 41 users,
+all sample accounts (no real users); secrets `DEMO_INBOX`, `OTP_PEPPER`, `SMTP_USER` set, `SMTP_PASS` not set (email
+still off, N1); last deploy 2026-11-25 (v2). `pnpm deploy -- --dry-run` from `version3_chapters` bundles about 1 MB
+with `MODULES: "chapters,referrals,recognition"`.
+
+Run from a clean `version3_chapters` checkout (the stamp must not say `-dirty`):
+
+```bash
+git status                                   # nothing to commit
+pnpm install && pnpm verify                  # green
+pnpm dev   # then, in a second terminal:  pnpm smoke   (all suites PASS), then stop pnpm dev
+
+cd apps/api
+npx wrangler d1 time-travel info bridge-db   # 1. note the bookmark: the database as it is now
+pnpm db:migrate:remote                       # 2. applies 0003_chapters … 0007_recognition (new tables / nullable columns only)
+pnpm db:seed4:remote                         # 3. optional sample data, in this order, once each:
+pnpm db:seed5:remote                         #    forum posts
+pnpm db:seed6:remote                         #    help requests
+pnpm db:seed7:remote                         #    companies, workplaces, referral requests
+pnpm db:seed8:remote                         #    points
+cd ../..
+pnpm deploy                                  # 4. builds the web app and deploys the Worker with the stamp
+```
+
+Then check the live site:
+
+1. `curl https://bridge.<subdomain>.workers.dev/api/health` shows `"branch": "version3_chapters"` and the commit.
+2. `/api/meta` lists `chapters`, `referrals` and `recognition`.
+3. In a browser: the new logo in the header and on Sign in; Chapters, a chapter page with its forum (sign in as a
+   member, for example `zainab.hashmi@example.com`), Referrals and Recognition.
+4. The v2 pages still work: catalogue, a service page, the recipient and donor pages, `/facilitate`.
+
+**If something is wrong:**
+
+- Code only: Cloudflare dashboard → Workers & Pages → `bridge` → Deployments → roll back to the 2026-11-25 deployment,
+  or deploy `version2_donor_recipient` (B12). The v3 tables stay and are ignored by v2.
+- Data: `npx wrangler d1 time-travel restore bridge-db --bookmark=<bookmark from step 1>` returns the database to
+  before the migrations (free plan keeps 7 days). Only needed if a migration or seed went wrong; it also undoes
+  anything written since.
+- A sample pack run twice stops at the first duplicate id and changes nothing more.
 
 ## Part C: Mobile app builds (Expo EAS)
 
