@@ -8,15 +8,15 @@
 
 **Branches (ADR-016):** you should be on `version3_chapters`. v2 is frozen as branch `version2_donor_recipient` and tag
 `v2.0-donor-recipient` (`3932ff4`); `main` stays on v2 until v3 is accepted. Both branches deploy to the same Worker.
-**Current phase:** Version 3, Chapters. V3.0 (platform), V3.1 (chapters core), V3.3 (forum) and V3.4 (help
-requests) are built, with most of V3.2 (roles, contact, proposals). Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
+**Current phase:** Version 3, Chapters. V3.0 (platform), V3.1 (chapters core), V3.3 (forum), V3.4 (help
+requests) and V3.5 (referrals) are built, with most of V3.2 (roles, contact, proposals). Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** V3.5 referrals (FL7, workplaces, routing), or first finish V3.2 (chapter tags in the service builder,
-catalogue filter by chapter).
-**Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003 to 0005), then optionally
-`db:seed4:remote`, `db:seed5:remote` and `db:seed6:remote` (DEPLOYMENT.md B12).
+**Next task:** V3.6 recognition (points ledger, leaderboards, pay-it-forward), or first finish V3.2 (chapter tags in
+the service builder, catalogue filter by chapter).
+**Not deployed:** v3 is local only. Deploying it needs `db:migrate:remote` (0003 to 0006), then optionally
+`db:seed4:remote` to `db:seed7:remote` in order (DEPLOYMENT.md B12).
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -82,7 +82,7 @@ again on the same database without errors.
 - [ ] V3.2 Leads and proposals: propose a chapter, facilitator approval queue (built on `/chapters`, not `/facilitate`), roles and focus, contact matrix with opt-in contact: **done**. Remaining: services tagged to chapters in the builder, catalogue filter by chapter. Features: CH3 CH4 CH10
 - [x] V3.3 Forum: posts and replies, kinds, anonymous handling in every response, cursor paging, report / hide, suggested service on a reply with one-click apply. Features: CH6 CH7 CH9 CH13
 - [x] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard (help desk; digest waits for N1). Features: CH8 CH11 FL8
-- [ ] V3.5 Referrals: companies + workplace on profile, request form, routing across chapters, inbox, forward by email invite, "needs a connector" queue, FL7, hire → FL4 outcome. Features: RF1 RF2 RF3 RF4 RF5 FL7
+- [x] V3.5 Referrals: companies + workplace on profile, request form, routing across chapters, inbox, forward by one-time invite link (ADR-024), "needs a connector" queue, FL7, hire → FL4 outcome. Features: RF1 RF2 RF3 RF4 RF5 FL7
 - [ ] V3.6 Recognition: points ledger and rules, awards on events, leaderboards, pay-it-forward invite on verified outcomes. Features: RC1 RC2 RC3
 - [ ] V3.7 Mobile chapters: feed, post, help and referral requests; tabs from `/api/meta`. Features: CH14 PL2
 - [ ] V3.8 Weekly lead digest by Cron Trigger and email (needs N1 working, i.e. `SMTP_PASS`). Features: CH11 N1
@@ -137,7 +137,8 @@ From the 2026-11-28 chapters discussion (to settle in V3.G):
 - Can non-members read a chapter's forum? Built as members-only, showing only the post count (ADR-022).
 - Wording of the core principles (CH5), and who signs it off.
 - Promotion posts and paid offerings: allowed in every chapter? Built as labelled, one per person per chapter a week (ADR-022).
-- Referral routing: may a request be emailed to a member's colleague who is not on Bridge (RF3 forward), and with what consent text?
+- Referral routing: may Bridge email a member's colleague who is not on Bridge (RF3 forward), and with what consent text? Built
+  for now as a one-time link the member sends themselves (ADR-024).
 - What earns points, and whether leaderboards are public or members-only.
 - How the triage panel is chosen (lead picks, or volunteers).
 
@@ -380,3 +381,33 @@ Technical:
 - **Not verified:** production deploy; v2 against migration 0005 was not re-run (0005 only adds nullable columns to
   the v3 `posts` table, which v2 never reads); the author's resolve and reopen buttons were checked through the API,
   not clicked in the browser.
+
+### 2026-11-28: Session 11 (v3 build part 4: referrals)
+
+- **Owner:** pushed `9e2e2f5` and asked to continue with referrals (V3.5).
+- **Decisions (ADR-024, provisional):** referrals are their own module (`referrals`, depends on `chapters`);
+  workplaces are private and used only for routing; routing happens once at creation (employees who accept requests,
+  max 20, plus chapter leads, max 5); the requester sees counts, not names; forwarding and the leads' connector use
+  one-time invite links the member sends (Bridge emails no non-member, as the consent wording is open); FL7 with the
+  `referrer` actor; `hired` creates an FL4 outcome; limits 5 active, 3 a day, 10 invites a day.
+- **Built:** FL7 in `flows.ts` and FEATURES (marker `flow:referral`); migration `0006_referrals.sql` (companies,
+  user_workplaces, referral_requests, referral_routes, referral_invites); shared `modules/referrals.ts`; API module
+  `modules/referrals/{routes,repo}.ts`; FL7 in the generic flow resolver; `referral_requests` in the transition table
+  list; `MODULES: "chapters,referrals"`; web `/referrals` (workplace, ask, requests for you, my requests, needs a
+  connector, invite links with copy and WhatsApp) and `/referrals/invite/:token`; the request or "I can refer" on
+  referral posts; login keeps a same-site `?next=`; seed pack 7. RF1–RF5 Built, FL7 Built.
+- **Tests:** 5 new unit tests (35 total).
+- **Verified locally:**
+  - Referrals smoke script, 54 checks, on a freshly seeded database: workplace privacy and company matching; who can
+    see a request and what (requester sees counts only; routed people see the consented profile); routing to
+    employees who accept requests and to chapter leads; consent and chapter checks; daily limit; claim, release,
+    refer, interview, hire (outcome reported, credited, in the facilitator queue); decline; volunteer from the post;
+    connector list; invite link preview, accept (route, chapter join), one use only, principles for a new user,
+    forward by an employee; requester closing a claimed request.
+  - Forum (61) and help (35) smoke scripts still pass on a fresh seed.
+  - Chrome: as the Embedded lead, "Needs a connector" and an invite link with copy / WhatsApp; signed out, the link
+    previews only company, role, chapter and first name; signing in through it returns to the invite; accepting shows
+    the full request; no console errors. Fixed after: a lead's request no longer appears twice on the page.
+- **Not verified:** production deploy; the ask form and the "I can refer" button in the browser (API only); module
+  switch `MODULES=chapters` was checked through the unit test of `parseModules`, not on a running Worker; v2 on
+  migration 0006 was not re-run (new tables only).

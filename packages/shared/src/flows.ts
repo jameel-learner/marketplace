@@ -1,7 +1,7 @@
 /**
  * Lifecycle state machines: the ONE implementation of every flow in Bridge.
  *
- * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL6, FL8).
+ * Source of truth for behaviour is docs/FEATURES.md, section "Flows" (FL1-FL8).
  * The transition tables there and the tables here must match: `pnpm check:trace`
  * fails the build when they drift. Change both in the same commit.
  *
@@ -11,12 +11,13 @@
  * Actor codes are internal: provider = Donor, seeker = Recipient, admin = Facilitator
  * in the UI (ROLE_LABELS, ADR-015). v3 adds entity-relative actors (ADR-019), worked out
  * per entity by the API: author = created it; lead = lead or co-lead of its chapter;
- * panel = a member of its chapter's triage panel.
+ * panel = a member of its chapter's triage panel; referrer = someone a referral request
+ * was routed to (while open) or who took it on (from claimed on).
  *
- * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL8
+ * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL7 FL8
  */
 
-export type Actor = 'provider' | 'seeker' | 'admin' | 'author' | 'lead' | 'panel';
+export type Actor = 'provider' | 'seeker' | 'admin' | 'author' | 'lead' | 'panel' | 'referrer';
 
 export interface Transition<S extends string> {
   from: S;
@@ -154,6 +155,28 @@ export const CHAPTER_FLOW = {
 } as const satisfies Flow<string>;
 
 /**
+ * FL7: a referral request (v3, RF2-RF5, ADR-024). Routed people take it on (claim) or let it go;
+ * the referrer refers; author and referrer record interviews; `hired` creates an FL4 outcome.
+ */
+export const REFERRAL_FLOW = {
+  id: 'referral',
+  featureId: 'FL7',
+  initial: 'open',
+  states: ['open', 'claimed', 'referred', 'interviewing', 'hired', 'not_selected', 'closed'],
+  transitions: [
+    { from: 'open', to: 'claimed', actors: ['referrer'] },
+    { from: 'open', to: 'closed', actors: ['author', 'lead'] },
+    { from: 'claimed', to: 'open', actors: ['referrer'] },
+    { from: 'claimed', to: 'referred', actors: ['referrer'] },
+    { from: 'claimed', to: 'closed', actors: ['author'] },
+    { from: 'referred', to: 'interviewing', actors: ['author', 'referrer'] },
+    { from: 'referred', to: 'not_selected', actors: ['author', 'referrer'] },
+    { from: 'interviewing', to: 'hired', actors: ['author'] },
+    { from: 'interviewing', to: 'not_selected', actors: ['author', 'referrer'] },
+  ],
+} as const satisfies Flow<string>;
+
+/**
  * FL8: a help request (v3, CH8): a forum post of kind `help`. The triage panel (or a lead)
  * tags the problem and assigns a lead or co-lead; the move to `triaged` carries that data, so
  * it goes through POST /api/posts/:id/triage rather than the generic transition endpoint.
@@ -181,6 +204,7 @@ export const FLOWS = {
   outcome: OUTCOME_FLOW,
   delivery: DELIVERY_FLOW,
   chapter: CHAPTER_FLOW,
+  referral: REFERRAL_FLOW,
   help: HELP_FLOW,
 } as const;
 
@@ -191,6 +215,7 @@ export type EnrollmentStatus = (typeof ENROLLMENT_FLOW.states)[number];
 export type OutcomeStatus = (typeof OUTCOME_FLOW.states)[number];
 export type DeliveryStatus = (typeof DELIVERY_FLOW.states)[number];
 export type ChapterStatus = (typeof CHAPTER_FLOW.states)[number];
+export type ReferralStatus = (typeof REFERRAL_FLOW.states)[number];
 export type HelpStatus = (typeof HELP_FLOW.states)[number];
 
 /** True when `actor` may move an entity of this flow from `from` to `to`. */

@@ -80,6 +80,9 @@ export function LoginPage() {
   /** Follows the landing-page choice when the account has that role; new accounts carry it into onboarding. */
   function landing(me: Me) {
     qc.setQueryData(['me'], me);
+    // Back to where the person came from (e.g. a referral invite link); same-site paths only.
+    const next = params.get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//')) return navigate(next);
     const home = homeFor(me);
     if (home === '/onboarding') return navigate(as ? `/onboarding?as=${as}` : '/onboarding');
     if (as === 'donor' && me.roles.includes('provider')) return navigate('/donor');

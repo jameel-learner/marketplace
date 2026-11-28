@@ -28,6 +28,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 021 | 2026-11-28 | Recognition is an append-only points ledger with rules as data | Accepted |
 | 022 | 2026-11-28 | Chapter forum: members-only, moderation by hide (not a flow), cursor pages, provisional answers to the forum questions | Accepted (provisional) |
 | 023 | 2026-11-28 | Help requests: FL8 on `help` posts, triage through its own endpoint, the chapter team's help desk | Accepted |
+| 024 | 2026-11-28 | Referrals: a module of its own, private workplaces, routing at creation, forward by one-time link (no email to non-members), FL7 | Accepted (provisional) |
 
 ---
 
@@ -284,3 +285,35 @@ IMPLEMENTATION_PLAN.md; the group can change them, and each is a small change.
 wanted a loosely structured forum. The data that triage records is what the lead dashboard and the later
 recognition points (RC1) need. A dedicated endpoint for the one move that carries data keeps the generic endpoint
 simple without weakening "flows.ts decides who may move what".
+
+### ADR-024 Referrals (V3.5)
+**Decision.**
+- Referrals are their own module, `referrals`, which depends on `chapters` (ADR-017): `packages/shared/src/modules/referrals.ts`,
+  `apps/api/src/modules/referrals/`, `apps/web/src/modules/referrals/`, migration `0006_referrals.sql`. With the module
+  off, its routes answer 404 and the nav hides it; chapters keep working.
+- **Workplace (RF1)** is a company (shared list, matched on a normalised name) and an optional department. It is
+  returned only to its owner and used only for routing (ADR-020). `acceptsRequests` switches routing off.
+- **Request (RF2)**: company, role, optional job link, why the person fits, optional chapter. The requester must tick
+  "share my profile and portfolio" so the people it is routed to can see the headline and portfolio (S16). If they
+  also choose, a `referral` post is created in that chapter, linked to the request; chapter members who can help say
+  so from the post ("I can refer"), which routes the request to them.
+- **Routing (RF3)** happens once, at creation: everyone whose workplace is that company and who accepts requests (max
+  20), plus the lead and co-leads of the request's chapter, or with no chapter, of the requester's chapters (max 5).
+  The requester sees how many people it reached, never who, until someone takes it on.
+- **Forward and connector (RF3, RF4)**: a routed person, or a lead, creates a **one-time invite link** (stored hashed,
+  valid 14 days) and sends it themselves (WhatsApp, email). Bridge does not email or store the address of someone who
+  is not a member, because the consent wording for that is still an open question. Opening the link and accepting
+  (signed in, principles accepted) routes the request to that person and, if it has a chapter, joins them to it.
+  Leads see a "needs a connector" list: open requests in their chapters that reached nobody at the company.
+- **FL7** is in `flows.ts` as designed in ADR-019, with actors `author`, `lead` and `referrer`. While a request is
+  `open`, `referrer` means anyone it is routed to (and has not declined); from `claimed` on, only the person who took
+  it on. Claiming records `referrer_id`; releasing clears it.
+- **Outcome (RF5)**: `hired` creates an FL4 outcome (`reported`, kind `hired`) for the requester, crediting the
+  referrer in its detail; facilitators verify it as any other outcome.
+- **Limits**: 5 active (open or claimed) requests per person, 3 new a day, 10 invite links a day.
+
+**Why.** Referrals were the most concrete help the group asked for ("get a referral first"), and they touch the most
+private data (where people work). Routing once at creation keeps the cost per request fixed on the free tier and the
+behaviour explainable. One-time links let the feature work now without deciding, for the group, how Bridge may contact
+people who never signed up.
+**Provisional.** Emailing invites from Bridge, the limits and the routing caps are small changes once the group decides.

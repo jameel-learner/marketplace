@@ -260,13 +260,15 @@ curl https://bridge.<subdomain>.workers.dev/api/health   # shows the branch and 
 ```
 
 **First v3 deploy on the existing database** (once): from `version3_chapters`,
-`pnpm --filter @bridge/api db:migrate:remote` (applies `0003_chapters.sql` to `0005_help_requests.sql`), then
+`pnpm --filter @bridge/api db:migrate:remote` (applies `0003_chapters.sql` to `0006_referrals.sql`), then
 optionally `pnpm --filter @bridge/api db:seed4:remote` (sample chapters; needs packs 1–3 loaded), `db:seed5:remote`
-(sample forum posts) and `db:seed6:remote` (help requests in every state), in that order, then `pnpm deploy`.
+(sample forum posts), `db:seed6:remote` (help requests) and `db:seed7:remote` (companies, workplaces, referral
+requests), in that order, then `pnpm deploy`. `wrangler.jsonc` has `MODULES: "chapters,referrals"`.
 The flowchart release (B11) must be applied first if it has not been.
 
-**Switch a module off without changing branch:** set `MODULES` in `wrangler.jsonc` to `"none"` and deploy. Chapter
-routes then answer 404 and the nav hides them; the data stays.
+**Switch a module off without changing branch:** set `MODULES` in `wrangler.jsonc` to `"none"` (everything off) or
+`"chapters"` (referrals off) and deploy. The switched-off routes answer 404 and the nav hides them; the data stays.
+Referrals cannot be on without chapters.
 
 **Fast rollback** without checking anything out: Cloudflare dashboard → Workers & Pages → `bridge` → Deployments →
 pick the deployment whose message names the branch you want → Rollback. Code only; the database is unchanged, which

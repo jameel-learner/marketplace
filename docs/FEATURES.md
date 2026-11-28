@@ -245,11 +245,11 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
-| RF1 | Workplace on profile | Current company (picked from a shared company list) and department or domain. Private by default and used only for referral routing; members can switch off receiving requests (ADR-020). | V3 | Planned |
-| RF2 | Request a referral | A member asks for a referral: company, role, job link, why they fit; optionally posted in a chapter. Their portfolio (S16) is shared with the people it is routed to (FL7). | V3 | Planned |
-| RF3 | Route to people at that company | The request reaches members who work at that company, in any chapter, plus the requester's chapter lead. Each can take it on ("I'll refer"), decline, or forward it to a colleague by email invite. | V3 | Planned |
-| RF4 | Lead finds a connector | When nobody at the company is on Bridge, the lead sees the request under "needs a connector" and can invite someone from outside with a one-time link; they join as a member. | V3 | Planned |
-| RF5 | Referral outcome | Referred → interviewing → hired or not selected. A hire creates an outcome report (FL4) credited to the referrer. | V3 | Planned |
+| RF1 | Workplace on profile | Current company (picked from or added to a shared company list, matched on a normalised name) and department. Private: returned only to its owner and used only for referral routing; members can switch off receiving requests (ADR-020, ADR-024). | V3 | Built |
+| RF2 | Request a referral | A member asks for a referral: company, role, job link, why they fit; optionally linked to one of their chapters and posted in its forum. Consent to share the headline and portfolio (S16) with the people it reaches is required (FL7). Up to 5 open requests, 3 new a day. | V3 | Built |
+| RF3 | Route to people at that company | At creation the request reaches members whose workplace is that company and who accept requests (any chapter), plus the chapter's lead and co-leads (or, with no chapter, the leads of the requester's chapters). The requester sees how many it reached, not who. Each person can take it on ("I'll refer"), say they cannot help, or forward it with a one-time invite link they send themselves; chapter members can also offer from the forum post ("I can refer"). | V3 | Built |
+| RF4 | Lead finds a connector | When a request in their chapter reached nobody at the company, leads see it under "Needs a connector" and can create a one-time invite link (14 days). Whoever accepts it (signed in, principles accepted) is routed the request and joins the chapter. Bridge does not email non-members (ADR-024). | V3 | Built |
+| RF5 | Referral outcome | Referred → interviewing → hired or not selected. A hire creates an outcome report (FL4) credited to the referrer. | V3 | Built |
 | RF6 | Suggested referrers | Rank possible referrers by company, domain and chapter overlap (related to M4). | V3 later | Planned |
 
 ### Recognition (RC), version 3
@@ -262,7 +262,7 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 
 ---
 
-## Flows (FL1–FL6, FL8)
+## Flows (FL1–FL8)
 
 The single implementation is `packages/shared/src/flows.ts`. The API refuses any move not listed here, for any actor
 not listed here (`POST /api/flows/:flow/:id/transition`). Both UIs show only the buttons `nextStates()` returns.
@@ -373,20 +373,14 @@ panel, `admin` = a facilitator of the chapter.
 | triaged | closed | author, lead, admin |
 | resolved | open | author |
 
-### Planned flows (version 3, ADR-019)
+### FL7 Referral request: from an open request to hired or closed (v3)
 
-FL7 is a design, not yet in `flows.ts`. Each gets its `<!-- flow:… -->` marker when it is added to code, and from
-then on `check:trace` holds it to `flows.ts`. New actors, worked out per entity: `author`, `lead` (lead or co-lead of
-the entity's chapter), `panel` (its triage panel), `referrer` (a member the request was routed to, or who took it on).
+Initial state: `open`, when a member asks (RF2). Actors (ADR-024): `author` = the requester, `lead` = a lead or
+co-lead of the request's chapter, `referrer` = while `open`, anyone it reached who has not declined; from `claimed`
+on, only the person who took it on. Claiming records the referrer; letting it go clears it. `hired` creates an FL4
+outcome (`reported`) for the requester, crediting the referrer (RF5).
 
-| ID | Flow | Description | Phase | Status |
-| --- | --- | --- | --- | --- |
-| FL6 | Chapter | A proposed chapter, approved by a facilitator, then active, paused or archived. Now in `flows.ts`: see the table above. | V3 | Built |
-| FL7 | Referral request | From open request to hired or closed. | V3 | Planned |
-| FL8 | Help request | A help-request post from open to resolved. Now in `flows.ts`: see the table above. | V3 | Built |
-
-**FL7 Referral request.** Initial state: `open`.
-
+<!-- flow:referral -->
 | From | To | Actors |
 | --- | --- | --- |
 | open | claimed | referrer |
@@ -398,6 +392,17 @@ the entity's chapter), `panel` (its triage panel), `referrer` (a member the requ
 | referred | not_selected | author, referrer |
 | interviewing | hired | author |
 | interviewing | not_selected | author, referrer |
+
+### Planned flows (version 3, ADR-019)
+
+All three are now in `flows.ts`, each with its `<!-- flow:… -->` marker above, so `check:trace` holds them to the code. New actors, worked out per entity: `author`, `lead` (lead or co-lead of
+the entity's chapter), `panel` (its triage panel), `referrer` (a member the request was routed to, or who took it on).
+
+| ID | Flow | Description | Phase | Status |
+| --- | --- | --- | --- | --- |
+| FL6 | Chapter | A proposed chapter, approved by a facilitator, then active, paused or archived. Now in `flows.ts`: see the table above. | V3 | Built |
+| FL7 | Referral request | From open request to hired or closed. Now in `flows.ts`: see the table above. | V3 | Built |
+| FL8 | Help request | A help-request post from open to resolved. Now in `flows.ts`: see the table above. | V3 | Built |
 
 ---
 
@@ -420,6 +425,9 @@ are Muslim names.
   and 2 open reports on the "guaranteed placement" post. Additive (`db:seed5:remote`).
 - `apps/api/seed/seed-6-help.sql` (v3): help requests in every FL8 state: the AI chapter has two open, one triaged to
   a co-lead and one resolved; the Java help request is triaged to its lead. Additive (`db:seed6:remote`).
+- `apps/api/seed/seed-7-referrals.sql` (v3): 5 fictional companies, 6 private workplaces (one with requests switched
+  off) and 5 referral requests: open with employees reached, claimed, interviewing, not selected, and one at a company
+  where nobody is on Bridge (needs a connector). Additive (`db:seed7:remote`).
 
 | What | Count |
 | --- | --- |
@@ -465,6 +473,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | Version 3 build, part 4, referrals (ADR-024): new `referrals` module; RF1–RF5 Built, FL7 in code with the `referrer` actor. Forwarding uses one-time links the member sends; Bridge emails no non-member. Sample pack 7. |
 | 2026-11-28 | Version 3 build, part 3, help requests (ADR-023): FL8 in code with the new `panel` actor, CH8 Built (triage with problem type and assignee, resolve, reopen, close), CH11 Partial (help desk for the chapter team; digest and connector queue later). Sample pack 6. |
 | 2026-11-28 | Version 3 build, part 2, the chapter forum (ADR-022): CH6, CH7 and CH9 Built, CH13 Partial (suspending users still to come). The forum is members-only; anonymous authors are visible to the chapter team and facilitators; promotions are limited to one a week. Sample pack 5. |
 | 2026-11-28 | Version 3 build, part 1: PL1 Built (build stamp; v2 verified on a v3 database), PL2 Partial (registry, `/api/meta`, web nav), CH1–CH5 Built, CH10 Partial, FL6 in code with the new `author` and `lead` actors. CH3 refined from the meeting summary: lead contact always visible to members. Sample pack 4. |

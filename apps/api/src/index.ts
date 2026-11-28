@@ -15,6 +15,7 @@ import { HttpError } from './lib/http';
 import { appMeta, buildStamp, requireModule } from './lib/modules';
 import { posts } from './modules/chapters/forum';
 import { chapters } from './modules/chapters/routes';
+import { referrals } from './modules/referrals/routes';
 import { admin } from './routes/admin';
 import { auth } from './routes/auth';
 import { catalogue } from './routes/catalogue';
@@ -60,6 +61,9 @@ app.use('/chapters', requireModule('chapters'));
 app.route('/chapters', chapters);
 app.use('/posts/*', requireModule('chapters'));
 app.route('/posts', posts);
+app.use('/referrals/*', requireModule('referrals'));
+app.use('/referrals', requireModule('referrals'));
+app.route('/referrals', referrals);
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'No such API route' } }, 404));
 app.onError((err, c) => {

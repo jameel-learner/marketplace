@@ -3,7 +3,7 @@
  * Who may move what is decided ONLY by packages/shared/src/flows.ts; this file
  * works out which actors the caller is for the entity, then asks the flow.
  *
- * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL8 P5 A2 A6 A11 A14 A19 CH4 CH8
+ * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL7 FL8 P5 A2 A6 A11 A14 A19 CH4 CH8 RF5
  */
 import { Hono } from 'hono';
 import { FLOWS, TransitionSchema, canTransition, type Actor, type FlowId } from '@bridge/shared';
@@ -14,6 +14,7 @@ import { recordTransition, type TransitionArgs } from '../lib/transitions';
 import { isModuleOn } from '../lib/modules';
 import { chapterRow, isChapterAdmin, joinStatement, memberRole } from '../modules/chapters/repo';
 import { forumAccess, helpActors } from '../modules/chapters/forum-repo';
+import { recordHire, referralActors, requestRow } from '../modules/referrals/repo';
 
 export const flows = new Hono<AppEnv>();
 
@@ -24,7 +25,7 @@ interface Resolved {
   /** Optional guard run before the move (e.g. seat limits). */
   guard?: (to: string) => Promise<void>;
   extraSql?: (to: string) => Record<string, string> | undefined;
-  extraValues?: (to: string) => Record<string, string> | undefined;
+  extraValues?: (to: string) => Record<string, string | null> | undefined;
   /** Side effects after a successful move (e.g. FL6 approval makes the proposer the lead). */
   after?: (to: string) => Promise<void>;
 }
@@ -124,6 +125,22 @@ async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): P
       table: 'posts',
       guard: async (to) => {
         if (to === 'triaged') throw new HttpError(422, 'use_triage', 'Triage with POST /api/posts/:id/triage (problem type and assignee)');
+      },
+    };
+  }
+  if (flow === 'referral') {
+    // FL7 (v3, ADR-024): author = requester; lead = chapter lead or co-lead; referrer = routed (open) or claimer.
+    if (!isModuleOn(env, 'referrals')) return null;
+    const row = await requestRow(env, id);
+    if (!row) return null;
+    const from = String(row.status);
+    return {
+      status: from,
+      actors: await referralActors(env, row, user),
+      table: 'referral_requests',
+      extraValues: (to) => (to === 'claimed' ? { referrer_id: user.id } : from === 'claimed' && to === 'open' ? { referrer_id: null } : undefined),
+      after: async (to) => {
+        if (to === 'hired') await recordHire(env, row, user.id);
       },
     };
   }

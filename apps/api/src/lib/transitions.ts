@@ -3,7 +3,7 @@
  * Routes MUST call this (never UPDATE status directly) so flows.ts stays the
  * single authority on which moves exist.
  *
- * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL8
+ * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL7 FL8
  */
 import type { Flow } from '@bridge/shared';
 import type { Env } from '../env';
@@ -17,6 +17,7 @@ const TABLES = {
   deliveries: { updatedAt: true },
   chapters: { updatedAt: true },
   posts: { updatedAt: false },
+  referral_requests: { updatedAt: true },
 } as const;
 
 export interface TransitionArgs {

@@ -39,6 +39,7 @@ import {
 import { api, useMe } from '../../api';
 import { CostPill, Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, Panel, SectionHeading, StatTile, StatusBadge, TypeTile, initials } from '../../components/ui';
 import { PrinciplesDialog } from './common';
+import { PostReferral } from '../referrals/ReferralsPage';
 
 // ── Small pieces ────────────────────────────────────────────────────────────
 
@@ -333,6 +334,7 @@ export function PostPage() {
         <ItemTools post={p} hidden={p.hidden} openReports={p.openReports} reportedByMe={p.reportedByMe} mine={p.author.isMe} />
       </article>
       {p.help && <HelpPanel post={p} />}
+      {p.kind === 'referral' && <PostReferral postId={p.id} />}
 
       <SectionHeading>{p.replyCount} {p.replyCount === 1 ? 'reply' : 'replies'}</SectionHeading>
       {p.replies.length ? (

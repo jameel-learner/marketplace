@@ -43,6 +43,7 @@ export function Layout() {
   const roles = me?.roles ?? [];
   const isAdmin = roles.includes('admin') || roles.includes('super_admin');
   const chaptersOn = useModule('chapters');
+  const referralsOn = useModule('referrals');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -80,6 +81,7 @@ export function Layout() {
         <NavLink to="/" end className={sideLink}><Icon d={ICONS.home} />Overview</NavLink>
         <NavLink to="/services" end className={sideLink}><Icon d={ICONS.services} />Services</NavLink>
         {chaptersOn && <NavLink to="/chapters" className={sideLink}><Icon d={ICONS.circles} />Chapters</NavLink>}
+        {referralsOn && me && <NavLink to="/referrals" className={sideLink}><Icon d={ICONS.route} />Referrals</NavLink>}
         {roles.includes('seeker') && <NavLink to="/recipient" className={sideLink}><Icon d={ICONS.hand} />Recipient page</NavLink>}
         {roles.includes('provider') && <NavLink to="/donor" className={sideLink}><Icon d={ICONS.gift} />Donor page</NavLink>}
         {isAdmin && <NavLink to="/facilitate" className={sideLink}><Icon d={ICONS.coordinate} />Facilitate</NavLink>}
@@ -127,6 +129,7 @@ export function Layout() {
         <nav className="hidden items-center gap-1 md:flex">
           <NavLink to="/services" className={topLink}>Services</NavLink>
           {chaptersOn && <NavLink to="/chapters" className={topLink}>Chapters</NavLink>}
+          {referralsOn && me && <NavLink to="/referrals" className={topLink}>Referrals</NavLink>}
           {roles.includes('seeker') && <NavLink to="/recipient" className={topLink}>Recipient page</NavLink>}
           {roles.includes('provider') && <NavLink to="/donor" className={topLink}>Donor page</NavLink>}
           {isAdmin && <NavLink to="/facilitate" className={topLink}>Facilitate</NavLink>}

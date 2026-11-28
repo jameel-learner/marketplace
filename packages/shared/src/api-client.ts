@@ -48,6 +48,14 @@ import type {
   Principles,
 } from './modules/chapters';
 import type {
+  AcceptInviteInput,
+  InvitePreview,
+  ReferralRequest,
+  ReferralRequestInput,
+  Workplace,
+  WorkplaceInput,
+} from './modules/referrals';
+import type {
   ChapterDashboard,
   ModerationAction,
   NewPostInput,
@@ -232,6 +240,23 @@ export function createApiClient(opts: ApiClientOptions) {
     // Help requests (CH8, FL8; other FL8 moves use transition('help', id, to)) and the lead dashboard (CH11).
     triageHelp: (postId: string, input: TriageInput) => request<{ post: PostDetail }>('POST', `/posts/${postId}/triage`, input),
     chapterDashboard: (slug: string) => request<{ dashboard: ChapterDashboard }>('GET', `/chapters/${slug}/dashboard`),
+
+    // Referrals module (RF1-RF5, FL7; ADR-024). Only when /meta lists 'referrals'. Moves: transition('referral', id, to).
+    workplace: () => request<{ workplace: Workplace | null }>('GET', '/referrals/workplace'),
+    saveWorkplace: (input: WorkplaceInput) => request<{ workplace: Workplace | null }>('PUT', '/referrals/workplace', input),
+    companies: (q: string) => request<{ companies: { id: string; name: string }[] }>('GET', `/referrals/companies${qs({ q })}`),
+    requestReferral: (input: ReferralRequestInput) => request<{ referral: ReferralRequest }>('POST', '/referrals', input),
+    myReferrals: () => request<{ referrals: ReferralRequest[] }>('GET', '/referrals/mine'),
+    referralInbox: () => request<{ referrals: ReferralRequest[] }>('GET', '/referrals/inbox'),
+    referralConnector: () => request<{ referrals: ReferralRequest[] }>('GET', '/referrals/connector'),
+    referral: (id: string) => request<{ referral: ReferralRequest }>('GET', `/referrals/${id}`),
+    referralForPost: (postId: string) => request<{ referral: ReferralRequest | null; canVolunteer: boolean; requestId: string | null }>('GET', `/referrals/by-post/${postId}`),
+    declineReferral: (id: string) => request<{ referral: ReferralRequest }>('POST', `/referrals/${id}/decline`),
+    volunteerReferral: (id: string) => request<{ referral: ReferralRequest }>('POST', `/referrals/${id}/volunteer`),
+    createReferralInvite: (id: string) => request<{ token: string; expiresAt: string }>('POST', `/referrals/${id}/invites`),
+    referralInvite: (token: string) => request<{ invite: InvitePreview }>('GET', `/referrals/invites/${token}`),
+    acceptReferralInvite: (token: string, input: AcceptInviteInput = {}) =>
+      request<{ referral: ReferralRequest }>('POST', `/referrals/invites/${token}/accept`, input),
   };
 }
 
