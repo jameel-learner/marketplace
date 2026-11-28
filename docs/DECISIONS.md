@@ -34,6 +34,8 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 027 | 2026-11-28 | Job-search playbook: a default for every chapter, rewritten by its team, public to read, linked from help requests by step | Accepted (provisional) |
 | 028 | 2026-11-28 | Suggested referrers: ranked for the request's chapter leads only, from chapter, domain, skills and past referrals, never from workplaces; leads ask in one click | Accepted (provisional) |
 | 029 | 2026-11-28 | Weekly lead digest: Cron Trigger on Monday mornings, batched within free-tier limits, once per lead per week, skipped when empty, opt-out, sample accounts excluded | Accepted |
+| 030 | 2026-11-28 | Help assistant: a knowledge base generated from the docs and code, guided questions at no AI cost, semantic search and gpt-4o-mini answers via OpenRouter with caching and daily caps | Accepted (provisional) |
+| 031 | 2026-11-28 | Sample data stays after demo login is switched off, as a read-only showcase for Help; only sample accounts' data is ever shown there | Accepted (provisional) |
 
 ---
 
@@ -431,3 +433,41 @@ which suggestions led to referrals (M4).
 
 **Why.** Leads asked to know what needs them without checking the site daily. Batching and the weekly log keep it
 inside the free tier and safe to retry; skipping empty digests and sample addresses keeps inboxes quiet.
+
+### ADR-030 Help assistant (HL1–HL6)
+**Decision.**
+- **One source of truth, generated.** `scripts/build-help.mjs` builds the knowledge base from FEATURES.md (areas,
+  features, statuses, roles), `flows.ts` (every flow, state and move as leaves), the module registry and the web routes
+  (ARCHITECTURE §7). It writes `apps/api/src/generated/help-index.json` (topics as a tree, each with plain-language text,
+  links and guided questions). `pnpm build` and `pnpm deploy` regenerate it; `pnpm verify` fails when the docs changed
+  and the index did not. A new feature row is therefore in Help in the same commit, with no extra writing.
+- Only **Built** and **Partial** features are presented as available; **Planned** ones appear as "coming later".
+- **Guided questions** (per journey, area and flow) are generated and answered from the topics directly: no AI call,
+  no cost, instant.
+- **Free-text questions:** (1) answer cache in D1, keyed by the normalised question and the index version; (2) the
+  question is embedded with OpenRouter `openai/text-embedding-3-small` (256 dimensions) and compared with topic vectors
+  computed at build time (only changed topics are re-embedded; vectors are stored compactly in the generated file);
+  (3) the top topics and live sample examples go to `openai/gpt-4o-mini` with instructions to answer simply, only from
+  that context, and cite topic ids; (4) the answer is cached. Without `OPENROUTER_API_KEY`, or once the daily budget is
+  spent, it falls back to keyword search over the same topics and shows the best topics instead of a generated answer.
+- **Cost controls:** per person per day (signed in 20, signed out 10, counted by a salted hash of the IP), a global
+  daily cap (`HELP_DAILY_LIMIT`, default 300 answers), answers capped at about 350 tokens, context at about 2,000. At
+  OpenRouter's prices ($0.15 / $0.60 per million tokens) an answer costs well under a tenth of a cent, so the cap
+  bounds the worst case to a few dollars a month.
+- **Privacy:** Help never sends personal data to OpenRouter: only the question and public help topics and sample
+  examples. Questions are not stored beyond the answer cache.
+- Help is a module (`help`, ADR-017) available to everyone, signed in or not.
+
+**Why.** The owner wants anyone to understand everything the platform offers, kept current automatically, at almost
+no cost. Generating from FEATURES.md reuses the traceability discipline already in place; guided questions cover most
+needs for free; the AI is used only for open questions, and grounded so it cannot invent features.
+**Provisional.** Limits, model and the embedding size are settings to revisit once real usage is known.
+
+### ADR-031 Sample data as a showcase
+**Decision.** The fictional sample data stays in production after demo login (T6) is switched off. Help shows it
+read-only as examples (HL4) to everyone, through a Help endpoint that only returns rows owned by sample accounts
+(addresses in `SEED_EMAIL_DOMAINS`) and keeps the forum's anonymity rules.
+**Why.** Visitors understand the app fastest by seeing it in use, and the owner asked for the samples to stay.
+**Open question for the owner:** the samples also appear in the live app (catalogue, chapters) next to real data. When
+real users arrive, should sample items be hidden from the live lists and kept only for Help? That needs a `sample` mark
+on them and is a small change.

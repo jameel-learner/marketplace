@@ -308,6 +308,8 @@ what is already applied (`db:migrate:remote` only applies new files; never reloa
 `0000005c-00000000-00005131-58147f038f55801c1bb55f59d5b9e1f9`, migration 0008, Worker version
 `0ede8199-6f70-408b-b636-d9c8a575d339`. Releases that add a sample pack (for example `db:seed9:remote`) list it in the
 plan's session log; load only the new pack.
+2026-11-28 `e623ca3` (CH11 weekly digest): bookmark `00000063-00000000-00005131-203952475a7784c12b777a40bf07f034`, migration
+0010, Cron Trigger `30 3-12 * * 1` registered by the deploy, Worker version `1aa6e7af-a9b8-4619-9756-0f73bd08a6cc`.
 2026-11-28 `e6cf585` (RF6 suggested referrers): bookmark `00000062-00000000-00005131-df818b52e4ebe18a9f8da223f3ffc5cb`, no
 migration, Worker version `830fdd9b-fc4e-4b87-86ee-20ba3b9b3398`.
 2026-11-28 `b931026` (CH12 playbook): bookmark `0000005f-00000000-00005131-c06ee24df6fb6174949900a5ace05c9b`, migration

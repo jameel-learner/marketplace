@@ -540,3 +540,21 @@ The built tables are in §9. Differences from the plan: posts use `hidden_at` fo
 - Facilitators list services in chapters in the service builder or on the service page; the catalogue filters by
   chapter. Both use the chapters module's `/chapters/service-tags/:serviceId`, so the v2 builder API is unchanged
   and a v2 Worker never sees the tags (CH10).
+
+## 16. Help assistant (HL, ADR-030, ADR-031), planned
+
+```
+scripts/build-help.mjs                 FEATURES.md + flows.ts + modules + web routes -> topics tree
+                                       (+ embeddings for changed topics when OPENROUTER_API_KEY is set)
+apps/api/src/generated/help-index.json topics, guided questions, compact vectors, version (committed)
+apps/api/src/modules/help/             GET /api/help/index, /api/help/topics/:id, /api/help/showcase/:kind,
+                                       POST /api/help/ask (cache -> embed -> top topics + samples -> gpt-4o-mini)
+apps/web/src/modules/help/             HelpDrawer (right drawer), Ask (guided + free text), Browse (tree to leaf)
+migration 0011_help.sql                help_answers (cache), help_usage (daily counts)
+```
+
+| Setting | Where | Purpose |
+| --- | --- | --- |
+| `OPENROUTER_API_KEY` | secret (and `.dev.vars` for local builds) | embeddings and answers; Help still works without it (keywords) |
+| `HELP_DAILY_LIMIT` | var | global answers per day (default 300) |
+| `HELP_MODEL`, `HELP_EMBED_MODEL` | var | `openai/gpt-4o-mini`, `openai/text-embedding-3-small` |

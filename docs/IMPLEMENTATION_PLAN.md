@@ -13,12 +13,11 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** V3.7 mobile chapters (read `apps/mobile/AGENTS.md` first): every web item the owner kept in scope is
-built. CH11 digest is built, not yet released (migration 0010 + deploy registers the Cron Trigger). GitHub pushes go
-over SSH. Before real users: turn demo login off (DEPLOYMENT.md B7a). Run `pnpm smoke` (with
+**Next task:** V3.H Help assistant (HL1–HL6, ADR-030 / ADR-031), task H1 first. Mobile (V3.7) is on hold until Help
+is done (owner, 2026-11-28). GitHub pushes go over SSH. Before real users: turn demo login off (DEPLOYMENT.md B7a). Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
-**Live:** production runs v3 (`version3_chapters` at `e6cf585`, released 2026-11-28) with migrations 0001–0009 and
-sample packs 1–9. Email sends through the Bridge Gmail. Demo login is still on (turn off before real users, B7a). Rollback and restore bookmark: DEPLOYMENT.md B13.
+**Live:** production runs v3 (`version3_chapters` at `e623ca3`, released 2026-11-28) with migrations 0001–0010 and
+sample packs 1–9; the weekly digest Cron Trigger is registered. Local is in sync (same migrations and sample data). Email sends through the Bridge Gmail. Demo login is still on (turn off before real users, B7a). Rollback and restore bookmark: DEPLOYMENT.md B13.
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -89,6 +88,13 @@ again on the same database without errors.
 - [ ] V3.7 Mobile chapters: feed, post, help and referral requests; tabs from `/api/meta`. Features: CH14 PL2
 - [x] V3.8 Weekly lead digest by Cron Trigger and email (ADR-029). Features: CH11 N1
 - [x] V3.9 Job-search playbook (ADR-027), suggested referrers (ADR-028). Features: CH12 RF6
+- [ ] V3.H Help assistant (owner, 2026-11-28; mobile on hold until done): ADR-030, ADR-031.
+  - [ ] H1 Knowledge base generator `scripts/build-help.mjs` from FEATURES.md, flows.ts, modules and web routes; staleness check in `pnpm verify`; wired into `pnpm build` / `pnpm deploy`. Features: HL2
+  - [ ] H2 Help module API: index, topic, showcase of sample data (sample accounts only), keyword search. Features: HL2 HL4
+  - [ ] H3 Web drawer: Help button, Ask with guided questions, Browse tree to the leaf, topic pages with links and showcases. Features: HL1 HL3 HL4
+  - [ ] H4 Free-text answers: OpenRouter embeddings (build-time topics, ask-time question), gpt-4o-mini grounded answers with citations, cache, per-person and daily limits, keyword fallback. Features: HL5
+  - [ ] H5 Usage counts for the owner. Features: HL6
+  - [ ] H6 Owner: create an OpenRouter key, set `OPENROUTER_API_KEY` (secret, and `.dev.vars` for local builds), set a spending limit on OpenRouter.
 - [ ] V3.10 Release: API tests for FL6–FL8 and anonymity, deploy v3 per DEPLOYMENT.md B12, verify v2 rollback and roll forward, merge `version3_chapters` into `main`.
 
 ## Phase 2: Scale and intelligence
@@ -604,3 +610,22 @@ Technical:
   errors.
 - **Not verified:** a real Monday run in production (no real leads yet), and the Cron Trigger in the dashboard (after
   the release).
+
+### 2026-11-28: Session 19 (digest released; local in sync; Help assistant planned)
+
+- **Owner:** release the digest, bring local in sync with production, hold mobile; then build a Help manual that works
+  like a chatbot over the platform and its sample data (right-hand drawer, guided questions for every journey, free-text
+  questions with OpenRouter and gpt-4o-mini at minimal cost, sample data kept after demo login is off, future features
+  included automatically).
+- **Released:** `e623ca3`; bookmark `00000063-00000000-00005131-203952475a7784c12b777a40bf07f034`; migration 0010; the
+  deploy registered the Cron Trigger `30 3-12 * * 1`; Worker `1aa6e7af-a9b8-4619-9756-0f73bd08a6cc`; digest route 401
+  signed out.
+- **Local sync, checked:** local and production both have migrations 0001–0010 (last `0010_digest.sql`) and the same
+  sample data (chapters 9, posts 12, referral requests 5, points 15, playbooks 1, companies 5); code at `e623ca3` on
+  both. Not done: restarting the owner's stuck `pnpm dev` on 8787 (stopping their terminal's processes was declined by
+  the permission system; the owner restarts it). Local has no mail secrets on purpose, so local runs never send email.
+- **Planned (no code yet):** FEATURES HL1–HL6; ADR-030 (generated knowledge base, guided questions at no AI cost,
+  OpenRouter embeddings + gpt-4o-mini for free text, cache, limits, keyword fallback, privacy) and ADR-031 (sample data
+  as a read-only showcase; open question: hide samples from live lists once real users arrive); ARCHITECTURE §16;
+  plan tasks H1–H6; `HL` prefix in `check:trace`. Checked: OpenRouter has an OpenAI-compatible embeddings endpoint and
+  gpt-4o-mini at $0.15 / $0.60 per million tokens.

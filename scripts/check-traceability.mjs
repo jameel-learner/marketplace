@@ -22,7 +22,7 @@ const problems = [];
 // ── 1+2: feature IDs and statuses ────────────────────────────────────────────
 // Prefixes: v2 core (P S A M C T N CM K U), v3 platform and modules (PL CH RF RC), flows (FL).
 // A new module prefix is added here and in FEATURES.md in the same change (ADR-017).
-const ID = /^(?:P|S|A|M|C|T|N|CM|K|U|PL|CH|RF|RC|FL)\d+$/;
+const ID = /^(?:P|S|A|M|C|T|N|CM|K|U|PL|CH|RF|RC|HL|FL)\d+$/;
 const status = new Map();
 for (const line of features.split('\n')) {
   const cells = line.split('|').map((c) => c.trim());
