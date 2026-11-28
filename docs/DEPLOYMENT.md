@@ -239,6 +239,37 @@ pnpm deploy
 Run `db:seed3:remote` once. A second run stops at the first duplicate id. To start the sample data over, use
 `db:reseed:remote` (it wipes and reloads all three packs; never on a database with real users).
 
+### B12. Deploy from a version branch (v2 or v3), same Worker
+
+Both lines deploy to the same Worker (`bridge`) and the same database (`bridge-db`); see ADR-016 and
+ARCHITECTURE.md §14.
+
+| You want live | Branch | Notes |
+| --- | --- | --- |
+| v2 (donor / recipient / facilitator) | `version2_donor_recipient` (or tag `v2.0-donor-recipient`) | Never run migrations or reseeds from here once v3 has run |
+| v3 (chapters) | `version3_chapters` | Applies the v3 migrations; they are additive, so v2 keeps working on the same database |
+
+```bash
+git checkout version3_chapters        # or: version2_donor_recipient
+pnpm install
+pnpm verify
+# v3 only, and only when the branch added a migration file:
+pnpm --filter @bridge/api db:migrate:remote
+pnpm deploy
+curl https://bridge.<subdomain>.workers.dev/api/health   # shows the branch and commit that are live (from V3.0)
+```
+
+**Fast rollback** without checking anything out: Cloudflare dashboard → Workers & Pages → `bridge` → Deployments →
+pick the deployment whose message names the branch you want → Rollback. Code only; the database is unchanged, which
+is safe because migrations are expand-only.
+
+**Rules**
+- Run `db:migrate:remote` and `db:reseed:remote` only from the newest branch (`version3_chapters`).
+- Do not put a destructive migration (drop, rename) on any branch while v2 must stay deployable.
+- After switching back to v2, v3 data (chapters, posts, referrals) stays in the database unused and reappears when v3
+  is deployed again.
+- If a v3 deploy wrote bad data, restore with D1 Time Travel (B10) before redeploying.
+
 ## Part C: Mobile app builds (Expo EAS)
 
 1. `npm i -g eas-cli` (or use `npx eas-cli@latest`), then `eas login` with your Expo account (free).

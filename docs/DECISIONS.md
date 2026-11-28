@@ -20,6 +20,12 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 013 | 2026-11-20 | Temporary one-click demo login for sample accounts (T6) | Accepted (temporary) |
 | 014 | 2026-11-20 | Token-based theming, a validated categorical palette for service types, motion that respects reduced-motion | Accepted |
 | 015 | 2026-11-25 | Structure the app on the agreed marketplace flowchart (donor / recipient / facilitator, batches and projects) | Accepted |
+| 016 | 2026-11-28 | Version branches (v2, v3) deploy to the same Worker and D1; schema changes are expand-only | Accepted |
+| 017 | 2026-11-28 | New capabilities are switchable modules (own migration, routes, shared file, pages), announced by `GET /api/meta` | Accepted |
+| 018 | 2026-11-28 | Chapters are a community layer over industries, not a replacement; chapter roles live on the membership | Accepted |
+| 019 | 2026-11-28 | Chapter, referral and help-request lifecycles are flows FL6–FL8 in `flows.ts`, with per-entity actors | Accepted |
+| 020 | 2026-11-28 | Anonymous posts and workplace data: hidden by default, revealed only to the people who must act | Accepted |
+| 021 | 2026-11-28 | Recognition is an append-only points ledger with rules as data | Accepted |
 
 ---
 
@@ -133,3 +139,96 @@ to execute, each with its own timeline.
   best score, labelled with the horizon it serves. A "Start my own business" goal makes franchises rank for the people
   they are meant for.
 - **Additive migration (0002) and an additive seed pack (3)**, so production can be upgraded without a wipe.
+
+### ADR-016 Version branches on one Worker, expand-only schema
+**Context.** On 2026-11-28 the team discussed "chapters" (domain communities with leads, a forum, referrals and
+recognition). The owner wants the current product kept as a fallback, the new work done on its own branch, and the
+ability to deploy **either** branch to the same Cloudflare Worker at any time.
+**Decision.**
+- `version2_donor_recipient` (branch) and `v2.0-donor-recipient` (annotated tag) mark the v2 release, commit `3932ff4`.
+  The tag never moves; the branch takes only fixes. `version3_chapters` carries the chapters work. `main` stays on
+  v2 until v3 is accepted, then `version3_chapters` is merged into `main`.
+- Both branches deploy to the **same** Worker (`bridge`) and the **same** D1 database (`bridge-db`). A deploy swaps the
+  code atomically; the database is shared and only moves forward.
+- That only works if older code runs on a newer schema, so **migrations are expand-only** from `0003` on:
+  - add tables, or add columns that are nullable or have a default;
+  - never drop, rename or change the meaning of a column, a table or a status value that v2 reads;
+  - new concepts get new tables or columns, never new values in a v2 enum column (for example, chapter leads are a
+    `chapter_members.role`, not a new `user_roles.role` that v2 would not understand);
+  - a "contract" migration (dropping old structures) is allowed only after v2 is retired, in its own ADR.
+- Every deploy stamps the branch and commit (`wrangler deploy --var`), and `GET /api/health` reports them, so anyone
+  can see which version is live.
+- Seed rules: v3 sample data is an additive pack (pack 4). `db:reseed:remote` must be run from the newest branch only,
+  because the v2 `wipe.sql` does not know the v3 tables and D1 enforces foreign keys.
+**Consequences.** Rolling back from v3 to v2 is a deploy from the v2 branch (or a Cloudflare dashboard rollback); v3
+data stays in the database, dormant, and reappears when v3 is deployed again. Nothing is lost either way.
+**Rules out:** destructive refactors of v2 tables while both versions are supported; separate staging databases on
+the free tier (one D1 is plenty; a second Worker `bridge-v3` with its own D1 stays possible if parallel testing is ever
+needed).
+
+### ADR-017 Features as switchable modules
+**Context.** The owner wants the product to stay flexible for "more innovative ideas". The chapters discussion already
+holds four separable capabilities (chapters, forum, referrals, recognition), and the group will propose more.
+**Decision.** From v3, each new capability is a **module**:
+- `packages/shared/src/modules/<id>.ts`: zod schemas, constants and DTOs for the module (flows still live only in
+  `flows.ts`, per ADR-006);
+- `apps/api/src/modules/<id>/routes.ts` (+ `repo.ts`), mounted under `/api/<id>` only when the module is enabled;
+- `apps/api/migrations/000N_<id>.sql`, expand-only (ADR-016);
+- `apps/web/src/modules/<id>/` pages, and screens under `apps/mobile/src/app/` when the module has mobile scope;
+- a feature-ID prefix in FEATURES.md (`CH`, `RF`, `RC`; platform work is `PL`) and in `check:trace`.
+
+A registry in `packages/shared/src/modules/index.ts` lists each module: id, title, feature IDs, dependencies, nav
+entries. The Worker reads the comma-separated `MODULES` var (`wrangler.jsonc`), and `GET /api/meta` returns
+`{ version, branch, commit, modules }`. Web and mobile build their navigation from it, so a mobile build made for v3
+still works against a v2 Worker (the chapters tab just does not appear).
+**Consequences.** A new idea is a new folder plus a migration, not edits across the core. Switching a module off is a
+one-line change. D1 grows past the ~30 tables at which ADR-003 said to revisit plain SQL: still the right call (no ORM
+runtime under a 10 ms CPU budget), but SQL now lives in each module's `repo.ts` rather than one shared file.
+**Rules out:** runtime plugin loading (Workers bundle at deploy time) and per-user feature flags (not needed yet).
+
+### ADR-018 Chapters overlay industries
+**Context.** Chapters are domain communities (Embedded, Java, .NET, AI, HR, software sales, radiology) led by a
+volunteer. Industries (C1) already partition data and scope facilitators.
+**Decision.**
+- A chapter **optionally** belongs to an industry and may have a parent chapter ("All IT" → "Java"). Cross-industry
+  chapters (AI, HR) have no industry, like cross-industry skills (C4).
+- Chapters map to taxonomy domains (`chapter_domains`), which is how onboarding suggests and auto-joins them.
+- Membership is many-to-many; a person can be in several chapters, and a service can be listed in several.
+- Chapter roles (`lead`, `co_lead` with a focus such as "HR" or "freshers", `panel`, `member`) live on
+  `chapter_members`. Facilitators keep their industry-scoped `admin` grants and approve chapters; they are not chapter
+  leads by default. Super admins see everything.
+- Chapters do not replace the curated marketplace: a chapter member's suggestion of a service links to the existing
+  catalogue and enrolment flow (FL3), and referral hires become FL4 outcomes.
+
+**Rules out:** using chapters as the data partition (industries stay that), and letting anyone create a chapter
+without approval (the call agreed on an approval step and a responsible lead).
+
+### ADR-019 Community lifecycles are flows
+**Decision.** Chapter proposals (FL6), referral requests (FL7) and help requests (FL8) are state machines in
+`packages/shared/src/flows.ts`, with tables in FEATURES.md, the same transition endpoint and the same `audit_log`.
+The `Actor` type gains entity-relative actors, worked out per entity in `routes/flows.ts` `resolve()`:
+`author` (created it), `lead` (lead or co-lead of its chapter), `panel` (triage panel of its chapter) and `referrer`
+(a member the referral request was routed to, or the one who claimed it). `admin` keeps its meaning.
+**Why.** Same reasons as ADR-006: the UIs render buttons from `nextStates()`, the API authorises once, and the docs
+cannot drift. Forum posts that are not help requests have no flow (just `visible` / `hidden` by moderation).
+
+### ADR-020 Privacy for anonymous posts and workplace data
+**Decision.**
+- A post or reply can be **anonymous**. The author is stored (needed for moderation and flows) but the API returns
+  it only to that chapter's leads and panel, facilitators of the chapter's industry, and the author. Everyone else sees
+  "Anonymous member". Whether leads should see the identity is an open question for the group; the default favours
+  being able to help.
+- **Workplace** (current company and department) is private by default and used only to route referral requests. It
+  is never listed publicly or searchable by other members. A member can switch off receiving referral requests.
+- Lead contact details (email, WhatsApp) are public only when the lead opts in.
+- Acceptance of the core principles is logged with its version (a first piece of T5's consent log).
+
+**Why.** The call raised privacy concerns directly ("some people have concerns about anonymization", "if somebody is
+really bothered about privacy"). It also follows principle 5, dignity and privacy.
+
+### ADR-021 Recognition as a points ledger
+**Decision.** Points are rows in an append-only `points_ledger` (user, chapter, rule, points, the entity that earned
+them), unique per (rule, entity, user) so nothing is double-counted. Rules and their weights are data in the shared
+module. Leaderboards (people per chapter, chapters by verified outcomes) are capped aggregate queries.
+**Why.** Points must be explainable ("why do I have 40?") and the rules will change as the group learns what motivates
+people; a ledger keeps history when weights change. Points are recognition only, with no money value.

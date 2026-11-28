@@ -59,6 +59,30 @@ Role codes keep their original names so flows, audit history and sessions stay v
 3. Pay it forward.
 4. Industry-agnostic core: IT launches first, and the rest is configuration.
 5. Dignity and privacy.
+6. Economic upliftment without exploitation: paid services and selling are welcome when they are honest; everyone in
+   a chapter accepts the core principles (CH5). *(Added 2026-11-28; wording to be agreed by the group.)*
+
+### Version 3: Chapters (discussed 2026-11-28, branch `version3_chapters`, ADR-016 to ADR-021)
+
+"Not everybody can help everybody." v3 adds **chapters**: domain communities (Embedded, Java, .NET, AI, HR, software
+sales, radiology…) that a person joins when they register. Each chapter has a **lead** who looks after its members,
+a **forum** where people ask for help (anonymously if they want), a **referral** mechanism that reaches members who
+work at the target company, and **recognition** points for the people who help. Chapters sit on top of the v2
+marketplace, not beside it: help in a chapter points people to the same curated services (FL3), and referral hires
+become the same verified outcomes (FL4).
+
+```
+Register ──> picks industry / domain ──> auto-joined to a chapter (CH2)
+Chapter (lead, co-leads, triage panel; CH3)
+ ├── Forum: discussion · help request (FL8) · referral request (FL7) · story · promotion   (CH6)
+ │     help request ──> triage panel tags the problem ──> lead or co-lead takes it on          (CH8)
+ │     replies can suggest a curated service ──> one-click apply (FL3)                          (CH9)
+ ├── Referral request ──> members at that company, in any chapter ──> refer / forward ──> hired (RF1–RF5)
+ └── Points and leaderboards for helpers and chapters (RC1–RC2); placed recipients pay it forward (RC3)
+New chapter: member proposes ──> facilitator approves (FL6) ──> proposer becomes lead (CH4)
+```
+
+v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`) on the same Worker (PL1).
 
 ## 2. Roles
 
@@ -68,6 +92,9 @@ Role codes keep their original names so flows, audit history and sessions stay v
 | Recipient (Service Seeker) | Job Seeker, Upskiller, Cross-domain Switcher, Freelancer, Would-be business owner | Self-serve role ("I am a recipient"); a user may be both |
 | Facilitator (Admin) | Coordinator (scoped to one or more industries) | Granted by a Super Admin |
 | Super Admin | Platform owner | Configures industries, manages admins |
+| Chapter lead (v3) | Lead, co-lead with a focus (HR, freshers, interview prep…) | Proposes or is given a chapter; looks after its members (CH3, CH4). A membership role, not a platform role (ADR-018) |
+| Triage panel (v3) | About three experienced members per chapter | Finds the real problem in a help request before the lead takes it on (CH8) |
+| Chapter member (v3) | Any user: recipient, donor or both | Joins one or more chapters; posts, replies, refers (CH2) |
 
 ## 3. Features
 
@@ -170,7 +197,7 @@ Role codes keep their original names so flows, audit history and sessions stay v
 | N1 | Transactional email | Driver abstraction: Gmail SMTP (App Password, sent over Cloudflare TCP sockets) or Resend. OTP emails today. Sample-account codes are routed to a demo inbox (`DEMO_INBOX`) so the owner can sign in as any seed account. | MVP | Partial |
 | N2 | Notification matrix | Status changes, recommendations, reminders, nudges, outcome check-ins. | Phase 2 | Planned |
 | CM1 | Survival Stories feed | Stories from providers and placed seekers. | Phase 2 | Planned |
-| CM2 | Ask-a-Practitioner forum | Moderated Q&A by domain. | Phase 2 | Planned |
+| CM2 | Ask-a-Practitioner forum | Moderated Q&A by domain. Superseded by the chapter forum (CH6) on 2026-11-28. | Phase 2 | Dropped |
 | CM3 | Events | Webinars, AMAs, job fairs. | Phase 3 | Planned |
 | CM4 | Cohort circles | Private groups per cohort. | Phase 2 | Planned |
 | K1 | Outcome KPIs | Placement rate, time to outcome, completion, freelance earnings, supply health, pay-it-forward rate, NPS. | Phase 2 | Planned |
@@ -185,6 +212,53 @@ Role codes keep their original names so flows, audit history and sessions stay v
 | U4 | Showcase motion and interactive UI | Animated gradient hero with live count-up stats (public `/api/stats`); track tiles; cards that lift with a cursor-following spotlight; per-type identity hue and icon (validated categorical palette, always shown with its label); seat progress bars; animated fit-score rings; staggered entrances, page transitions and shimmer skeletons. All motion is off under "reduce motion". | MVP | Built |
 | U5 | Command palette | Ctrl/⌘+K: role-aware pages, tracks and live service search, fully keyboard-driven. | MVP | Built |
 | U6 | Flowchart-led navigation | Landing page asks "Who are you?" (donor or recipient) and carries the choice through sign-in and onboarding; "How Bridge works" draws the flowchart with live counts; Donor, Recipient and Facilitator pages replace Provide, My journey and Coordinate. | MVP | Built |
+
+### Platform (PL), version 3
+
+| ID | Feature | Description | Phase | Status |
+| --- | --- | --- | --- | --- |
+| PL1 | Version branches on one Worker | `version2_donor_recipient` and `version3_chapters` both deploy to the Worker `bridge` and D1 `bridge-db`. Migrations from `0003` are expand-only, so v2 code runs on the v3 schema (ADR-016). Each deploy stamps branch and commit; `GET /api/health` reports them. `pnpm deploy` prints which branch it is deploying. | V3 | Planned |
+| PL2 | Module registry and `/api/meta` | Each new capability is a module with its own migration, routes, shared file and pages, switched on by the `MODULES` var. `GET /api/meta` returns version, branch, commit and enabled modules; web and mobile build navigation from it (ADR-017). | V3 | Planned |
+
+### Chapters (CH), version 3
+
+Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope may change after the group reviews it.
+
+| ID | Feature | Description | Phase | Status |
+| --- | --- | --- | --- | --- |
+| CH1 | Chapters directory and page | Domain chapters (Embedded, Java, .NET, AI, HR, software sales, pharma, radiology…), optionally inside an industry and nested under a parent ("All IT" → "Java"). Cross-industry chapters have no industry. Each chapter page shows what it covers, its lead and contact, members count, services and the forum. | V3 | Planned |
+| CH2 | Membership and auto-join | Onboarding asks for industry and domain; the matching chapter is joined automatically and others are suggested. A person can be in several chapters and can leave any. | V3 | Planned |
+| CH3 | Chapter roles and contact matrix | Lead, co-leads with a focus (HR, freshers, interview prep…), triage panel and members. The chapter page shows who to go to for what. Lead contact (email or WhatsApp) is public only if the lead opts in (ADR-020). | V3 | Planned |
+| CH4 | Propose a chapter | A member proposes a chapter (name, scope, who it serves, why they will lead it). A facilitator talks to them, then approves or declines (FL6). The proposer must accept the core principles (CH5) and becomes the lead. | V3 | Planned |
+| CH5 | Core principles | Versioned principles text (economic upliftment, no exploitation, honest selling). Accepted on first chapter join and by leads before approval; re-accepted when the version changes; every acceptance is logged. | V3 | Planned |
+| CH6 | Chapter forum | Reddit-style feed per chapter. Post kinds: discussion, help request, referral request, story, promotion (labelled). Replies; ordered by latest activity; capped, cursor-paged lists. Starts loosely structured on purpose. Supersedes CM2. | V3 | Planned |
+| CH7 | Anonymous posting | A checkbox on each post and reply. Other members see "Anonymous member"; the author, the chapter's leads and panel, and facilitators see who it is (ADR-020). | V3 | Planned |
+| CH8 | Help requests and triage | A help-request post goes to the chapter's triage panel, which tags the problem (motivation, job-search approach, skill gap, outdated skills, other) and assigns a lead or co-lead (FL8). Resolved by the author or the lead. | V3 | Planned |
+| CH9 | Suggest a service in a reply | A reply can attach a published service (training, mentoring, job, gig). The recipient applies with one click (FL3 `applied`). Paid offerings are allowed and show their cost (P14). | V3 | Planned |
+| CH10 | Services in chapters | A service can be listed in several chapters. Facilitators tag chapters in the service builder; the catalogue filters by chapter. | V3 | Planned |
+| CH11 | Lead dashboard and weekly digest | For leads: new members, open help requests by problem type, unanswered posts, referral requests needing a connector. A weekly email digest (Cron Trigger) once email works (N1). | V3 | Planned |
+| CH12 | Job-search playbook | Step-by-step guidance per chapter (get a referral first, prepare for the role, interview), editable by leads and linked from help requests. | V3 later | Planned |
+| CH13 | Chapter moderation | Report a post or reply; leads hide it; facilitators suspend users. First slice of T4 and A16. | V3 | Planned |
+| CH14 | Chapters on mobile | Chapter feed, post, help request and referral request on the mobile app. | V3 | Planned |
+
+### Referrals (RF), version 3
+
+| ID | Feature | Description | Phase | Status |
+| --- | --- | --- | --- | --- |
+| RF1 | Workplace on profile | Current company (picked from a shared company list) and department or domain. Private by default and used only for referral routing; members can switch off receiving requests (ADR-020). | V3 | Planned |
+| RF2 | Request a referral | A member asks for a referral: company, role, job link, why they fit; optionally posted in a chapter. Their portfolio (S16) is shared with the people it is routed to (FL7). | V3 | Planned |
+| RF3 | Route to people at that company | The request reaches members who work at that company, in any chapter, plus the requester's chapter lead. Each can take it on ("I'll refer"), decline, or forward it to a colleague by email invite. | V3 | Planned |
+| RF4 | Lead finds a connector | When nobody at the company is on Bridge, the lead sees the request under "needs a connector" and can invite someone from outside with a one-time link; they join as a member. | V3 | Planned |
+| RF5 | Referral outcome | Referred → interviewing → hired or not selected. A hire creates an outcome report (FL4) credited to the referrer. | V3 | Planned |
+| RF6 | Suggested referrers | Rank possible referrers by company, domain and chapter overlap (related to M4). | V3 later | Planned |
+
+### Recognition (RC), version 3
+
+| ID | Feature | Description | Phase | Status |
+| --- | --- | --- | --- | --- |
+| RC1 | Points | Points for replies marked helpful, referrals made, hires through a referral, help requests resolved and services delivered. Rules are data; each event earns once (ADR-021). Points are recognition only, with no money value. | V3 | Planned |
+| RC2 | Leaderboards | Top helpers per chapter, and chapters ranked by verified outcomes, referrals and response time, per month. | V3 | Planned |
+| RC3 | Pay it forward from chapters | When a recipient's outcome is verified, invite them to help in their chapter, become a referrer or a donor. Delivers S14. | V3 | Planned |
 
 ---
 
@@ -265,6 +339,55 @@ listings as projects. Donors delivering the service can start and complete it; o
 | in_progress | completed | admin, provider |
 | in_progress | cancelled | admin |
 
+### Planned flows (version 3, ADR-019)
+
+These are designs, not yet in `flows.ts`. Each gets its `<!-- flow:… -->` marker when it is added to code, and from
+then on `check:trace` holds it to `flows.ts`. New actors, worked out per entity: `author`, `lead` (lead or co-lead of
+the entity's chapter), `panel` (its triage panel), `referrer` (a member the request was routed to, or who took it on).
+
+| ID | Flow | Description | Phase | Status |
+| --- | --- | --- | --- | --- |
+| FL6 | Chapter | A proposed chapter, approved by a facilitator, then active, paused or archived. | V3 | Planned |
+| FL7 | Referral request | From open request to hired or closed. | V3 | Planned |
+| FL8 | Help request | A help-request post from open to resolved. | V3 | Planned |
+
+**FL6 Chapter.** Initial state: `proposed`.
+
+| From | To | Actors |
+| --- | --- | --- |
+| proposed | active | admin |
+| proposed | declined | admin |
+| proposed | withdrawn | author |
+| active | paused | admin, lead |
+| paused | active | admin |
+| active | archived | admin |
+| paused | archived | admin |
+
+**FL7 Referral request.** Initial state: `open`.
+
+| From | To | Actors |
+| --- | --- | --- |
+| open | claimed | referrer |
+| open | closed | author, lead |
+| claimed | open | referrer |
+| claimed | referred | referrer |
+| claimed | closed | author |
+| referred | interviewing | author, referrer |
+| referred | not_selected | author, referrer |
+| interviewing | hired | author |
+| interviewing | not_selected | author, referrer |
+
+**FL8 Help request.** Initial state: `open`.
+
+| From | To | Actors |
+| --- | --- | --- |
+| open | triaged | lead, panel |
+| open | resolved | author |
+| open | closed | author, lead |
+| triaged | resolved | author, lead |
+| triaged | closed | author, lead |
+| resolved | open | author |
+
 ---
 
 ## Sample data
@@ -321,6 +444,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-11-28 | Version 3 planning (chapters discussion; ADR-016 to ADR-021): added principle 6, chapter roles, PL1–PL2 (version branches on one Worker, module registry), CH1–CH14 (chapters, forum, anonymous posts, help triage, leads), RF1–RF6 (referrals), RC1–RC3 (recognition), planned flows FL6–FL8. CM2 dropped, superseded by CH6. v2 kept as branch `version2_donor_recipient` / tag `v2.0-donor-recipient`. |
 | 2026-11-25 | Aligned to the agreed marketplace flowchart (ADR-015): Donor / Recipient / Facilitator naming; added P14 (offerings with cost), P15 (company listings incl. franchises), S16 (portfolio), S17 (short- and long-term needs, new "start a business" goal), A19 (finalize into training batches and projects), U6 (flowchart-led navigation), flow FL5. S2 and S8 updated. |
 | 2026-11-20 | Added U3 (dark mode), U4 (showcase motion, interactive cards, live stats, tracks), U5 (command palette); A17 gains the workflow-pipeline view. |
 | 2026-11-20 | Added T6: temporary one-click demo login for sample accounts, on locally and in production. |

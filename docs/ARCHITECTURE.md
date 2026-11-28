@@ -5,7 +5,9 @@
 > **Why** choices were made is in [DECISIONS.md](DECISIONS.md).
 > Feature IDs (`S7`, `A9`, `FL2`…) connect all four documents and the code (`@feature` tags). `pnpm check:trace` enforces the link.
 
-Last updated: 2026-11-20 (Phase 1, slice 1).
+Last updated: 2026-11-28 (version 3 planning: §14 versions and branches, §15 modules and the chapters design).
+Sections 1–13 describe v2 as built. Sections 14–15 are the v3 plan; their routes and tables move into §6–§9 as they
+are built.
 
 ## 1. System at a glance
 
@@ -302,3 +304,120 @@ Mobile: set `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` to the Worker URL, t
 - OTP abuse: per-email resend limit only. Add a Cloudflare rate-limiting rule on `/api/auth/*` before public launch (1.8).
 - The `full` seat guard is checked, then written, without a lock. D1 writes are serialized per database, so the race
   is narrow. Revisit if cohorts get large.
+- v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
+  Travel (7 days on the free plan) and expand-only migrations (§14).
+
+## 14. Versions and branches (PL1, ADR-016)
+
+| Ref | Points at | Purpose |
+| --- | --- | --- |
+| tag `v2.0-donor-recipient` | `3932ff4` | Immutable marker of the v2 release (donor / recipient / facilitator, flowchart) |
+| branch `version2_donor_recipient` | starts at `3932ff4` | Fallback line; fixes only |
+| branch `version3_chapters` | v2 + chapters work | All v3 development |
+| branch `main` | v2 until v3 is accepted | Receives `version3_chapters` by merge when v3 is signed off |
+
+```mermaid
+flowchart LR
+  V2[version2_donor_recipient] -- pnpm deploy --> W[Worker 'bridge']
+  V3[version3_chapters] -- pnpm deploy --> W
+  W --> D[(D1 bridge-db<br/>one schema, only moves forward)]
+```
+
+**One Worker, one database, either branch.** Code is swapped atomically by `wrangler deploy`. The database is shared, so:
+
+1. **Expand-only migrations** from `0003`: new tables, or new columns that are nullable or defaulted. Never drop,
+   rename, or repurpose anything v2 reads, and never add new values to a v2 enum column (`user_roles.role`,
+   `services.status`, …). A v2 Worker therefore runs unchanged on a v3 database; v3 tables are simply unused.
+2. **Applying migrations:** run `db:migrate:remote` only from the newest branch. Wrangler records applied files in
+   `d1_migrations`; a v2 checkout sees nothing to apply and ignores the newer rows (verify this once in V3.0).
+3. **Build stamp:** `pnpm deploy` passes `--var BUILD_BRANCH:<branch> --var BUILD_COMMIT:<sha>` and a deploy message;
+   `GET /api/health` returns `{ ok, env, branch, commit }`. Cloudflare also keeps each deployment in its Versions
+   list, so a dashboard rollback is still available.
+4. **Clients:** `GET /api/meta` lists enabled modules. The web app is bundled with the Worker so it always matches;
+   the mobile app reads `/api/meta` and hides tabs for modules the live Worker does not have.
+5. **Seeds:** v3 sample data is an additive pack (`seed-4-chapters.sql`). Reseeding (`wipe.sql`) only from the newest
+   branch, because v2's wipe does not know v3 tables and D1 enforces foreign keys.
+
+## 15. Modules and the chapters design (PL2, CH, RF, RC; ADR-017 to ADR-021)
+
+### 15.1 Module layout
+
+```
+packages/shared/src/modules/
+  index.ts              registry: { id, title, features[], dependsOn[], nav[] } per module
+  chapters.ts           CH: schemas, constants (post kinds, problem types, chapter roles), DTOs
+  referrals.ts          RF
+  recognition.ts        RC: point rules as data
+packages/shared/src/flows.ts   FL6-FL8 added here (flows stay in one file, ADR-006)
+apps/api/src/
+  lib/modules.ts        reads env.MODULES, mounts enabled module routers, serves GET /api/meta
+  modules/chapters/{routes,repo}.ts     /api/chapters/*, /api/posts/*
+  modules/referrals/{routes,repo}.ts    /api/referrals/*, /api/companies
+  modules/recognition/{routes,repo}.ts  /api/recognition/*
+  routes/flows.ts       resolve() learns FL6-FL8 and the author / lead / panel / referrer actors
+apps/web/src/modules/{chapters,referrals,recognition}/   pages and components
+apps/mobile/src/app/(tabs)/chapters.tsx, chapter/[slug].tsx, post/[id].tsx   (CH14)
+```
+
+Module ids: `chapters` (CH1–CH14), `referrals` (RF1–RF6, depends on chapters), `recognition` (RC1–RC3, depends on
+chapters). `MODULES` in `wrangler.jsonc` is `""` on v2 and `"chapters,referrals,recognition"` on v3.
+
+### 15.2 Planned API routes
+
+| Method | Path | Auth | Features |
+| --- | --- | --- | --- |
+| GET | `/meta` | - | PL2 |
+| GET | `/chapters?industry&parent` | - (active chapters only) | CH1 |
+| GET | `/chapters/:slug` | - (members, lead contact only if opted in) | CH1 CH3 |
+| POST | `/chapters/:slug/join`, `/leave` | user (join requires current principles accepted) | CH2 CH5 |
+| GET | `/me/chapters` | user (memberships and roles) | CH2 |
+| POST | `/chapters/proposals` | user | CH4 FL6 |
+| GET | `/admin/chapters?status` | admin | CH4 FL6 |
+| PUT | `/chapters/:slug/members/:userId` | lead or admin (role, focus) | CH3 |
+| GET / POST | `/principles/current`, `/principles/accept` | - / user | CH5 |
+| GET | `/chapters/:slug/posts?kind&cursor` | member (public preview of titles: open question) | CH6 |
+| POST | `/chapters/:slug/posts` | member (`kind`, `anonymous`) | CH6 CH7 CH8 |
+| GET / POST | `/posts/:id`, `/posts/:id/replies` | member (`serviceId` optional on a reply) | CH6 CH7 CH9 |
+| POST | `/posts/:id/report`, `/posts/:id/hide` | member / lead or admin | CH13 |
+| GET | `/chapters/:slug/lead` | lead (dashboard counts and queues) | CH11 |
+| PUT | `/me/workplace` | user (company, department, `acceptsReferralRequests`) | RF1 |
+| GET | `/companies?q` | user (capped 20) | RF1 |
+| POST | `/referrals` | user | RF2 FL7 |
+| GET | `/referrals/inbox` | user (requests routed to me) | RF3 |
+| POST | `/referrals/:id/forward` | referrer (email invite) | RF3 RF4 |
+| GET | `/recognition/leaderboard?chapter&month` | - | RC2 |
+| GET | `/me/points` | user (ledger with reasons) | RC1 |
+| POST | `/flows/:flow/:id/transition` | existing endpoint, now also `chapter`, `referral`, `help` | FL6 FL7 FL8 |
+
+All lists keep the free-tier caps (max 50 per page, cursor on `last_activity_at, id`). No full-text index at first:
+`LIKE` on titles within one chapter, capped.
+
+### 15.3 Planned data model (migration `0003_chapters.sql` and later, all additive)
+
+| Table | Purpose | Key columns |
+| --- | --- | --- |
+| chapters | CH1, FL6 | slug UNIQUE, name, description, industry_id NULL, parent_id NULL, status (FL6), contact_email, contact_whatsapp, contact_public, settings JSON, proposed_by, approved_by |
+| chapter_domains | CH2 auto-join | chapter_id, domain_id |
+| chapter_members | CH2 CH3 | (chapter_id, user_id) PK, role (member, panel, co_lead, lead), focus, status (active, left), joined_at |
+| chapter_services | CH10 | chapter_id, service_id |
+| principles, principle_acceptances | CH5 (T5 consent log) | version, body; user_id, version, accepted_at |
+| posts | CH6 CH7 CH8 | chapter_id, author_id, kind, title, body, anonymous, status (`visible`/`hidden`, or FL8 for help), problem_type, assignee_id, reply_count, last_activity_at |
+| post_replies | CH6 CH9 | post_id, author_id, body, anonymous, service_id NULL, helpful_at |
+| content_reports | CH13 (generic, reusable by T4) | entity_type, entity_id, reporter_id, reason, status |
+| companies | RF1 | name, normalized_key UNIQUE |
+| user_workplaces | RF1 | user_id PK, company_id, department, domain_id, accepts_requests, updated_at |
+| referral_requests | RF2 RF5, FL7 | requester_id, chapter_id NULL, post_id NULL, company_id, role_title, job_url, note, status, referrer_id NULL, outcome_id NULL |
+| referral_routes | RF3 RF4 | request_id, user_id NULL, invite_email_hash NULL, reason (employee, lead, forwarded, invited), forwarded_by, seen_at, response |
+| points_ledger | RC1 RC2 | user_id, chapter_id NULL, rule, points, entity_type, entity_id; UNIQUE (rule, entity_type, entity_id, user_id) |
+
+No v2 table is altered except by optional new columns. Chapter roles never go into `user_roles` (ADR-016, ADR-018).
+Indexes: `posts(chapter_id, last_activity_at)`, `chapter_members(user_id)`, `user_workplaces(company_id)`,
+`referral_routes(user_id, seen_at)`, `points_ledger(chapter_id, created_at)`.
+
+### 15.4 How chapters join the v2 marketplace
+
+- Onboarding (S1) adds an industry/domain step; the API joins the chapter mapped to that domain (CH2).
+- A reply's suggested service links to `/services/:id`; applying uses the existing enrol endpoint (FL3, S7).
+- A referral `hired` creates an FL4 outcome (`reported`) for the requester; verifying it awards points (RC1) and
+  triggers the pay-it-forward invite (RC3, S14).
+- Facilitators see chapter proposals and the chapter tags on services inside `/facilitate`.

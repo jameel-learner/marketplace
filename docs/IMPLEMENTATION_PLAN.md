@@ -6,9 +6,13 @@
 
 ## ▶ Resume here
 
-**Current phase:** Phase 1 (MVP, IT coordinated loop). Slices 1.1–1.5 and 1.5b (flowchart alignment) are done.
-**Structure:** the app follows the agreed marketplace flowchart (FEATURES.md §1, ADR-015): Donor / Recipient / Facilitator pages, training batches and projects with timelines (FL5).
-**Next task:** 1.6 Mobile recipient parity (needs per horizon, portfolio), then 1.7 API integration tests (cover the 22 smoke checks listed in Session 6).
+**Branches (ADR-016):** you should be on `version3_chapters`. v2 is frozen as branch `version2_donor_recipient` and tag
+`v2.0-donor-recipient` (`3932ff4`); `main` stays on v2 until v3 is accepted. Both branches deploy to the same Worker.
+**Current phase:** Version 3, Chapters, planning done (FEATURES.md §1 "Version 3", PL/CH/RF/RC, FL6–FL8; ADR-016 to
+ADR-021; ARCHITECTURE.md §14–15). No v3 code yet. Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
+**Gate before V3.1 (owner):** share the V3 feature list with the group and talk to Zakir, as agreed on the call;
+record changes in FEATURES.md before building. V3.0 (platform groundwork) is safe to build now: it changes no behaviour.
+**Next task:** V3.0 Platform groundwork (build stamp, `/api/meta`, module registry, `MODULES` var, branch-deploy check).
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -59,13 +63,35 @@ Cloudflare free tier.
 - [ ] 1.11 (mostly done: D1 created and migrated, seed loaded, OTP_PEPPER set, Worker deployed; remaining: Resend key, first admin, EAS build) First deploy: `wrangler d1 create`, migrate, secrets, `pnpm deploy`; EAS preview build pointing at the Worker. (Needs the owner's accounts.)
 - [ ] 1.12 Provider verification v1 (work-email domain check) and badge. Features: P1 T1
 
+## Version 3: Chapters (branch `version3_chapters`)
+
+Input: the 2026-11-28 chapters discussion. Design: FEATURES.md (PL, CH, RF, RC, FL6–FL8), ARCHITECTURE.md §14–15,
+ADR-016 to ADR-021. Every migration is expand-only, so v2 can be redeployed at any point.
+Exit criteria: three pilot chapters live (for example Embedded, Software sales, HR) with leads, at least one help
+request triaged and resolved, one referral taken from request to `referred`, and v2 redeployed and rolled forward
+again on the same database without errors.
+
+- [x] V3.P Planning: branches and tag, FEATURES (PL1–PL2, CH1–CH14, RF1–RF6, RC1–RC3, FL6–FL8), ADR-016 to ADR-021, ARCHITECTURE §14–15, DEPLOYMENT B12, CLAUDE.md rules, `check:trace` prefixes. Features: PL1 PL2
+- [ ] V3.G (owner) Share the feature list with the group and Zakir; fold feedback into FEATURES.md; settle the open questions below.
+- [ ] V3.0 Platform groundwork: build stamp in `pnpm deploy` and `/api/health`; `packages/shared/src/modules/` registry; `lib/modules.ts` + `MODULES` var; `GET /api/meta`; web nav from `/api/meta`; test locally that a v2 checkout runs on a v3-migrated database and that `migrations apply` from v2 ignores newer rows. Features: PL1 PL2
+- [ ] V3.1 Chapters core: migration `0003_chapters.sql` (chapters, chapter_domains, chapter_members, chapter_services, principles, principle_acceptances); FL6 in `flows.ts` + new actors in `resolve()`; directory and chapter pages; join / leave; onboarding auto-join; principles acceptance; seed pack 4 (fictional chapters, leads, members). Features: CH1 CH2 CH5 FL6
+- [ ] V3.2 Leads and proposals: propose a chapter, facilitator approval queue in `/facilitate`, roles and focus, contact matrix with opt-in contact, services tagged to chapters in the builder, catalogue filter. Features: CH3 CH4 CH10
+- [ ] V3.3 Forum: posts and replies, kinds, anonymous handling in every response, cursor paging, report / hide, suggested service on a reply with one-click apply. Features: CH6 CH7 CH9 CH13
+- [ ] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard. Features: CH8 CH11 FL8
+- [ ] V3.5 Referrals: companies + workplace on profile, request form, routing across chapters, inbox, forward by email invite, "needs a connector" queue, FL7, hire → FL4 outcome. Features: RF1 RF2 RF3 RF4 RF5 FL7
+- [ ] V3.6 Recognition: points ledger and rules, awards on events, leaderboards, pay-it-forward invite on verified outcomes. Features: RC1 RC2 RC3
+- [ ] V3.7 Mobile chapters: feed, post, help and referral requests; tabs from `/api/meta`. Features: CH14 PL2
+- [ ] V3.8 Weekly lead digest by Cron Trigger and email (needs N1 working, i.e. `SMTP_PASS`). Features: CH11 N1
+- [ ] V3.9 Later: job-search playbook, suggested referrers. Features: CH12 RF6
+- [ ] V3.10 Release: API tests for FL6–FL8 and anonymity, deploy v3 per DEPLOYMENT.md B12, verify v2 rollback and roll forward, merge `version3_chapters` into `main`.
+
 ## Phase 2: Scale and intelligence
 
 - [ ] 2.1 Gap analysis + skill self-assessment. Features: S3 S4
 - [ ] 2.2 Learned ranking, reverse matching, unmet-demand report. Features: M2 M4 M5 A5
 - [ ] 2.3 Programs and journey plans. Features: A4 A12
 - [ ] 2.4 Two-way blind ratings, impact dashboard, recognition. Features: T2 P11 P12
-- [ ] 2.5 Community: stories, forum, cohort circles, peer circles. Features: CM1 CM2 CM4 S12
+- [ ] 2.5 Community: stories, cohort circles, peer circles (the forum moved to V3 as CH6). Features: CM1 CM4 S12
 - [ ] 2.6 Portfolio + certificates, pay-it-forward invite. Features: S10 S14
 - [ ] 2.7 Calendar + progress views; R2 for materials. Features: P6 P9
 - [ ] 2.8 Dynamic forms from industry config; configuration UI. Features: C3 A18
@@ -92,8 +118,24 @@ The summary is below; full reasoning is in [DECISIONS.md](DECISIONS.md).
 - Confluence-style design with Bridge's own branding (ADR-008).
 - The agreed flowchart drives the structure; UI says Donor / Recipient / Facilitator while codes stay provider / seeker / admin; batches and projects are one `deliveries` entity with flow FL5 (ADR-015).
 - pnpm isolated installs, build scripts allowed for esbuild/workerd (ADR-010).
+- v2 and v3 are branches deploying to one Worker and one D1; migrations are expand-only so either can be live (ADR-016).
+- New capabilities are switchable modules announced by `/api/meta` (ADR-017).
+- Chapters overlay industries; chapter roles live on the membership, not in `user_roles` (ADR-018).
+- Chapter, referral and help-request lifecycles are flows FL6–FL8 with per-entity actors (ADR-019).
+- Anonymous posts and workplace data are hidden by default (ADR-020); recognition is a points ledger (ADR-021).
 
 ## Open questions (owner to decide)
+
+From the 2026-11-28 chapters discussion (to settle in V3.G):
+- Which chapters launch first, and who leads each? Are the first chapters created by facilitators directly?
+- Who approves new chapters: any facilitator of the industry, or only the super admin?
+- Anonymous posts: should chapter leads and the triage panel see the author (current design), or only facilitators?
+- Can non-members read a chapter's forum (titles only, or nothing)?
+- Wording of the core principles (CH5), and who signs it off.
+- Promotion posts and paid offerings: allowed in every chapter? Any limits (labelled, one per week)?
+- Referral routing: may a request be emailed to a member's colleague who is not on Bridge (RF3 forward), and with what consent text?
+- What earns points, and whether leaderboards are public or members-only.
+- How the triage panel is chosen (lead picks, or volunteers).
 
 From FEATURES.md:
 - Funding model.
@@ -230,3 +272,23 @@ Technical:
   personal details and donor profile (rendered, not submitted), adding a milestone from the UI.
 - **Known gaps:** two milestones on the same day draw on top of each other on the timeline; donors cannot yet see a
   recipient's portfolio (A10 shortlist).
+
+### 2026-11-28: Session 7 (version 3 planning: chapters; version branches)
+
+- **Input:** the owner's 2026-11-28 call about chapters (domain circles with leads, a forum, anonymous help requests,
+  triage, referrals routed to people at the target company, points and leaderboards, chapter proposals with approval,
+  core principles, paid services welcome). The transcripts (`docs/discussion_irfan*.txt`) are **not committed**: they
+  name real people and the repo is public. The features they contain are recorded in FEATURES.md.
+- **Git:** created branch `version2_donor_recipient` and annotated tag `v2.0-donor-recipient` at `3932ff4` (the pushed
+  `main`), and branch `version3_chapters` for v3. `main` unchanged. Nothing pushed yet.
+- **Docs:** FEATURES.md gains principle 6, chapter roles, PL1–PL2, CH1–CH14, RF1–RF6, RC1–RC3 and planned flows
+  FL6–FL8; CM2 dropped (superseded by CH6). ADR-016 to ADR-021. ARCHITECTURE.md §14 (versions and branches) and §15
+  (modules, planned routes and tables). DEPLOYMENT.md B12 (deploy either branch, rollback rules). CLAUDE.md rules
+  (expand-only migrations, branches, modules).
+- **Tooling:** `check:trace` recognises the PL, CH, RF and RC prefixes and takes flow IDs from `flows.ts` instead of a
+  hard-coded FL1–FL5 list.
+- **Verified:** `pnpm verify` green before the change (85 features, 5 flows) and after it (113 features: 38 built,
+  9 partial, 65 planned, 1 dropped; 5 flows match).
+- **Not verified:** that a v2 Worker runs on a v3-migrated database and that `migrations apply` from the v2 branch
+  ignores newer rows. Both are designed for, and are the first checks in V3.0.
+- **Production:** unchanged (still the 2026-11-20 build; the flowchart release has not been deployed).

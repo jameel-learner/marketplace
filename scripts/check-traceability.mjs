@@ -20,14 +20,19 @@ const plan = readFileSync(join(root, 'docs', 'IMPLEMENTATION_PLAN.md'), 'utf8');
 const problems = [];
 
 // ── 1+2: feature IDs and statuses ────────────────────────────────────────────
-const ID = /^(?:P|S|A|M|C|T|N|CM|K|U|FL)\d+$/;
+// Prefixes: v2 core (P S A M C T N CM K U), v3 platform and modules (PL CH RF RC), flows (FL).
+// A new module prefix is added here and in FEATURES.md in the same change (ADR-017).
+const ID = /^(?:P|S|A|M|C|T|N|CM|K|U|PL|CH|RF|RC|FL)\d+$/;
 const status = new Map();
 for (const line of features.split('\n')) {
   const cells = line.split('|').map((c) => c.trim());
   if (cells.length < 4 || !ID.test(cells[1] ?? '')) continue;
   status.set(cells[1], cells[cells.length - 2]);
 }
-for (const fl of ['FL1', 'FL2', 'FL3', 'FL4', 'FL5']) status.set(fl, 'Built');
+// Every flow defined in flows.ts is built by definition; planned flows (tables without a
+// <!-- flow:id --> marker) are listed in FEATURES.md but not checked until they exist in code.
+const { FLOWS } = await import(pathToFileURL(join(root, 'packages', 'shared', 'src', 'flows.ts')).href);
+for (const flow of Object.values(FLOWS)) status.set(flow.featureId, 'Built');
 
 const tags = new Map(); // id -> [files]
 const SKIP = new Set(['node_modules', 'dist', '.wrangler', '.expo', 'ios', 'android']);
@@ -65,7 +70,6 @@ for (const [id, st] of status) {
 }
 
 // ── 3: flow tables vs flows.ts ───────────────────────────────────────────────
-const { FLOWS } = await import(pathToFileURL(join(root, 'packages', 'shared', 'src', 'flows.ts')).href);
 const key = (t) => `${t.from} -> ${t.to} [${[...t.actors].sort().join(', ')}]`;
 for (const [flowId, flow] of Object.entries(FLOWS)) {
   const marker = `<!-- flow:${flowId} -->`;

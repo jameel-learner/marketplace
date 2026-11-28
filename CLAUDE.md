@@ -19,6 +19,11 @@ Bridge is a two-sided marketplace (seekers ↔ volunteer providers, curated by c
   (see ARCHITECTURE.md §5). Never `UPDATE … SET status` outside `apps/api/src/lib/transitions.ts`.
 - UIs render actions from `nextStates()`; never hard-code which status buttons exist.
 - New schema = new migration file `apps/api/migrations/000N_*.sql`; never edit an applied one. Update the seed if needed.
+- Migrations are **expand-only** (ADR-016): add tables or nullable/defaulted columns; never drop, rename or repurpose
+  anything, and never add values to a v2 enum column. v2 (`version2_donor_recipient`) must keep running on the newest schema.
+- Branches: v3 work goes on `version3_chapters`; v2 is `version2_donor_recipient` / tag `v2.0-donor-recipient` (fixes only).
+- New capabilities are modules (ADR-017): `packages/shared/src/modules/<id>.ts`, `apps/api/src/modules/<id>/`,
+  `apps/web/src/modules/<id>/`, own migration, own feature-ID prefix (add it to `scripts/check-traceability.mjs`).
 - Stay inside the free tier: no per-request heavy CPU (no password hashing), cap list queries, static assets via Workers Assets.
 - Mobile (Expo SDK 58): read `apps/mobile/AGENTS.md`; add native packages with `npx expo install`. `Stack` is from `expo-router/stack`.
 - Design: Confluence-inspired tokens (U1) in `apps/web/src/index.css` and `apps/mobile/src/constants/theme.ts`; Bridge branding only.
