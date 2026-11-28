@@ -9,12 +9,13 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { getCookie } from 'hono/cookie';
 import { SESSION_COOKIE } from '@bridge/shared';
-import type { AppEnv } from './env';
+import type { AppEnv, Env } from './env';
 import { loadSession } from './lib/auth';
 import { HttpError } from './lib/http';
 import { appMeta, buildStamp, requireModule } from './lib/modules';
 import { posts } from './modules/chapters/forum';
 import { chapters } from './modules/chapters/routes';
+import { runWeeklyDigest } from './modules/chapters/digest';
 import { referrals } from './modules/referrals/routes';
 import { recognition } from './modules/recognition/routes';
 import { admin } from './routes/admin';
@@ -76,4 +77,10 @@ app.onError((err, c) => {
   return c.json({ error: { code: 'internal', message: 'Something went wrong' } }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  /** CH11 weekly lead digest (ADR-029). The schedule is `triggers.crons` in wrangler.jsonc. */
+  scheduled(event, env, ctx) {
+    ctx.waitUntil(runWeeklyDigest(env, new Date(event.scheduledTime)).then(() => undefined));
+  },
+} satisfies ExportedHandler<Env>;

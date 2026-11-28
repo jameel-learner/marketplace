@@ -74,5 +74,6 @@ export interface AppMeta {
 export * from './chapters';
 export * from './forum';
 export * from './playbook';
+export * from './digest';
 export * from './referrals';
 export * from './recognition';

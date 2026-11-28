@@ -33,6 +33,7 @@ To reverse one, add a new ADR that supersedes it and mark the old one "Supersede
 | 026 | 2026-11-28 | Forum suspensions: facilitators block writing in one chapter or all chapters, for days or until lifted; reading stays; account suspension (A16) stays separate | Accepted |
 | 027 | 2026-11-28 | Job-search playbook: a default for every chapter, rewritten by its team, public to read, linked from help requests by step | Accepted (provisional) |
 | 028 | 2026-11-28 | Suggested referrers: ranked for the request's chapter leads only, from chapter, domain, skills and past referrals, never from workplaces; leads ask in one click | Accepted (provisional) |
+| 029 | 2026-11-28 | Weekly lead digest: Cron Trigger on Monday mornings, batched within free-tier limits, once per lead per week, skipped when empty, opt-out, sample accounts excluded | Accepted |
 
 ---
 
@@ -412,3 +413,21 @@ list that is always read and written whole.
 and explainable, and keeping it to leads keeps ADR-020's promise that workplaces are not used to expose people.
 **Provisional.** Weights are constants in one function; the group can tune them, and a later version can learn from
 which suggestions led to referrals (M4).
+
+### ADR-029 Weekly lead digest (CH11)
+**Decision.**
+- A **Cron Trigger** runs every hour from 03:30 to 08:30 UTC on Mondays (09:00–14:00 India time). Each run sends at
+  most 15 digests, because the free plan allows 50 outgoing connections per run and each email opens one to Gmail;
+  later runs pick up the rest. A `digest_log` row per lead and week (`YYYY-MM-DD` of that Monday) makes sending
+  idempotent, so retries and overlapping runs never send twice.
+- **Recipients:** leads and co-leads of active chapters (one email per person, all their chapters in it), unless they
+  switched the digest off (`digest_prefs`, on by default). Addresses of sample accounts (`SEED_EMAIL_DOMAINS`) are
+  skipped unless `DIGEST_SAMPLES` is `"on"` (testing only; their mail then goes to `DEMO_INBOX`).
+- **Content, per chapter, last 7 days:** new members; help requests waiting for triage, triaged ones assigned to the
+  reader, and resolved ones; posts with no reply after a day (titles of the oldest three); open reports; referral
+  requests needing a connector (when referrals are on). Plain text with links (`APP_URL`). **Nothing new, no email.**
+- Leads see a preview on the chapter page, switch the digest on or off, and can email themselves a test (one every
+  10 minutes). The scheduled run is also triggerable locally (`curl http://127.0.0.1:8787/cdn-cgi/local/scheduled`).
+
+**Why.** Leads asked to know what needs them without checking the site daily. Batching and the weekly log keep it
+inside the free tier and safe to retry; skipping empty digests and sample addresses keeps inboxes quiet.

@@ -13,11 +13,11 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** CH11 weekly lead digest (email now works in production), the last web item the owner kept in scope;
-then V3.7 mobile. RF6 is built, not yet released (no migration; deploy only). GitHub needs the owner to sign in again
-before the next push (Git Credential Manager prompt). Run `pnpm smoke` (with
+**Next task:** V3.7 mobile chapters (read `apps/mobile/AGENTS.md` first): every web item the owner kept in scope is
+built. CH11 digest is built, not yet released (migration 0010 + deploy registers the Cron Trigger). GitHub pushes go
+over SSH. Before real users: turn demo login off (DEPLOYMENT.md B7a). Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
-**Live:** production runs v3 (`version3_chapters` at `b931026`, released 2026-11-28) with migrations 0001–0009 and
+**Live:** production runs v3 (`version3_chapters` at `e6cf585`, released 2026-11-28) with migrations 0001–0009 and
 sample packs 1–9. Email sends through the Bridge Gmail. Demo login is still on (turn off before real users, B7a). Rollback and restore bookmark: DEPLOYMENT.md B13.
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
@@ -83,12 +83,12 @@ again on the same database without errors.
 - [x] V3.1 Chapters core: migration `0003_chapters.sql` (chapters, chapter_domains, chapter_members, chapter_services, principles, principle_acceptances); FL6 in `flows.ts` + new actors in `resolve()`; directory and chapter pages; join / leave; onboarding auto-join; principles acceptance; seed pack 4 (fictional chapters, leads, members). Features: CH1 CH2 CH5 FL6
 - [x] V3.2 Leads and proposals: propose a chapter, facilitator approval queue (built on `/chapters`, not `/facilitate`), roles and focus, contact matrix with opt-in contact; services tagged to chapters in the builder and on the service page, catalogue filter by chapter. Features: CH3 CH4 CH10
 - [x] V3.3 Forum: posts and replies, kinds, anonymous handling in every response, cursor paging, report / hide, suggested service on a reply with one-click apply. Features: CH6 CH7 CH9 CH13
-- [x] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard (help desk; digest waits for N1). Features: CH8 CH11 FL8
+- [x] V3.4 Help requests: FL8, triage panel queue, problem types, assignment, lead dashboard (help desk). Features: CH8 CH11 FL8
 - [x] V3.5 Referrals: companies + workplace on profile, request form, routing across chapters, inbox, forward by one-time invite link (ADR-024), "needs a connector" queue, FL7, hire → FL4 outcome. Features: RF1 RF2 RF3 RF4 RF5 FL7
 - [x] V3.6 Recognition: points ledger and rules, awards on events, leaderboards, pay-it-forward invite on verified outcomes. Features: RC1 RC2 RC3
 - [ ] V3.7 Mobile chapters: feed, post, help and referral requests; tabs from `/api/meta`. Features: CH14 PL2
-- [ ] V3.8 Weekly lead digest by Cron Trigger and email (needs N1 working, i.e. `SMTP_PASS`). Features: CH11 N1
-- [ ] V3.9 Later: job-search playbook, suggested referrers. Features: CH12 RF6
+- [x] V3.8 Weekly lead digest by Cron Trigger and email (ADR-029). Features: CH11 N1
+- [x] V3.9 Job-search playbook (ADR-027), suggested referrers (ADR-028). Features: CH12 RF6
 - [ ] V3.10 Release: API tests for FL6–FL8 and anonymity, deploy v3 per DEPLOYMENT.md B12, verify v2 rollback and roll forward, merge `version3_chapters` into `main`.
 
 ## Phase 2: Scale and intelligence
@@ -575,3 +575,32 @@ Technical:
 - **Verified locally (Chrome, 8790):** as the Embedded lead, suggestions on the Volta Drives request (Huda Saleem,
   "Member of Embedded & IoT"); Ask moved it out of "Needs a connector" ("1 by invite or offer"); no console errors.
 - **Not verified:** production (needs a deploy of the RF6 commit).
+
+### 2026-11-28: Session 18 (GitHub over SSH; RF6 released; CH11 weekly digest)
+
+- **Owner:** GitHub flagged the account ("cannot authorize a third party application"), so Git Credential Manager could
+  not sign in. The owner first offered a personal access token; I did not enter or store it (credentials are the
+  owner's to handle) and advised revoking it, since it had been pasted into chat. The owner then added an SSH key and
+  pushed `e6cf585` themselves; the remote is now `git@github.com:jameel-learner/marketplace.git` and pushes work here
+  without prompts. The flag itself still needs GitHub Support.
+- **Released:** `e6cf585` (RF6), bookmark `00000062-00000000-00005131-df818b52e4ebe18a9f8da223f3ffc5cb`, no migration,
+  Worker `830fdd9b-fc4e-4b87-86ee-20ba3b9b3398`; suggestions route answers 401 signed out.
+- **Decision (ADR-029):** Monday-morning Cron Trigger (hourly 03:30–12:30 UTC), 10 digests per run (free-plan
+  connection limit), `digest_log` per person and week for idempotency, no email in a quiet week, opt-out
+  (`digest_prefs`, on by default), sample accounts excluded unless `DIGEST_SAMPLES` is on, preview and test email.
+- **Built:** migration `0010_digest.sql`; shared `modules/digest.ts` (`digestWeek`, limits, DTOs); API
+  `modules/chapters/digest.ts` (`collectDigest`, `renderDigest`, `runWeeklyDigest`, `GET/PUT /chapters/digest`,
+  `POST /chapters/digest/test`); `scheduled` handler in `src/index.ts`; `triggers.crons`, `APP_URL`, `DIGEST_SAMPLES` in
+  `wrangler.jsonc`; `sendEmail` takes a `demoNote` for redirected sample mail; web "Weekly email digest" card for leads
+  (switch, preview, test). `digest` reserved as a chapter slug; `wipe.sql` clears the new tables. CH11 Built; V3.8 and
+  V3.9 ticked.
+- **Tests:** 2 new unit tests (44 total); new `digest.mjs` suite (13). `SMOKE_PORT=8790 pnpm smoke`: 59 + 86 + 49 + 68 +
+  35 + 13 = 310, all passing.
+- **Scheduled run, checked by hand (local, no mail secrets so nothing really sent):** with `DIGEST_SAMPLES` on and one
+  lead opted out: run 1 processed 10 of 11 leads (the opted-out one skipped), runs 2 and 3 processed none, `digest_log`
+  has 10 rows for week 2026-11-23. With production settings (`DIGEST_SAMPLES` off): 0 processed, as every lead is a
+  sample account. Local trigger is `/cdn-cgi/local/scheduled` (not `/__scheduled`, which the SPA fallback answers).
+- **Verified (Chrome, 8790):** as the AI lead, the digest card, its switch, and the preview text with links; no console
+  errors.
+- **Not verified:** a real Monday run in production (no real leads yet), and the Cron Trigger in the dashboard (after
+  the release).

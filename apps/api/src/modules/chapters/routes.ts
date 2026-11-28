@@ -6,6 +6,8 @@
  * The forum (CH6 CH7 CH9 CH13) adds /:slug/posts and /:slug/reports from ./forum.ts; the playbook (CH12)
  * adds /:slug/playbook from ./playbook.ts.
  *
+ * The weekly lead digest (CH11) adds /digest from ./digest.ts.
+ *
  * @feature CH1 CH2 CH3 CH4 CH5 CH10
  */
 import { Hono } from 'hono';
@@ -28,6 +30,7 @@ import { HttpError, adminIndustries, body, hasRole, newId, requireUser } from '.
 import { isServiceProvider } from '../../lib/repo';
 import { registerChapterForum } from './forum';
 import { registerPlaybook } from './playbook';
+import { registerDigest } from './digest';
 import {
   chapterRow,
   currentPrinciples,
@@ -237,6 +240,7 @@ chapters.put('/service-tags/:serviceId', async (c) => {
 
 // ── Forum (CH6, CH13): registered before /:slug so the paths stay explicit ─
 
+registerDigest(chapters);
 registerChapterForum(chapters);
 registerPlaybook(chapters);
 

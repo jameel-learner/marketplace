@@ -93,7 +93,7 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 ### A-smoke. API smoke suites (v3, local only)
 
 With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
-(`scripts/smoke/`, 297 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
+(`scripts/smoke/`, 310 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
 the **local** database only. `pnpm smoke forum help` runs some; `SMOKE_PORT=8790 pnpm smoke` targets a Worker on
 another port (for example when `pnpm dev` is busy or stuck: `cd apps/api && npx wrangler dev --port 8790`). Details: `scripts/smoke/README.md`.
 
@@ -308,12 +308,21 @@ what is already applied (`db:migrate:remote` only applies new files; never reloa
 `0000005c-00000000-00005131-58147f038f55801c1bb55f59d5b9e1f9`, migration 0008, Worker version
 `0ede8199-6f70-408b-b636-d9c8a575d339`. Releases that add a sample pack (for example `db:seed9:remote`) list it in the
 plan's session log; load only the new pack.
+2026-11-28 `e6cf585` (RF6 suggested referrers): bookmark `00000062-00000000-00005131-df818b52e4ebe18a9f8da223f3ffc5cb`, no
+migration, Worker version `830fdd9b-fc4e-4b87-86ee-20ba3b9b3398`.
 2026-11-28 `b931026` (CH12 playbook): bookmark `0000005f-00000000-00005131-c06ee24df6fb6174949900a5ace05c9b`, migration
 0009, `db:seed9:remote`, Worker version `1ddb3659-6bf2-4179-97f2-44970bffc902`.
 
+**Weekly digest (CH11).** The first release with `0010_digest.sql` also registers the Cron Trigger (Mondays 03:30–12:30
+UTC). Check it in the dashboard (Workers & Pages → `bridge` → Settings → Triggers). To see what a lead receives without
+waiting for Monday, sign in as a lead and use "Email me a test" on a chapter page. Sample accounts never get the
+weekly digest in production (`DIGEST_SAMPLES` is `"off"`); real leads do, once real users lead chapters.
+
 **Scripting a release:** never pipe a step whose failure must stop the chain (`git push … | tail` hides the failure
 from `&&`). Run each step on its own, or use `set -o pipefail`. `git push` can wait on a Git Credential Manager
-sign-in window; if it hangs, sign in to GitHub in your own terminal (`git push`) and retry.
+sign-in window; if it hangs, sign in to GitHub in your own terminal (`git push`) and retry. Since 2026-11-28 the
+repository pushes over SSH (`git@github.com:jameel-learner/marketplace.git`, key added by the owner), which needs no
+prompt.
 
 State checked on 2026-11-28 (read-only): production has migrations 0001–0002 applied and 0003–0007 pending; 41 users,
 all sample accounts (no real users); secrets `DEMO_INBOX`, `OTP_PEPPER`, `SMTP_USER` set, `SMTP_PASS` not set (email

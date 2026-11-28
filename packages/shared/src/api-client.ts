@@ -60,6 +60,7 @@ import type {
   WorkplaceInput,
 } from './modules/referrals';
 import type { ChapterPlaybook, PlaybookInput } from './modules/playbook';
+import type { DigestSettings } from './modules/digest';
 import type {
   ChapterDashboard,
   ForumSuspension,
@@ -243,6 +244,10 @@ export function createApiClient(opts: ApiClientOptions) {
     createPost: (slug: string, input: NewPostInput) =>
       request<{ post: PostDetail }>('POST', `/chapters/${slug}/posts`, input),
     chapterReports: (slug: string) => request<{ reports: ReportedItem[] }>('GET', `/chapters/${slug}/reports`),
+    // CH11 weekly lead digest (ADR-029).
+    digestSettings: () => request<{ settings: DigestSettings }>('GET', '/chapters/digest'),
+    setDigest: (enabled: boolean) => request<{ settings: DigestSettings }>('PUT', '/chapters/digest', { enabled }),
+    sendTestDigest: () => request<{ sent: boolean; deliveredTo: string | null }>('POST', '/chapters/digest/test'),
     // CH12 job-search playbook (ADR-027): public to read; lead, co-lead or facilitator to edit.
     playbook: (slug: string) => request<{ playbook: ChapterPlaybook }>('GET', `/chapters/${slug}/playbook`),
     savePlaybook: (slug: string, input: PlaybookInput) => request<{ playbook: ChapterPlaybook }>('PUT', `/chapters/${slug}/playbook`, input),

@@ -20,6 +20,8 @@ export interface Email {
   to: string;
   subject: string;
   text: string;
+  /** Note put above the text when a sample account's mail is redirected to DEMO_INBOX. */
+  demoNote?: string;
 }
 
 export interface SendResult {
@@ -48,7 +50,7 @@ export async function sendEmail(env: Env, email: Email): Promise<SendResult> {
   let text = email.text;
   const demo = isSeedAddress(env, to) && !!env.DEMO_INBOX;
   if (demo) {
-    text = `This sign-in is for the sample account ${to}.\n\n${text}`;
+    text = `${email.demoNote ?? `This sign-in is for the sample account ${to}.`}\n\n${text}`;
     subject = `[Bridge demo: ${to}] ${subject}`;
     to = env.DEMO_INBOX!;
   }

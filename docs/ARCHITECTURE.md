@@ -210,6 +210,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/chapters/:slug/posts?kind&cursor&limit` | member or the chapter's facilitator (`403 members_only` otherwise); 20 a page, max 50; `nextCursor` | CH6 CH7 |
 | POST | `/chapters/:slug/posts` | member or facilitator; chapter active; principles current; caps: 10 posts a day, 1 promotion a week per chapter | CH6 CH7 |
 | GET | `/chapters/:slug/reports` | lead, co-lead or facilitator (open reports grouped by item) | CH13 |
+| GET / PUT | `/chapters/digest` | user (CH11 settings: `isLead`, `enabled`, `lastSentAt`, this week's `preview` / switch on or off) | CH11 |
+| POST | `/chapters/digest/test` | lead or co-lead (emails their digest now; one every 10 minutes) | CH11 |
 | GET | `/chapters/:slug/playbook` | - (anyone who can see the chapter; the default until the team writes one; `canEdit`) | CH12 |
 | PUT | `/chapters/:slug/playbook` | lead, co-lead or facilitator (`steps`: max 12, ids kept, published services only; `[]` returns to the default) | CH12 |
 | GET / POST | `/chapters/:slug/suspensions` | facilitator of the chapter (active suspensions here and for all chapters / suspend: `userId`, `reason`, `note`, `days` 1–365 or null, `allChapters` needs an all-industry grant, `hideContent`) | CH13 |
@@ -259,7 +261,7 @@ Errors are always `{ "error": { "code", "message" } }`. The codes are `unauthent
 `not_found` 404, `invalid` 422, `bad_transition` / `stale_state` / `full` / `already_enrolled` / `not_placeable` /
 `not_live` / `closed` / `limit` / `slug_taken` / `principles_required` / `not_member` / `lead_cannot_leave` / `chapter_inactive` /
 `post_hidden` / `own_content` / `not_help` / `not_routed` / `not_open` / `own_request` / `own_invite` / `invite_used` /
-`already_suspended` / `own_account` / `facilitator` / `not_candidate` 409, `suspended` 403, `members_only` 403, `use_triage` 422, `too_soon` / `rate_limited` 429
+`already_suspended` / `own_account` / `facilitator` / `not_candidate` / `not_lead` 409, `suspended` 403, `members_only` 403, `use_triage` 422, `too_soon` / `rate_limited` 429
 and `email_unconfigured` 503.
 
 ## 7. Web routes (apps/web/src/router.tsx)
@@ -306,7 +308,7 @@ Shared pieces: `components/Delivery.tsx` (batch / project card with the timeline
 Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `Stack` comes from
 `expo-router/stack`, tabs from `expo-router/native-tabs` (native) and `expo-router/ui` (web).
 
-## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql, 0008_chapter_suspensions.sql, 0009_playbooks.sql)
+## 9. Data model (D1, migrations/0001_init.sql, 0002_flowchart.sql, 0003_chapters.sql, 0004_forum.sql, 0005_help_requests.sql, 0006_referrals.sql, 0007_recognition.sql, 0008_chapter_suspensions.sql, 0009_playbooks.sql, 0010_digest.sql)
 
 | Table | Purpose | Key columns |
 | --- | --- | --- |
@@ -336,13 +338,15 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | referral_requests (v3) | RF2, FL7 | requester_id, chapter_id, post_id, company_id, role_title, job_url, note, share_profile, status, referrer_id, outcome_id |
 | referral_routes (v3) | RF3, RF4 | (request_id, user_id) PK, reason (employee, lead, forwarded, invited, volunteer), forwarded_by, seen_at, response |
 | referral_invites (v3) | RF3, RF4 one-time links; only the token's SHA-256 is stored | token_hash UNIQUE, request_id, created_by, reason, expires_at, used_by |
+| digest_prefs (v3) | CH11 per-person choice (no row = on), last test send | user_id PK, weekly, test_sent_at |
+| digest_log (v3) | CH11 one row per person and week: makes the Monday runs idempotent | (user_id, week) PK, chapters, sent |
 | chapter_playbooks (v3) | CH12; one row per chapter that wrote its own (none = the default) | chapter_id PK, steps JSON `[{id, title, body, serviceId}]`, updated_by, updated_at |
 | chapter_suspensions (v3) | CH13 forum suspensions (ADR-026); active while not lifted and not past `ends_at` | user_id, chapter_id (NULL = all chapters), reason, note, ends_at, created_by, lifted_by, lifted_at |
 | points_ledger (v3) | RC1, RC2; append-only, written only by `recognition/awards.ts` | user_id, chapter_id (NULL keeps it off boards), rule, points, entity_type, entity_id; UNIQUE (rule, entity_type, entity_id, user_id) |
 | recognition_prompts (v3) | RC3 dismissed prompts | (user_id, kind, entity_id) PK, dismissed_at |
 | content_reports (v3) | CH13, reusable by T4; open while `resolution` is NULL | entity_type, entity_id, chapter_id, reporter_id, reason, note, resolution (actioned, dismissed); unique per reporter and item |
 
-Schema changes go in a **new** numbered migration (`0010_…sql` next). Never edit an applied migration, and from 0003
+Schema changes go in a **new** numbered migration (`0011_…sql` next). Never edit an applied migration, and from 0003
 on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)
@@ -411,6 +415,13 @@ pnpm deploy                                   # builds web + deploys the Worker 
 Mobile: set `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` to the Worker URL, then
 `npx eas-cli@latest build --profile preview`.
 
+**Scheduled work (CH11, ADR-029).** `src/index.ts` exports `{ fetch, scheduled }`; `wrangler.jsonc` has
+`triggers.crons: ["30 3-12 * * 1"]` (hourly 03:30–12:30 UTC on Mondays). Each run sends at most 10 digests
+(`DIGEST_LIMITS.perRun`, inside the free plan's 50 outgoing connections) and logs each person in `digest_log`, so runs
+are idempotent. `APP_URL` sets the links in emails; `DIGEST_SAMPLES` (`"off"` in production) decides whether sample
+accounts get digests. Locally, trigger a run with `curl http://127.0.0.1:8787/cdn-cgi/local/scheduled`; production
+runs show in the Worker's logs (`weekly digest {…}` lines).
+
 ## 13. Known gaps and risks
 
 - No automated API integration tests yet. The API flow is covered by a manual smoke script (see the plan's session
@@ -420,7 +431,7 @@ Mobile: set `EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` to the Worker URL, t
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 297 checks) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 310 checks) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)
@@ -467,19 +478,20 @@ packages/shared/src/modules/
   chapters.ts           CH1-CH5: roles, schemas, chapter DTOs
   forum.ts              CH6-CH9, CH11, CH13: post kinds, problem types, limits, cursor, post / reply / dashboard DTOs
   playbook.ts           CH12: DEFAULT_PLAYBOOK, schema, DTO
+  digest.ts             CH11: digestWeek(), limits, DTOs
   referrals.ts          RF1-RF5: companyKey(), limits, schemas, request and invite DTOs
   recognition.ts        RC1-RC3: POINT_RULES (data), month helpers, DTOs
 packages/shared/src/flows.ts   FL6 chapter, FL7 referral, FL8 help (flows stay in one file, ADR-006)
 apps/api/src/
   lib/modules.ts        MODULES var -> enabled modules; requireModule() (404 when off); GET /api/meta
   modules/chapters/     routes.ts, repo.ts (CH1-CH5, CH10), forum.ts, forum-repo.ts (CH6-CH9, CH11, CH13, FL8 triage),
-                        playbook.ts (CH12)
+                        playbook.ts (CH12), digest.ts (CH11: Cron Trigger handler, settings routes)
   modules/referrals/    routes.ts, repo.ts (RF1-RF5; FL7 actors, hire -> outcome), suggest.ts (RF6)
   modules/recognition/  routes.ts (RC1-RC3), awards.ts (the only writer of points_ledger)
   routes/flows.ts       resolve() for FL6-FL8 and the author / lead / panel / referrer actors; award hook
 apps/web/src/modules/
   chapters/             ChaptersPage, ChapterPage, common, forum (feed, post page, help desk, triage, moderation,
-                        suspensions), Playbook, ServiceChapters
+                        suspensions), Playbook, ServiceChapters, Digest
   referrals/            ReferralsPage (workplace, ask, inbox, connector, invite links, invite page, post panel)
   recognition/          RecognitionPage (points, boards, pay it forward), TopHelpers
 apps/mobile/            no v3 screens yet (CH14, plan V3.7)

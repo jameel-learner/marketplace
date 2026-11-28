@@ -20,6 +20,7 @@ production.
 | `help.mjs` | 49 | CH8, CH11, CH12, FL8: help desk, actors, triage and re-assign, resolve / reopen / close, playbook read / edit / reset and links from triage |
 | `referrals.mjs` | 68 | RF1–RF6, FL7: suggested referrers and asks, workplace privacy, who sees what, routing, limits, claim to hire (outcome), decline, volunteer, connector, invite links |
 | `recognition.mjs` | 35 | RC1–RC3: ledger, members-only and public boards, helpful replies, awards on flow moves, pay it forward |
+| `digest.mjs` | 13 | CH11: settings, preview numbers and text, opt-out, test email (not sent locally), not-a-lead (the scheduled run is checked by hand: DEPLOYMENT.md / ARCHITECTURE scheduled work) |
 | `v2-on-v3.mjs` | 12 | PL1: a v2 Worker on the v3 database (manual; needs a v2 checkout on :8788, see DEPLOYMENT.md B12) |
 
 Expected counts assume the sample data as committed and run in the sample month (November 2026) where a suite checks

@@ -25,6 +25,10 @@ export interface Env {
   /** PL1: stamped by `pnpm deploy` (scripts/deploy.mjs); unset in local dev. */
   BUILD_BRANCH?: string;
   BUILD_COMMIT?: string;
+  /** CH11: public site address for links in emails, e.g. https://bridge.<subdomain>.workers.dev. */
+  APP_URL?: string;
+  /** CH11 (testing only): "on" also sends digests to sample accounts (they go to DEMO_INBOX). */
+  DIGEST_SAMPLES?: string;
 }
 
 export interface RoleGrant {
