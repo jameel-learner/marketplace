@@ -21,6 +21,10 @@ export const auth = new Hono<AppEnv>();
 auth.post('/otp/request', async (c) => {
   const { email: rawEmail } = await body(c, OtpRequestSchema);
   const email = rawEmail.toLowerCase();
+  // ADR-032: in production with no demo inbox, sample accounts are Help examples only; no code is sent (or bounced).
+  if (c.env.APP_ENV === 'production' && !c.env.DEMO_INBOX && isSeedAddress(c.env, email)) {
+    throw new HttpError(403, 'sample_account', 'This is a sample account used for Help examples. Sign in with your own email.');
+  }
   const now = Date.now();
   const existing = await c.env.DB.prepare('SELECT created_at FROM otp_codes WHERE email = ?')
     .bind(email)

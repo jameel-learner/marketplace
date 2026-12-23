@@ -13,11 +13,15 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
-**Next task:** H5 owner screen for Help usage, H7 when real users arrive. Help is live with AI answers (Session 21). Mobile (V3.7)
-is on hold (owner, 2026-11-28). GitHub pushes go over SSH. Before real users: turn demo login off (DEPLOYMENT.md B7a). Run `pnpm smoke` (with
+**Launched 2026-12-23 (Session 22):** real users sign up; sample data shows only inside Help; the owner is super admin.
+**Next task:** set up real chapters (proposals approved by the owner, or real leads), then H5 owner screen for Help usage
+and the B9 pre-launch items (auth rate-limit rule). Mobile (V3.7) is on hold (owner, 2026-11-28). GitHub pushes go over
+SSH. Never run seed packs or `wipe.sql` against production now that real users exist. Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
-**Live:** production runs v3 (`version3_chapters` at `7b9b9ea`, released 2026-11-28) with migrations 0001–0011 and
-sample packs 1–9; the weekly digest Cron Trigger is registered. Local is in sync (same migrations and sample data). Email sends through the Bridge Gmail. Demo login is still on (turn off before real users, B7a). Rollback and restore bookmark: DEPLOYMENT.md B13.
+**Live:** production runs v3 (`version3_chapters`, launch release 2026-12-23, see Session 22) with migrations 0001–0011
+and sample packs 1–9 kept for Help (`SAMPLE_DATA = "help-only"`); demo login off; the weekly digest Cron Trigger is
+registered. Local has the same migrations and sample data, shown (`SAMPLE_DATA=visible`). Email sends through the Bridge
+Gmail. Rollback and restore bookmark: DEPLOYMENT.md B13.
 **Production:** runs the 2026-11-20 build until the flowchart release is deployed with DEPLOYMENT.md B11 (migration 0002 + seed pack 3 + `pnpm deploy`).
 **Live:** https://bridge.jameel-outskill.workers.dev (Cloudflare account of the owner, D1 `bridge-db` in APAC, sample data loaded).
 **Temporary:** demo login (T6) is ON in production, so sample accounts sign in with one click. Turn it off before real users (DEPLOYMENT.md B7a).
@@ -88,14 +92,15 @@ again on the same database without errors.
 - [ ] V3.7 Mobile chapters: feed, post, help and referral requests; tabs from `/api/meta`. Features: CH14 PL2
 - [x] V3.8 Weekly lead digest by Cron Trigger and email (ADR-029). Features: CH11 N1
 - [x] V3.9 Job-search playbook (ADR-027), suggested referrers (ADR-028). Features: CH12 RF6
-- [ ] V3.H Help assistant (owner, 2026-11-28; mobile on hold until done): ADR-030, ADR-031. H1–H4 done; H5 partial; H6 partial; H7 waits for real users.
+- [ ] V3.H Help assistant (owner, 2026-11-28; mobile on hold until done): ADR-030, ADR-031. H1–H4 and H7 done; H5 partial; H6 partial.
   - [x] H1 Knowledge base generator `scripts/build-help.mjs` from FEATURES.md, flows.ts, modules and web routes; staleness check in `pnpm verify`; wired into `pnpm build` / `pnpm deploy`. Features: HL2
   - [x] H2 Help module API: index, topic, showcase of sample data (sample accounts only), keyword search. Features: HL2 HL4
   - [x] H3 Web drawer: Help button, Ask with guided questions, Browse tree to the leaf, topic pages with links and showcases. Features: HL1 HL3 HL4
   - [x] H4 Free-text answers: OpenRouter embeddings (build-time topics, ask-time question), gpt-4o-mini grounded answers with citations, cache, per-person and daily limits, keyword fallback. Features: HL5
   - [ ] H5 Usage counts for the owner (counts stored; a screen for the owner still to do). Features: HL6
   - [ ] H6 Owner: create an OpenRouter key, set `OPENROUTER_API_KEY` (secret, and `.dev.vars` for local builds), set a spending limit on OpenRouter. Secret set in production; `.dev.vars` not yet saved locally (no vectors yet).
-  - [ ] H7 Sample data only inside Help once real users arrive (owner decision, ADR-031): a switch that hides sample-owned items from live lists; with turning demo login off. Features: HL4
+  - [x] H7 Sample data only inside Help (owner decision, ADR-031, ADR-032): `SAMPLE_DATA = "help-only"` hides sample-owned rows from live lists, pages, counts, queues, matches and referral routes; demo login off; `DEMO_INBOX` removed. Released at the launch, 2026-12-23. Features: HL4 T6
+  - [x] H8 Platform team (launch): super admins appoint super admins and facilitators (Facilitator console → Team); first real super admin granted on production. Features: A20
 - [ ] V3.10 Release: API tests for FL6–FL8 and anonymity, deploy v3 per DEPLOYMENT.md B12, verify v2 rollback and roll forward, merge `version3_chapters` into `main`.
 
 ## Phase 2: Scale and intelligence
@@ -630,6 +635,28 @@ Technical:
   as a read-only showcase; open question: hide samples from live lists once real users arrive); ARCHITECTURE §16;
   plan tasks H1–H6; `HL` prefix in `check:trace`. Checked: OpenRouter has an OpenAI-compatible embeddings endpoint and
   gpt-4o-mini at $0.15 / $0.60 per million tokens.
+
+### 2026-12-23: Session 22 (Launch)
+
+- **Owner:** build H7 with the switch on (samples hidden); make the owner's production account super admin, able to
+  approve live entries and to appoint more super admins; "today is the launch day".
+- **Built:** H7 (`apps/api/src/lib/samples.ts`, `SAMPLE_DATA`): one SQL condition from the sample domains added to the
+  catalogue and service pages, matching, offers, deliveries, enrollments, outcomes, seeker triage, public stats, chapter
+  directory, pages, auto-join and service tags (hidden chapters hide their forums, playbooks and boards), referral
+  routing and suggested referrers. Help: links into sample records marked by the generator (`sample: true`) and dropped
+  while hidden; examples shown without links. A hidden chapter keeps its slug (the duplicate check is unfiltered).
+  Empty state on the chapter directory. A20 platform team (`/admin/team`, Facilitator console → Team). Production
+  refuses sign-in codes for sample addresses when there is no demo inbox. ADR-032.
+- **Released:** bookmark `00000110-00000000-0000514a-946bba13ce5c64f1316076cace6a6ff8`, no migration, deploy (`DEMO_LOGIN`
+  off, `SAMPLE_DATA` help-only); owner's account granted `super_admin` by one SQL statement (audit-logged; address not
+  recorded here); `DEMO_INBOX` secret deleted. Live: chapters and services lists empty of samples, sample pages 404,
+  Help examples without links, demo login 404.
+- **Verified:** `pnpm smoke` 8 suites, 364 checks (team 20 new; recognition made month-independent: its "5 + 10"
+  check failed in December because the sample points are dated November); `samples.mjs` 17/17 against a Worker with
+  `SAMPLE_DATA=help-only`; `pnpm verify` green (194 Help topics); hidden-mode pages checked in Chrome.
+- **Not verified:** the owner's own sign-in and the Team tab in production (needs the owner's email code).
+- **Open:** real chapters must be created (all sample chapters are hidden); admin report summary (A17) still counts
+  sample rows; sample mail is refused at sign-in only.
 
 ### 2026-11-28: Session 21 (Help released)
 

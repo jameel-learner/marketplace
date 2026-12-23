@@ -320,7 +320,11 @@ packs 4–8 loaded (9 chapters, 39 memberships, 12 posts, 5 referral requests, 1
 `969376b3-19f2-4163-a353-95af32074897`. Live checks passed (below). Use the same steps for later v3 releases, skipping
 what is already applied (`db:migrate:remote` only applies new files; never reload a sample pack).
 
-**Later releases:** 2026-11-28 `7e57538` (CH13 suspensions): bookmark
+**Later releases:** 2026-12-23 **launch** (H7, A20; ADR-032): bookmark
+`00000110-00000000-0000514a-946bba13ce5c64f1316076cace6a6ff8`, no migration, `DEMO_LOGIN` off, `SAMPLE_DATA` help-only,
+`DEMO_INBOX` deleted, first real super admin granted (B7c). From now on **never** load seed packs or run `wipe.sql`
+on production.
+2026-11-28 `7e57538` (CH13 suspensions): bookmark
 `0000005c-00000000-00005131-58147f038f55801c1bb55f59d5b9e1f9`, migration 0008, Worker version
 `0ede8199-6f70-408b-b636-d9c8a575d339`. Releases that add a sample pack (for example `db:seed9:remote`) list it in the
 plan's session log; load only the new pack.
