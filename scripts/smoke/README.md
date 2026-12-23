@@ -24,7 +24,8 @@ production.
 | `assistant.mjs` | 34 | HL1–HL5: knowledge base served, every feature and workflow step reachable, links, journeys, every example kind, anonymity and no names in examples, a real account's post never shown, keyword search, free-text answers (cache when AI is on) |
 | `team.mjs` | 20 | A20: who may manage the team, grant by email (any case), unknown email, sample accounts refused, facilitator per industry, grants and removals work on the next request, no self-removal, the last real super admin stays |
 | `people.mjs` | 13 | A21, A7: who sees the directory, not-onboarded people, a donor-only account that still has needs, submitted offerings counted as waiting, chapters, industry scope for facilitators, triage includes anyone with needs, their matches open |
-| `samples.mjs` | 21 | H7 (manual): live lists, pages, counts, queues, the facilitator report, the People tab, boards and company suggestions without sample data; Help examples without links; a hidden chapter's name stays taken. Needs a Worker with `SAMPLE_DATA=help-only` (DEPLOYMENT.md B7b) |
+| `site.mjs` | 12 | U7–U9, S18–S19: Services lists offerings and Opportunities listings (together everything), mentors without contact details and with the industry filter, contact needs consent and length, daily limit per sender |
+| `samples.mjs` | 22 | H7 (manual): live lists, pages, counts, queues, the facilitator report, the People tab, the mentor directory, boards and company suggestions without sample data; Help examples without links; a hidden chapter's name stays taken. Needs a Worker with `SAMPLE_DATA=help-only` (DEPLOYMENT.md B7b) |
 | `v2-on-v3.mjs` | 12 | PL1: a v2 Worker on the v3 database (manual; needs a v2 checkout on :8788, see DEPLOYMENT.md B12) |
 
 Expected counts assume the sample data as committed. `recognition.mjs` compares points with the value before each

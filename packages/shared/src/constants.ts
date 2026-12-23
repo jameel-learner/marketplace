@@ -35,9 +35,9 @@ export type ServiceType = (typeof SERVICE_TYPES)[number];
 export const SERVICE_TYPE_LABELS: Record<ServiceType, string> = {
   training: 'Training',
   mentoring: 'Mentoring',
-  job_opening: 'Job opening',
+  job_opening: 'Job or internship',
   freelance_project: 'Freelance project',
-  career_coaching: 'Career coaching',
+  career_coaching: 'Counselling and career coaching',
   mock_interview: 'Mock interview',
   workshop: 'Workshop',
   program: 'Program',

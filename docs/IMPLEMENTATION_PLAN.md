@@ -158,11 +158,12 @@ through the site, so they wait for the owner's go-ahead. Bridge branding stays (
 - [x] F2 Terminology (done 2026-12-23, ADR-034; Mentors wait for F3): "Donor" → **Opportunity Provider** (jobs, internships, training, space); "Recipient" / "Seeker" →
   **Job Seeker** or **Learner**; people offering guidance listed as **Mentors**. UI labels live in `ROLE_LABELS`
   (ADR-015), so role codes, routes and data stay; Help, emails and FEATURES wording follow.
-- [ ] F3 Simple structure: Home with three choices ("I need help", "I can help", "Find a mentor"); About; Services
+- [x] F3 Simple structure (done 2026-12-23, ADR-035; U7 U8 U9 S18 S19): Home with three choices ("I need help", "I can help", "Find a mentor"); About; Services
   (counselling, training, internships, mentorship); Careers and Opportunities (verified listings); Mentor Directory (by
   domain); Register / Contact; Privacy and Terms. Hide advanced pages behind these.
 - [ ] F4 Privacy by default: collect the minimum, consent before saving, personal details visible only to facilitators
-  (already true for contact details: CH3, ADR-020; A21 shows them to facilitators only), Privacy and Terms page.
+  (already true for contact details: CH3, ADR-020; A21 shows them to facilitators only). Partly done with F3: Privacy and
+  Terms pages, consent on the contact form. Still to do: consent at registration and before saving needs and profile.
 - [ ] F5 Simple case tracking: each person's case moves new → contacted → connected → placed (a new flow, FL9, in
   flows.ts and FEATURES; shown in People, A21).
 - [ ] F6 Members review the site and send inputs (group action, not a build task).
@@ -677,7 +678,11 @@ Technical:
   onboarding choices "I can help" / "I need help" (ADR-034). Labels only: `ROLE_LABELS`, web and mobile strings, five
   API messages, the Help generator's actor names and journeys, FEATURES and ARCHITECTURE §7 outside backticks (changelog
   and ADRs keep the old words). Routes, role codes and data unchanged.
-- **Open:** invite the three members of hidden chapters into real chapters once those exist; Mentors listing (F3).
+- **Simple site structure (F3, owner go-ahead, ADR-035):** top menu, footer, sidebar for signed-in people only, new home
+  with three choices, Services (offerings) and Careers and Opportunities (listings), mentor directory, About, Register or
+  contact (migration 0012, consent, emailed to the platform inbox), Privacy, Terms. `site.mjs` 12/12; pages checked in
+  Chrome.
+- **Open:** invite the three members of hidden chapters into real chapters once those exist; F4 consent at registration.
 
 ### 2026-12-23: Session 22 (Launch)
 

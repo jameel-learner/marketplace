@@ -10,6 +10,8 @@ export interface Env {
   OTP_PEPPER?: string;
   /** Gmail / SMTP driver (secrets). SMTP_PASS is a Gmail App Password. */
   SMTP_USER?: string;
+  /** U9: inbox for Contact page messages (secret); defaults to SMTP_USER. */
+  CONTACT_INBOX?: string;
   SMTP_PASS?: string;
   SMTP_HOST?: string;
   SMTP_PORT?: string;

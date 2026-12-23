@@ -1,6 +1,6 @@
 /** @feature S5 S7 C1 C2 C4 U4 CH10 */
 import { Hono } from 'hono';
-import { ENROLLMENT_FLOW, LISTING_TYPES, TRACKS, type Industry, type IndustryConfig } from '@bridge/shared';
+import { ENROLLMENT_FLOW, LISTING_TYPES, MENTOR_TYPES, OFFERING_TYPES, TRACKS, type Industry, type IndustryConfig, type Mentor, type ServiceType } from '@bridge/shared';
 
 /** SQL list of company-listing types, built from the shared constant (closed vocabulary, not user input). */
 const LISTING_SQL = LISTING_TYPES.map((t) => `'${t}'`).join(',');
@@ -112,6 +112,7 @@ catalogue.get('/services', async (c) => {
   const services = await listServices(c.env, {
     industry: q.industry,
     type: q.type,
+    types: q.family === 'offering' ? OFFERING_TYPES : q.family === 'listing' ? LISTING_TYPES : undefined,
     skill: q.skill,
     anySkills: track?.skills,
     mode: q.mode,
@@ -165,4 +166,32 @@ catalogue.post('/services/:id/enroll', async (c) => {
     ),
   ]);
   return c.json({ enrollment: await getEnrollment(c.env, id) }, 201);
+});
+
+/**
+ * S19 mentor directory: people delivering published mentoring, counselling or mock-interview services, with those
+ * services. Only what service pages already show publicly (name and services); never contact details.
+ */
+catalogue.get('/mentors', async (c) => {
+  const industry = c.req.query('industry')?.slice(0, 40) || null;
+  const types = MENTOR_TYPES as readonly string[];
+  const { results } = await c.env.DB.prepare(
+    `SELECT u.id AS user_id, u.name, s.id, s.title, s.service_type, s.skills
+       FROM service_providers sp JOIN users u ON u.id = sp.user_id JOIN services s ON s.id = sp.service_id
+      WHERE s.status = 'published' AND s.service_type IN (${types.map(() => '?').join(',')})
+        AND (? IS NULL OR s.industry_id = ?)
+        AND ${notSample(c.env, 's.created_by')} AND ${notSample(c.env, 'u.id')}
+      ORDER BY u.name, s.title LIMIT 300`,
+  )
+    .bind(...types, industry, industry)
+    .all<Record<string, unknown>>();
+  const byUser = new Map<string, Mentor>();
+  for (const r of results) {
+    const id = String(r.user_id);
+    const m = byUser.get(id) ?? { userId: id, name: String(r.name ?? 'Bridge mentor'), services: [] };
+    m.services.push({ id: String(r.id), title: String(r.title), serviceType: r.service_type as ServiceType, skillIds: json<string[]>(r.skills, []) });
+    byUser.set(id, m);
+  }
+  c.header('Cache-Control', 'public, max-age=120');
+  return c.json({ mentors: [...byUser.values()] });
 });

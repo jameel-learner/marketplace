@@ -138,6 +138,8 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | S14 | Become a provider | Placed seekers invited to give back (pay-it-forward). v3: delivered by RC3 (prompt after a verified outcome; one click adds the opportunity provider role). | Phase 2 | Partial |
 | S15 | Privacy controls | Hide layoff status, anonymous browsing, data export and delete. | MVP | Planned |
 | S16 | Portfolio | Job seeker page "Portfolio": projects, certificates, work samples, publications and links (up to 30). Opportunity providers will see it on shortlists (A10). Auto-collection stays in S10. | MVP | Built |
+| S18 | Careers and Opportunities page | `/opportunities`: verified listings only (jobs and internships, freelance work, franchises), with the catalogue's filters; every listing is checked by a facilitator before it is published. `/services` now lists offerings only (counselling, training, workshops, programmes, mentoring). | V3 | Built |
+| S19 | Mentor directory | `/mentors`: people delivering published mentoring, counselling or mock-interview services, grouped by domain (from their services' skills), per industry. Shows only what service pages already show (name and services), never contact details; people ask for a place through the service. | V3 | Built |
 | S17 | Short-term and long-term needs | One active need per horizon. Matching ranks against both; each match says which need it serves best. Triage uses the short-term need. | MVP | Built |
 
 ### Facilitator / Admin (A)
@@ -212,6 +214,9 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | U2 | Partner colour flavour | Theme colours come from the partner (MFIRD) palette: ocean blue `#0273BE` brand, sun gold `#E8BD51` and sunset `#C58540` accents, cream `#FDF6CC` highlight. The partner logo itself is **not** used anywhere. | MVP | Built |
 | U3 | Light / dark mode | Every colour is a light/dark token pair; toggle in the top bar; follows the OS until the user picks, then remembers it; no flash on load. Dark values are their own validated steps, not an inversion. | MVP | Built |
 | U4 | Showcase motion and interactive UI | Animated gradient hero with live count-up stats (public `/api/stats`); track tiles; cards that lift with a cursor-following spotlight; per-type identity hue and icon (validated categorical palette, always shown with its label); seat progress bars; animated fit-score rings; staggered entrances, page transitions and shimmer skeletons. All motion is off under "reduce motion". | MVP | Built |
+| U7 | Simple site structure | From the group's review (ADR-035): top menu Home · About · Services · Opportunities · Mentors · Chapters (plus My page and Facilitate when signed in); footer About · Register or contact · Privacy · Terms; the left sidebar only for signed-in people; small screens get the same links in a drawer. Home: one headline, three choices ("I need help", "I can help", "Find a mentor"), three steps, live numbers, what is open now. Labels: "Job or internship", "Counselling and career coaching". | V3 | Built |
+| U8 | About, Privacy and Terms pages | Plain-language public pages. Privacy describes what the app actually does (data collected, who sees what, emails, the Help AI, one cookie, hosting, how to ask for access or deletion) and must be kept true when behaviour changes. | V3 | Built |
+| U9 | Register or contact | `/contact` (and `/register`): register with email, or send a message (name, email, topic, message) with explicit consent; nothing is saved without it. Stored in `contact_messages` and emailed to the platform inbox (`CONTACT_INBOX` secret, else the sending account); the IP is never stored (salted hash for the limit of 3 a day per sender, 100 a day overall). | V3 | Built |
 | U5 | Command palette | Ctrl/⌘+K: role-aware pages, tracks and live service search, fully keyboard-driven. | MVP | Built |
 | U6 | Flowchart-led navigation | Landing page asks "Who are you?" (opportunity provider or job seeker) and carries the choice through sign-in and onboarding; "How Bridge works" draws the flowchart with live counts; Opportunity provider, Job seeker and Facilitator pages replace Provide, My journey and Coordinate. | MVP | Built |
 
@@ -494,6 +499,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-12-23 | Simple site structure (group review, ADR-035, V3.F F3): U7, U8, U9, S18, S19 Built; migration 0012 (`contact_messages`). |
 | 2026-12-23 | Terminology (group review, ADR-034, V3.F F2): Donor → Opportunity provider, Recipient → Job seeker (or learner); landing and onboarding choices "I can help" / "I need help". Labels only: role codes, routes and data unchanged. |
 | 2026-12-23 | A21 Built (People directory); A7 triage includes anyone with needs or an open application. Group website feedback recorded as plan phase V3.F (not built). |
 | 2026-12-23 | **Launch.** H7 built: sample data only inside Help (`SAMPLE_DATA`, ADR-031, ADR-032); A20 Built (platform team: super admins appoint super admins and facilitators); T6 demo login off in production. |

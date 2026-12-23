@@ -69,6 +69,8 @@ export function mapService(r: Row): ServiceSummary {
 export interface ServiceQuery {
   industry?: string;
   type?: string;
+  /** Any of these service types (U7/S18: offerings or listings). */
+  types?: readonly string[];
   skill?: string;
   /** Any of these skills (track filter). */
   anySkills?: readonly string[];
@@ -93,6 +95,10 @@ export async function listServices(env: Env, f: ServiceQuery): Promise<ServiceSu
     args.push(...f.industries);
   }
   if (f.type) (where.push('s.service_type = ?'), args.push(f.type));
+  if (f.types?.length) {
+    where.push(`s.service_type IN (${f.types.map(() => '?').join(',')})`);
+    args.push(...f.types);
+  }
   if (f.mode) (where.push('s.mode = ?'), args.push(f.mode));
   if (f.skill) (where.push('EXISTS (SELECT 1 FROM json_each(s.skills) WHERE value = ?)'), args.push(f.skill));
   if (f.anySkills?.length) {

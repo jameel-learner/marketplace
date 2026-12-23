@@ -39,6 +39,7 @@ import type { FlowId } from './flows';
 import type { AppMeta } from './modules';
 import type { TeamGrant, TeamMember, TeamRevoke } from './team';
 import type { Person } from './people';
+import type { ContactInput, Mentor } from './site';
 import type {
   AutoJoinInput,
   ChapterContactInput,
@@ -104,6 +105,8 @@ export interface ServiceFilters {
   q?: string;
   /** CH10: a chapter slug (only when the chapters module is on). */
   chapter?: string;
+  /** U7/S18: offerings (Services page) or listings (Careers and Opportunities). */
+  family?: 'offering' | 'listing';
 }
 
 export function createApiClient(opts: ApiClientOptions) {
@@ -215,6 +218,9 @@ export function createApiClient(opts: ApiClientOptions) {
     adminOutcomes: (status?: string) =>
       request<{ outcomes: Outcome[] }>('GET', `/admin/outcomes${qs({ status })}`),
     adminReport: () => request<ReportSummary>('GET', '/admin/reports/summary'),
+    // Public site (U9, S19).
+    contact: (input: ContactInput) => request<{ ok: true; emailed: boolean }>('POST', '/contact', input),
+    mentors: (industry?: string) => request<{ mentors: Mentor[] }>('GET', `/mentors${qs({ industry })}`),
     // A21 people directory (facilitators: their industries; super admins: everyone).
     adminPeople: () => request<{ people: Person[] }>('GET', '/admin/people'),
     // A20 platform team (super admins only).

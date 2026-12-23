@@ -508,3 +508,17 @@ unchanged. Past changelog entries and ADRs keep the old words (history). Listing
 to the mentor directory (F3) and is not done yet.
 **Why.** The group found "donor" and "recipient" unclear and uncomfortable; the new names say what people do.
 
+### ADR-035 Simple public site structure
+**Date.** 2026-12-23 (owner, from the group's website review; plan V3.F F3).
+**Decision.** Everyone sees one simple top menu: Home, About, Services, Opportunities, Mentors, Chapters (signed in:
+also My page and Facilitate). The left "space" sidebar (U1) is shown only to signed-in people, as their workspace;
+visitors get none, and small screens get the menu in a drawer. A footer carries About, Register or contact, Privacy and
+Terms. Home keeps one headline and three choices: "I need help", "I can help", "Find a mentor"; the track grid,
+flowchart diagram and engineering strip are removed from it. Services lists offerings; Careers and Opportunities lists
+listings (both are the same catalogue with a `family` filter). The mentor directory is derived from published mentoring,
+counselling and mock-interview services, so it exposes nothing that was not already public. No new service types:
+internships are "Job or internship" and counselling is "Counselling and career coaching" (labels only; ADR-016 forbids
+new values in a v2 enum column). The contact form saves a message only with explicit consent and never stores the IP.
+**Why.** The group asked for a simple, user-friendly site with a clear structure, privacy by default, and three plain
+entry points.
+

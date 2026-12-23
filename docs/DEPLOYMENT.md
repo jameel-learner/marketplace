@@ -93,7 +93,7 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 ### A-smoke. API smoke suites (v3, local only)
 
 With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
-(`scripts/smoke/`, 377 checks, including the platform team and people directory), reloading the sample data before each and leaving clean sample data behind. It wipes
+(`scripts/smoke/`, 389 checks, including the platform team, people directory and public site), reloading the sample data before each and leaving clean sample data behind. It wipes
 the **local** database only. `pnpm smoke forum help` runs some; `SMOKE_PORT=8790 pnpm smoke` targets a Worker on
 another port (for example when `pnpm dev` is busy or stuck: `cd apps/api && npx wrangler dev --port 8790`). Details: `scripts/smoke/README.md`.
 
@@ -219,6 +219,12 @@ leave out rows owned by sample accounts; Help still shows them as examples. Noth
 deploy show them again. Locally `.dev.vars` sets `SAMPLE_DATA=visible` (added by `pnpm dev` if missing). To see the
 launch view locally: `cd apps/api && pnpm exec wrangler dev --port 8791 --var SAMPLE_DATA:help-only`, and
 `node scripts/smoke/samples.mjs http://127.0.0.1:8791/api` checks it.
+
+### B7d. Contact page inbox (U9)
+
+Messages from `/contact` are saved in `contact_messages` (migration 0012) and emailed to `CONTACT_INBOX` if that
+secret is set, otherwise to the sending Gmail account (`SMTP_USER`). To use another inbox:
+`npx wrangler secret put CONTACT_INBOX`. Locally (no mail driver) messages are only saved.
 
 ### B7c. Platform team (A20)
 

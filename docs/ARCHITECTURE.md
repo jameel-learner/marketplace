@@ -166,7 +166,9 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | GET | `/industries` | - | C1 | routes/catalogue.ts |
 | GET | `/industries/:id/taxonomy` | - | C2 C4 | routes/catalogue.ts |
 | GET | `/stats` | - (aggregate counts only, incl. offerings, listings, live batches and projects) | U4 U6 | routes/catalogue.ts |
-| GET | `/services?industry&type&skill&track&mode&q&chapter` | - (`chapter` is a chapter slug, used only when the chapters module is on) | S5 U4 CH10 | routes/catalogue.ts |
+| GET | `/services?industry&type&skill&track&mode&q&chapter&family` | - (`chapter` is a chapter slug, used only when the chapters module is on; `family` = `offering` or `listing`) | S5 S18 U4 CH10 | routes/catalogue.ts |
+| GET | `/mentors?industry` | - (names and published mentoring, counselling and mock-interview services; no contact details) | S19 | routes/catalogue.ts |
+| POST | `/contact` | - (consent required; 3 a day per sender, 100 a day overall; emailed to the platform inbox) | U9 | routes/contact.ts |
 | GET | `/services/:id` | - (unpublished: admin / provider) | S5 | routes/catalogue.ts |
 | POST | `/services/:id/enroll` | seeker | S7 FL3 | routes/catalogue.ts |
 | GET | `/offers/mine` | provider | P3 | routes/offers.ts |
@@ -278,8 +280,14 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 
 | Path | Page | Features |
 | --- | --- | --- |
-| `/` | Landing: "Who are you?" (opportunity provider / job seeker), the flowchart with live counts, tracks, open services | U4 U6 |
-| `/services` | Catalogue, filters in the URL (`?type=…&q=…`); sidebar groups Offerings and Company listings | S5 |
+| `/` | Home: three choices (I need help, I can help, Find a mentor), how it works in three steps, live numbers, open now | U4 U6 U7 |
+| `/services` | Services: offerings only (counselling, training, workshops, programmes, mentoring), filters in the URL (`?type=…&q=…`) | S5 U7 |
+| `/opportunities` | Careers and Opportunities: verified listings (jobs and internships, freelance work, franchises) | S18 U7 |
+| `/mentors` | Find a mentor: mentoring, counselling and mock-interview services by domain | S19 |
+| `/about` | About Bridge | U8 |
+| `/contact` | Register or contact: register link, and a message form with consent (`/register` redirects here) | U9 |
+| `/privacy` | Privacy, in plain language | U8 |
+| `/terms` | Terms of use | U8 |
 | `/services/:id` | Service page + enroll / apply | S5 S7 |
 | `/login?as=donor\|recipient` | Email OTP; the landing choice is carried through | P1 S1 U6 |
 | `/onboarding?as=…` | "Who are you?" (opportunity provider, job seeker or both), name, industry | S1 U6 |
@@ -346,6 +354,7 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | referral_routes (v3) | RF3, RF4 | (request_id, user_id) PK, reason (employee, lead, forwarded, invited, volunteer), forwarded_by, seen_at, response |
 | referral_invites (v3) | RF3, RF4 one-time links; only the token's SHA-256 is stored | token_hash UNIQUE, request_id, created_by, reason, expires_at, used_by |
 | help_answers (v3) | HL5 answer cache, keyed by normalised question and knowledge-base version | key PK, question, answer, topics JSON, hits |
+| contact_messages (v3) | U9 Contact page messages, saved only with consent | id, name, email, topic, message, user_id?, who (salted IP hash or user), consent_at, emailed |
 | help_usage (v3) | HL5, HL6 daily counts for limits and cost (no question text) | (day, who) PK, answers, cached, tokens_in, tokens_out |
 | digest_prefs (v3) | CH11 per-person choice (no row = on), last test send | user_id PK, weekly, test_sent_at |
 | digest_log (v3) | CH11 one row per person and week: makes the Monday runs idempotent | (user_id, week) PK, chapters, sent |
@@ -355,7 +364,7 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | recognition_prompts (v3) | RC3 dismissed prompts | (user_id, kind, entity_id) PK, dismissed_at |
 | content_reports (v3) | CH13, reusable by T4; open while `resolution` is NULL | entity_type, entity_id, chapter_id, reporter_id, reason, note, resolution (actioned, dismissed); unique per reporter and item |
 
-Schema changes go in a **new** numbered migration (`0012_…sql` next). Never edit an applied migration, and from 0003
+Schema changes go in a **new** numbered migration (`0013_…sql` next). Never edit an applied migration, and from 0003
 on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)
@@ -440,7 +449,7 @@ runs show in the Worker's logs (`weekly digest {…}` lines).
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 377 checks; plus `samples.mjs`, 21 checks, against a Worker with `SAMPLE_DATA=help-only`) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 389 checks; plus `samples.mjs`, 22 checks, against a Worker with `SAMPLE_DATA=help-only`) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)

@@ -37,6 +37,8 @@ ok(Array.isArray(seekers) && !seekers.some((s) => /example/.test(JSON.stringify(
 const rep = (await call('GET', '/admin/reports/summary', sup)).data;
 ok(rep.publishedServices === 0 && rep.offersAwaitingReview === 0 && Object.keys(rep.pipeline.service).length === 0 && Object.keys(rep.pipeline.offer).length === 0 && Object.keys(rep.pipeline.delivery).length === 0, 'facilitator report and pipeline badges leave out sample rows', rep);
 ok(rep.providers === 0, 'facilitator report counts no sample donors', rep.providers);
+const mentors = (await call('GET', '/mentors?industry=it')).data.mentors;
+ok(Array.isArray(mentors) && mentors.length === 0, 'mentor directory lists no sample mentors', mentors?.slice(0, 2));
 const ppl = (await call('GET', '/admin/people', sup)).data.people;
 ok(Array.isArray(ppl) && !ppl.some((p) => /@(example\.com|bridge\.example)$/.test(p.email)), 'People tab lists no sample accounts', ppl?.slice(0, 2));
 

@@ -1,18 +1,18 @@
 /**
- * App shell, Confluence-style: glass top bar, collapsible left "space" sidebar with a
- * page tree, page content with a transition on every route change.
+ * App shell. U7 (group review): a simple top menu for everyone (Home, About, Services, Opportunities, Mentors,
+ * Chapters), a footer (About, Contact, Privacy, Terms), and the left sidebar only for signed-in people (their
+ * workspace). On small screens the menu button opens the same links in a drawer.
  * Module pages (v3) appear in the navigation only when /api/meta lists the module.
- * @feature U1 U3 U4 U5 PL2 HL1
+ * @feature U1 U3 U5 U7 PL2 HL1
  */
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { LISTING_TYPES, OFFERING_TYPES, SERVICE_TYPE_LABELS, TRACKS } from '@bridge/shared';
-import { api, useMe, useModule } from '../api';
+import { api, homeFor, useMe, useModule } from '../api';
 import { useTheme } from '../lib/theme';
 import { CommandPalette } from './CommandPalette';
 import { HelpButton, HelpDrawer, HelpProvider } from '../modules/help/HelpDrawer';
-import { ICONS, Icon, initials, typeHue } from './ui';
+import { ICONS, Icon, initials } from './ui';
 
 /** Brand mark (public/logo-mark.svg: the logo card without its wordmark; the full logo is public/logo.svg). */
 function Logo() {
@@ -64,48 +64,44 @@ export function Layout() {
     navigate('/');
   }
 
+  /** The public menu (U7), shared by the top bar and the small-screen drawer. */
+  const explore = [
+    { to: '/', label: 'Home', icon: ICONS.home, end: true },
+    { to: '/about', label: 'About', icon: ICONS.globe },
+    { to: '/services', label: 'Services', icon: ICONS.services },
+    { to: '/opportunities', label: 'Opportunities', icon: ICONS.briefcase },
+    { to: '/mentors', label: 'Mentors', icon: ICONS.users },
+    ...(chaptersOn ? [{ to: '/chapters', label: 'Chapters', icon: ICONS.circles }] : []),
+  ];
+
   const sidebar = (
     <nav className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
-      <div className="flex items-center gap-2.5 px-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-sun-400 to-sunset-500 text-sm font-extrabold text-[#10304f] shadow-sm">IT</span>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink">Bridge for IT</p>
-          <p className="text-xs text-subtle">Marketplace space</p>
-        </div>
-      </div>
-      <div className="space-y-0.5 pl-1">
-        <NavLink to="/" end className={sideLink}><Icon d={ICONS.home} />Overview</NavLink>
-        <NavLink to="/services" end className={sideLink}><Icon d={ICONS.services} />Services</NavLink>
-        {chaptersOn && <NavLink to="/chapters" className={sideLink}><Icon d={ICONS.circles} />Chapters</NavLink>}
-        {referralsOn && me && <NavLink to="/referrals" className={sideLink}><Icon d={ICONS.route} />Referrals</NavLink>}
-        {recognitionOn && me && <NavLink to="/recognition" className={sideLink}><Icon d={ICONS.spark} />Recognition</NavLink>}
-        {roles.includes('seeker') && <NavLink to="/recipient" className={sideLink}><Icon d={ICONS.hand} />Job seeker page</NavLink>}
-        {roles.includes('provider') && <NavLink to="/donor" className={sideLink}><Icon d={ICONS.gift} />Opportunity provider page</NavLink>}
-        {isAdmin && <NavLink to="/facilitate" className={sideLink}><Icon d={ICONS.coordinate} />Facilitate</NavLink>}
-      </div>
-      <div>
-        <p className="overline px-2 pb-1">Tracks</p>
-        <div className="space-y-0.5">
-          {TRACKS.map((t) => (
-            <NavLink key={t.id} to={`/services?track=${t.id}`} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-muted transition-colors hover:bg-hover hover:text-ink">
-              <span className="text-subtle">›</span>{t.label}
-            </NavLink>
-          ))}
-        </div>
-      </div>
-      {([['Offerings', OFFERING_TYPES], ['Company listings', LISTING_TYPES]] as const).map(([group, types]) => (
-        <div key={group}>
-          <p className="overline px-2 pb-1">{group}</p>
-          <div className="space-y-0.5">
-            {types.map((t) => (
-              <NavLink key={t} to={`/services?type=${t}`} className="flex items-center gap-2 rounded-md px-2 py-1 text-sm text-muted transition-colors hover:bg-hover hover:text-ink">
-                <span className="h-2 w-2 rounded-full" style={{ background: typeHue(t) }} aria-hidden="true" />
-                {SERVICE_TYPE_LABELS[t]}
-              </NavLink>
-            ))}
+      {me && (
+        <div>
+          <p className="overline px-2 pb-1">My Bridge</p>
+          <div className="space-y-0.5 pl-1">
+            {roles.includes('seeker') && <NavLink to="/recipient" className={sideLink}><Icon d={ICONS.hand} />Job seeker page</NavLink>}
+            {roles.includes('provider') && <NavLink to="/donor" className={sideLink}><Icon d={ICONS.gift} />Opportunity provider page</NavLink>}
+            {referralsOn && <NavLink to="/referrals" className={sideLink}><Icon d={ICONS.route} />Referrals</NavLink>}
+            {recognitionOn && <NavLink to="/recognition" className={sideLink}><Icon d={ICONS.spark} />Recognition</NavLink>}
+            {isAdmin && <NavLink to="/facilitate" className={sideLink}><Icon d={ICONS.coordinate} />Facilitate</NavLink>}
           </div>
         </div>
-      ))}
+      )}
+      <div>
+        <p className="overline px-2 pb-1">Explore</p>
+        <div className="space-y-0.5 pl-1">
+          {explore.map((l) => <NavLink key={l.to} to={l.to} end={l.end} className={sideLink}><Icon d={l.icon} />{l.label}</NavLink>)}
+        </div>
+      </div>
+      <div>
+        <p className="overline px-2 pb-1">Bridge</p>
+        <div className="space-y-0.5 pl-1">
+          <NavLink to="/contact" className={sideLink}>Register or contact</NavLink>
+          <NavLink to="/privacy" className={sideLink}>Privacy</NavLink>
+          <NavLink to="/terms" className={sideLink}>Terms</NavLink>
+        </div>
+      </div>
     </nav>
   );
 
@@ -117,24 +113,20 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <div className="sticky top-0 z-40 h-[3px] bg-gradient-to-r from-brand-700 via-[#0b8fb0] to-sun-400" aria-hidden="true" />
       <header className="sticky top-[3px] z-30 flex h-14 items-center gap-2 border-b border-line bg-card/80 px-3 backdrop-blur-md supports-[backdrop-filter]:bg-card/70">
-        <button className="btn-subtle h-8 w-8 px-0" aria-label="Toggle sidebar" onClick={() => (window.innerWidth < 768 ? setMobileOpen((v) => !v) : setOpen((v) => !v))}>
+        {/* Small screens: the menu drawer (everyone). Large screens: the signed-in sidebar. */}
+        <button className={`btn-subtle h-8 w-8 px-0 ${me ? '' : 'lg:hidden'}`} aria-label="Menu" onClick={() => (window.innerWidth < 1024 ? setMobileOpen((v) => !v) : setOpen((v) => !v))}>
           <Icon d="M4 6h16M4 12h16M4 18h16" />
         </button>
         <NavLink to="/" className="mr-2 flex items-center gap-2 font-bold text-ink">
           <Logo />
           <span className="text-[16px] tracking-tight">Bridge</span>
         </NavLink>
-        <nav className="hidden items-center gap-1 md:flex">
-          <NavLink to="/services" className={topLink}>Services</NavLink>
-          {chaptersOn && <NavLink to="/chapters" className={topLink}>Chapters</NavLink>}
-          {referralsOn && me && <NavLink to="/referrals" className={topLink}>Referrals</NavLink>}
-          {recognitionOn && me && <NavLink to="/recognition" className={topLink}>Recognition</NavLink>}
-          {roles.includes('seeker') && <NavLink to="/recipient" className={topLink}>Job seeker</NavLink>}
-          {roles.includes('provider') && <NavLink to="/donor" className={topLink}>Opportunity provider</NavLink>}
+        <nav className="hidden items-center gap-0.5 lg:flex">
+          {explore.filter((l) => l.to !== '/').map((l) => <NavLink key={l.to} to={l.to} className={topLink}>{l.label}</NavLink>)}
+          {me && <NavLink to={homeFor(me)} className={topLink}>My page</NavLink>}
           {isAdmin && <NavLink to="/facilitate" className={topLink}>Facilitate</NavLink>}
         </nav>
-        {roles.includes('provider') && <NavLink to="/donor" className="btn-primary btn-sm ml-1 hidden lg:inline-flex">+ Offer an opportunity</NavLink>}
-        <button onClick={() => setPalette(true)} className="ml-auto hidden h-8 w-64 items-center gap-2 rounded-md border-2 border-line bg-raised px-2 text-sm text-subtle transition-colors hover:bg-hover sm:flex" aria-label="Search (Ctrl+K)">
+        <button onClick={() => setPalette(true)} className="ml-auto hidden h-8 w-48 items-center gap-2 xl:w-56 rounded-md border-2 border-line bg-raised px-2 text-sm text-subtle transition-colors hover:bg-hover sm:flex" aria-label="Search (Ctrl+K)">
           <Icon d={ICONS.search} />
           <span className="flex-1 text-left">Search Bridge…</span>
           <kbd className="rounded border border-line bg-card px-1.5 text-[10px] font-semibold">Ctrl K</kbd>
@@ -151,14 +143,14 @@ export function Layout() {
             <button className="btn-subtle btn-sm" onClick={signOut}>Sign out</button>
           </div>
         ) : (
-          <NavLink to="/login" className="btn-primary btn-sm">Sign in</NavLink>
+          <NavLink to="/login" className="btn-primary btn-sm">Register or sign in</NavLink>
         )}
       </header>
 
       <div className="flex flex-1">
-        {open && <aside className="sticky top-[59px] hidden h-[calc(100vh-59px)] w-60 shrink-0 border-r border-line bg-raised md:block">{sidebar}</aside>}
+        {me && open && <aside className="sticky top-[59px] hidden h-[calc(100vh-59px)] w-56 shrink-0 border-r border-line bg-raised lg:block">{sidebar}</aside>}
         {mobileOpen && (
-          <div className="fixed inset-0 top-[59px] z-20 md:hidden">
+          <div className="fixed inset-0 top-[59px] z-20 lg:hidden">
             <div className="absolute inset-0 bg-[#091e427a]" onClick={() => setMobileOpen(false)} />
             <aside className="animate-pop relative h-full w-64 border-r border-line bg-raised">{sidebar}</aside>
           </div>
@@ -167,6 +159,16 @@ export function Layout() {
           <div key={location.pathname} className="animate-page mx-auto w-full max-w-[1140px] px-4 py-6 md:px-10">
             <Outlet />
           </div>
+          <footer className="mx-auto mt-10 w-full max-w-[1140px] border-t border-line px-4 py-6 text-sm text-muted md:px-10">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <span className="font-semibold text-ink">Bridge</span>
+              <NavLink to="/about" className="hover:text-ink">About</NavLink>
+              <NavLink to="/contact" className="hover:text-ink">Register or contact</NavLink>
+              <NavLink to="/privacy" className="hover:text-ink">Privacy</NavLink>
+              <NavLink to="/terms" className="hover:text-ink">Terms</NavLink>
+              <span className="ml-auto text-xs text-subtle">Free to use · no ads · no tracking</span>
+            </div>
+          </footer>
         </main>
       </div>
       {palette && <CommandPalette onClose={() => setPalette(false)} />}

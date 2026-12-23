@@ -19,23 +19,24 @@ export function choiceTarget(side: 'donor' | 'recipient', me: Me | null | undefi
 }
 
 const CHOICE = {
-  donor: { title: 'I can help', sub: 'Opportunity provider', body: 'Training modules, mentoring, jobs, gigs or a franchise', icon: ICONS.gift, ring: 'from-[#34d399] to-[#0b8fb0]' },
-  recipient: { title: 'I need help', sub: 'Job seeker or learner', body: 'A job, new skills, freelance work or your own business', icon: ICONS.hand, ring: 'from-[#fb923c] to-[#e8bd51]' },
+  recipient: { title: 'I need help', sub: 'Job seeker or learner', body: 'A job or internship, new skills, freelance work or your own business', icon: ICONS.hand, ring: 'from-[#fb923c] to-[#e8bd51]' },
+  donor: { title: 'I can help', sub: 'Opportunity provider', body: 'Offer training, counselling, mentoring, jobs or internships', icon: ICONS.gift, ring: 'from-[#34d399] to-[#0b8fb0]' },
+  mentor: { title: 'Find a mentor', sub: 'Mentors by domain', body: 'Mentoring, counselling and mock interviews from people who made the move', icon: ICONS.spark, ring: 'from-[#7b6cf0] to-[#33c3e8]' },
 } as const;
 
-/** Flowchart top: "Landing page · Who are you?" */
+/** Home (U7): the three clear choices from the group's review. */
 export function WhoAreYou() {
   const { data: me } = useMe();
   return (
     <div className="space-y-2">
-      <p className="text-xs font-bold uppercase tracking-[0.14em] text-white/70">Who are you?</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {(['donor', 'recipient'] as const).map((side, i) => {
+      <p className="text-xs font-bold uppercase tracking-[0.14em] text-white/70">How can Bridge help you?</p>
+      <div className="grid gap-3 md:grid-cols-3">
+        {(['recipient', 'donor', 'mentor'] as const).map((side, i) => {
           const c = CHOICE[side];
           return (
             <Link
               key={side}
-              to={choiceTarget(side, me)}
+              to={side === 'mentor' ? '/mentors' : choiceTarget(side, me)}
               style={stagger(i, 90)}
               className="animate-in group flex items-center gap-3 rounded-xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-md transition-all duration-200 hover:-translate-y-1 hover:border-white/40 hover:bg-white/20 hover:shadow-xl"
             >
@@ -45,7 +46,7 @@ export function WhoAreYou() {
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-bold leading-5 text-white">{c.title}</span>
                 <span className="block text-sm font-medium text-[#ffe7a3]">{c.sub}</span>
-                <span className="block truncate text-xs text-white/70">{c.body}</span>
+                <span className="block text-xs leading-4 text-white/75">{c.body}</span>
               </span>
               <span className="text-lg text-white/60 transition-transform group-hover:translate-x-1 group-hover:text-white" aria-hidden="true">→</span>
             </Link>

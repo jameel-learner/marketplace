@@ -19,6 +19,7 @@ import { runWeeklyDigest } from './modules/chapters/digest';
 import { referrals } from './modules/referrals/routes';
 import { recognition } from './modules/recognition/routes';
 import { help } from './modules/help/routes';
+import { contact } from './routes/contact';
 import { admin } from './routes/admin';
 import { auth } from './routes/auth';
 import { catalogue } from './routes/catalogue';
@@ -72,6 +73,7 @@ app.use('/recognition', requireModule('recognition'));
 app.route('/recognition', recognition);
 app.use('/help/*', requireModule('help'));
 app.route('/help', help);
+app.route('/contact', contact);
 
 app.notFound((c) => c.json({ error: { code: 'not_found', message: 'No such API route' } }, 404));
 app.onError((err, c) => {

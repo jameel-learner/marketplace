@@ -1,12 +1,39 @@
-/** S5 browse and search. Filters live in the URL so sidebar links and search work. @feature S5 U4 CH10 */
+/**
+ * S5 browse and search. Filters live in the URL so links and search work.
+ * U7/S18: "Services" lists offerings (counselling, training, workshops, programmes, mentoring); "Careers and
+ * Opportunities" lists verified listings (jobs and internships, freelance work, franchises).
+ * @feature S5 S18 U4 U7 CH10
+ */
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { MODES, SERVICE_TYPE_LABELS, SERVICE_TYPES, TRACKS, stateLabel } from '@bridge/shared';
+import { LISTING_TYPES, MODES, OFFERING_TYPES, SERVICE_TYPE_LABELS, TRACKS, stateLabel } from '@bridge/shared';
 import { api, useIndustries, useMe, useSkillNames, useTaxonomy } from '../api';
 import { Empty, ErrorNote, Loading, PageHeader, ServiceCard } from '../components/ui';
 import { CatalogueChapterFilter } from '../modules/chapters/ServiceChapters';
 
-export function ServicesPage() {
+const FAMILY = {
+  offering: {
+    title: 'Services',
+    path: '/services',
+    types: OFFERING_TYPES,
+    byline: 'Counselling, training, workshops, programmes and mentoring, given by opportunity providers and curated by facilitators.',
+    empty: 'No services match these filters yet. Facilitators use these gaps to recruit new opportunity providers.',
+  },
+  listing: {
+    title: 'Careers and Opportunities',
+    path: '/opportunities',
+    types: LISTING_TYPES,
+    byline: 'Jobs and internships, freelance work and franchises. A facilitator checks every listing before it is published.',
+    empty: 'No open opportunities match these filters yet. New listings appear here once a facilitator has checked them.',
+  },
+} as const;
+
+export function OpportunitiesPage() {
+  return <ServicesPage family="listing" />;
+}
+
+export function ServicesPage({ family = 'offering' }: { family?: keyof typeof FAMILY }) {
+  const page = FAMILY[family];
   const { data: me } = useMe();
   const industries = useIndustries();
   const [params, setParams] = useSearchParams();
@@ -29,16 +56,16 @@ export function ServicesPage() {
 
   const taxonomy = useTaxonomy(industry);
   const skillNames = useSkillNames(industry);
-  const filters = { industry, type, mode, skill, q, track, chapter };
+  const filters = { industry, type, mode, skill, q, track, chapter, family };
   const services = useQuery({ queryKey: ['services', filters], queryFn: () => api.services(filters) });
   const industryName = industries.data?.find((i) => i.id === industry)?.name ?? industry;
 
   return (
     <div>
       <PageHeader
-        crumbs={[{ label: 'Services', to: '/services' }, ...(trackInfo ? [{ label: trackInfo.label }] : []), ...(type ? [{ label: SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] ?? type }] : [])]}
-        title={trackInfo ? `${trackInfo.label} track` : type ? SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] : 'Services'}
-        byline={`${services.data?.services.length ?? '…'} published in ${industryName} · curated by facilitators, offered by opportunity providers`}
+        crumbs={[{ label: page.title, to: page.path }, ...(trackInfo ? [{ label: trackInfo.label }] : []), ...(type ? [{ label: SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] ?? type }] : [])]}
+        title={trackInfo ? `${page.title}: ${trackInfo.label}` : type ? SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] : page.title}
+        byline={`${page.byline} ${services.data?.services.length ?? '…'} open in ${industryName}.`}
       />
       <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Tracks">
         {[{ id: '', label: 'All tracks' }, ...TRACKS].map((t) => (
@@ -53,7 +80,7 @@ export function ServicesPage() {
         </select>
         <select className="input w-auto" value={type} onChange={(e) => set('type', e.target.value)} aria-label="Type">
           <option value="">All types</option>
-          {SERVICE_TYPES.map((t) => <option key={t} value={t}>{SERVICE_TYPE_LABELS[t]}</option>)}
+          {page.types.map((t) => <option key={t} value={t}>{SERVICE_TYPE_LABELS[t]}</option>)}
         </select>
         <select className="input w-auto" value={mode} onChange={(e) => set('mode', e.target.value)} aria-label="Mode">
           <option value="">Any mode</option>
@@ -74,7 +101,7 @@ export function ServicesPage() {
           {services.data.services.map((s, i) => <ServiceCard key={s.id} service={s} skillNames={skillNames} index={i} />)}
         </div>
       ) : (
-        <Empty>No services match these filters yet. Facilitators use these gaps to recruit new opportunity providers.</Empty>
+        <Empty>{page.empty}</Empty>
       )}
     </div>
   );

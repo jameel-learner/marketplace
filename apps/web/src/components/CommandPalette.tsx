@@ -42,14 +42,19 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const items = useMemo<Item[]>(() => {
     const roles = me?.roles ?? [];
     const pages: Item[] = [
-      { id: 'p-home', label: 'Overview', hint: 'Page', to: '/', icon: ICONS.home },
-      { id: 'p-services', label: 'All services', hint: 'Page', to: '/services', icon: ICONS.services },
+      { id: 'p-home', label: 'Home', hint: 'Page', to: '/', icon: ICONS.home },
+      { id: 'p-about', label: 'About Bridge', hint: 'Page', to: '/about', icon: ICONS.globe },
+      { id: 'p-services', label: 'Services', hint: 'Counselling, training, workshops, mentoring', to: '/services', icon: ICONS.services },
+      { id: 'p-opportunities', label: 'Careers and Opportunities', hint: 'Jobs and internships, freelance work, franchises', to: '/opportunities', icon: ICONS.briefcase },
+      { id: 'p-mentors', label: 'Find a mentor', hint: 'Mentors by domain', to: '/mentors', icon: ICONS.users },
+      { id: 'p-contact', label: 'Register or contact', hint: 'Page', to: '/contact', icon: ICONS.mail },
+      { id: 'p-privacy', label: 'Privacy', hint: 'Page', to: '/privacy', icon: ICONS.lock },
       ...(roles.includes('seeker') ? [{ id: 'p-recipient', label: 'Job seeker page', hint: 'Details, portfolio, needs, batches and projects', to: '/recipient', icon: ICONS.hand }] : []),
       ...(roles.includes('provider') ? [{ id: 'p-donor', label: 'Opportunity provider page', hint: 'Offerings and company listings', to: '/donor', icon: ICONS.gift }] : []),
       ...(roles.includes('admin') || roles.includes('super_admin')
         ? [{ id: 'p-facilitate', label: 'Facilitator console', hint: 'Match, then finalize batches and projects', to: '/facilitate', icon: ICONS.coordinate }]
         : []),
-      ...(!me ? [{ id: 'p-login', label: 'Sign in', hint: 'Page', to: '/login', icon: ICONS.lock }] : []),
+      ...(!me ? [{ id: 'p-login', label: 'Register or sign in', hint: 'Page', to: '/login', icon: ICONS.lock }] : []),
       ...TRACKS.map((t) => ({ id: `t-${t.id}`, label: `${t.label} track`, hint: t.blurb, to: `/services?track=${t.id}`, icon: ICONS.route })),
     ];
     const needle = q.trim().toLowerCase();
