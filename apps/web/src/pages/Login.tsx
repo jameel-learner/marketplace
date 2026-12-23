@@ -1,6 +1,6 @@
 /**
- * P1/S1 email OTP sign-in. Sample accounts send their code to the demo inbox (N1), or,
- * while demo login is on (T6, temporary), sign in with one click and no code.
+ * P1/S1 email OTP sign-in. While demo login is on (T6; local dev only since the launch) sample accounts are listed
+ * and sign in with one click. In production they are not listed (ADR-032); Help shows the examples instead.
  * @feature P1 S1 T6 U6
  */
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@bridge/shared';
 import { api, homeFor } from '../api';
 import { ErrorNote, PageHeader, Panel } from '../components/ui';
+import { useHelp } from '../modules/help/HelpDrawer';
 
 /** Grouped by scenario so each part of the marketplace can be tried in one click. */
 const DEMO_ACCOUNTS: { group: string; accounts: [string, string][] }[] = [
@@ -70,6 +71,7 @@ export function LoginPage() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
+  const help = useHelp();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const as = params.get('as') === 'donor' ? 'donor' : params.get('as') === 'recipient' ? 'recipient' : null;
@@ -183,10 +185,12 @@ export function LoginPage() {
           <strong>Demo mode:</strong> sample accounts sign in without a code so each dashboard can be explored. Real email addresses still get a sign-in code.
         </Panel>
       )}
+      {/* Sample accounts are listed only while demo login is on (local dev); in production they live inside Help (ADR-032). */}
+      {demo ? (
       <div className="card space-y-3 text-sm">
         <div>
           <p className="font-semibold">Sample accounts</p>
-          <p className="text-xs text-subtle">{demo ? "Click one to sign in straight away and see that person's dashboard." : 'Click one to send its sign-in code. Sample-account codes go to the Bridge demo inbox.'}</p>
+          <p className="text-xs text-subtle">Click one to sign in straight away and see that person's dashboard.</p>
         </div>
         {[...DEMO_ACCOUNTS].sort((a, b) => rank(b) - rank(a)).map((g) => (
           <div key={g.group}>
@@ -199,6 +203,11 @@ export function LoginPage() {
           </div>
         ))}
       </div>
+      ) : (
+        <p className="text-center text-sm text-muted">
+          Want to see how Bridge works first? <button type="button" className="text-brand-700 hover:underline" onClick={() => help?.openHelp()}>Open Help</button> for a guided tour with examples.
+        </p>
+      )}
     </div>
   );
 }

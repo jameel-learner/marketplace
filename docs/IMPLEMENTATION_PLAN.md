@@ -654,6 +654,9 @@ Technical:
 - **Verified:** `pnpm smoke` 8 suites, 364 checks (team 20 new; recognition made month-independent: its "5 + 10"
   check failed in December because the sample points are dated November); `samples.mjs` 17/17 against a Worker with
   `SAMPLE_DATA=help-only`; `pnpm verify` green (194 Help topics); hidden-mode pages checked in Chrome.
+- **Follow-up (owner):** the Sign in page still listed the sample accounts (clicking them did nothing in production).
+  It now lists them only while demo login is on (local dev) and otherwise offers "Open Help"; checked in Chrome on a
+  Worker with demo login off.
 - **Not verified:** the owner's own sign-in and the Team tab in production (needs the owner's email code).
 - **Open:** real chapters must be created (all sample chapters are hidden); admin report summary (A17) still counts
   sample rows; sample mail is refused at sign-in only.
