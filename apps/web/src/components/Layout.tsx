@@ -126,6 +126,7 @@ export function Layout() {
           {me && <NavLink to={homeFor(me)} className={topLink}>My page</NavLink>}
           {isAdmin && <NavLink to="/facilitate" className={topLink}>Facilitate</NavLink>}
         </nav>
+        {roles.includes('provider') && <NavLink to="/donor" className="btn-primary btn-sm ml-1 hidden xl:inline-flex">+ Offer an opportunity</NavLink>}
         <button onClick={() => setPalette(true)} className="ml-auto hidden h-8 w-48 items-center gap-2 xl:w-56 rounded-md border-2 border-line bg-raised px-2 text-sm text-subtle transition-colors hover:bg-hover sm:flex" aria-label="Search (Ctrl+K)">
           <Icon d={ICONS.search} />
           <span className="flex-1 text-left">Search Bridge…</span>

@@ -176,9 +176,9 @@ function FamilyPanel({ family, me, offers, loading }: { family: OfferFamily; me:
   return (
     <section className="card animate-in relative space-y-4 overflow-hidden pt-5" style={stagger(family === 'offering' ? 0 : 1)}>
       <span className="card-accent" style={{ background: f.accent }} aria-hidden="true" />
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${f.accent} 15%, transparent)`, color: f.accent }}><Icon d={f.icon} className="h-5 w-5" /></span>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${f.accent} 15%, transparent)`, color: f.accent }}><Icon d={f.icon} className="h-5 w-5" /></span>
           <div>
             <h2 className="text-lg font-semibold">{f.title} <span className="text-sm font-normal text-subtle">{offers.length}</span></h2>
             <p className="text-xs text-subtle">{f.blurb}</p>

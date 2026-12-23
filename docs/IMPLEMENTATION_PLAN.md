@@ -682,6 +682,10 @@ Technical:
   with three choices, Services (offerings) and Careers and Opportunities (listings), mentor directory, About, Register or
   contact (migration 0012, consent, emailed to the platform inbox), Privacy, Terms. `site.mjs` 12/12; pages checked in
   Chrome.
+- **Button fix (owner):** labels wrapped onto two lines inside fixed-height buttons (+ Add offering, + Add listing).
+  The shared `btn` style now keeps labels on one line and never shrinks (`whitespace-nowrap shrink-0`); the offering
+  card header wraps on small screens instead. "+ Offer an opportunity" (dropped from the header by the F3 menu change)
+  is back for opportunity providers on wide screens. Checked in Chrome.
 - **Open:** invite the three members of hidden chapters into real chapters once those exist; F4 consent at registration.
 
 ### 2026-12-23: Session 22 (Launch)
