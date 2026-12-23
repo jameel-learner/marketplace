@@ -277,10 +277,10 @@ ARCHITECTURE.md §14.
 | You want live | Branch | Notes |
 | --- | --- | --- |
 | v2 (donor / recipient / facilitator) | `version2_donor_recipient` (or tag `v2.0-donor-recipient`) | Never run migrations or reseeds from here once v3 has run |
-| v3 (chapters) | `version3_chapters` | Applies the v3 migrations; they are additive, so v2 keeps working on the same database |
+| v3 (live, **always**) | `main` | Production always runs `main` (ADR-033). Applies the v3 migrations; they are additive |
 
 ```bash
-git checkout version3_chapters        # or: version2_donor_recipient
+git checkout main                     # production always runs main (ADR-033)
 pnpm install
 pnpm verify
 # v3 only, and only when the branch added a migration file:

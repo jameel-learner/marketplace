@@ -448,13 +448,13 @@ runs show in the Worker's logs (`weekly digest {…}` lines).
 | --- | --- | --- |
 | tag `v2.0-donor-recipient` | `3932ff4` | Immutable marker of the v2 release (donor / recipient / facilitator, flowchart) |
 | branch `version2_donor_recipient` | starts at `3932ff4` | Fallback line; fixes only |
-| branch `version3_chapters` | v2 + chapters work | All v3 development |
-| branch `main` | v3 since 2026-12-23 (fast-forwarded to `version3_chapters` at `5f3d9ec`) | Kept level with `version3_chapters` after each release (fast-forward) |
+| branch `version3_chapters` | `7e0855d` (retired 2026-12-23) | Where v3 was built; no new work |
+| branch `main` | v3, live | **All work, and what production runs** (owner, 2026-12-23; ADR-033) |
 
 ```mermaid
 flowchart LR
   V2[version2_donor_recipient] -- pnpm deploy --> W[Worker 'bridge']
-  V3[version3_chapters] -- pnpm deploy --> W
+  V3[main] -- pnpm deploy --> W
   W --> D[(D1 bridge-db<br/>one schema, only moves forward)]
 ```
 

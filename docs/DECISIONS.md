@@ -488,3 +488,12 @@ repository is public). Nobody removes their own super admin role or the last rea
 reversible with no data loss. The sample super admin cannot sign in once the demo doors are closed, so the platform
 needs a real owner and a way to grow the team without SQL.
 
+### ADR-033 Production always runs main
+**Date.** 2026-12-23 (owner).
+**Decision.** `main` is the working branch and the only branch deployed to production; `/api/health` must report
+`"branch":"main"`. `version3_chapters` (where v3 was built, ADR-016) is retired, left level with `main` at `7e0855d`.
+`version2_donor_recipient` and tag `v2.0-donor-recipient` stay as history; v2 is no longer deployed over v3 now that
+real users and v3-only data exist.
+**Why.** After the launch the changes are not chapter-specific; one branch for work and production keeps what is live
+obvious and avoids deploying from the wrong line.
+

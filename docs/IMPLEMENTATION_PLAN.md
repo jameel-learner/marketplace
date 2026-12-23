@@ -6,8 +6,9 @@
 
 ## ▶ Resume here
 
-**Branches (ADR-016):** you should be on `version3_chapters`. v2 is frozen as branch `version2_donor_recipient` and tag
-`v2.0-donor-recipient` (`3932ff4`); `main` was fast-forwarded to `version3_chapters` on 2026-12-23 (`5f3d9ec`, after the launch) and now matches production; keep it level with `version3_chapters` after each release. Both branches deploy to the same Worker.
+**Branches (ADR-016, ADR-033):** you should be on `main`; production always runs `main` (owner, 2026-12-23). Work,
+push and `pnpm deploy` from `main`. `version3_chapters` is retired (level with `main` at `7e0855d`). v2 is frozen as
+branch `version2_donor_recipient` and tag `v2.0-donor-recipient` (`3932ff4`).
 **Current phase:** Version 3, Chapters. V3.0 to V3.6 are built (platform, chapters core, leads and proposals with
 service tagging, forum, help requests, referrals, recognition). The web side of v3 is complete; mobile is next. Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
@@ -664,6 +665,9 @@ Technical:
   badges now leave out sample rows, and so do company suggestions in referrals. Overview's 3 donors and 2 recipients are
   real Gmail sign-ups (4 accounts, one both), not samples. Swept every GET the web app calls; no page hard-codes sample
   content. `samples.mjs` 20/20, `pnpm smoke` 8 suites green.
+- **Branch (owner):** production always runs `main` (ADR-033). Switched the working copy to `main` and deployed from it:
+  bookmark `00000117-00000000-0000514a-88ce9635c2d8614250033f4b937a3116`, no migration, Worker version
+  `d256c545-a035-437c-828d-30a235e0fa33`; `/api/health` reports `main` at `7e0855d`. `version3_chapters` retired.
 - **Open:** real chapters must be created (all sample chapters are hidden).
 
 ### 2026-11-28: Session 21 (Help released)
