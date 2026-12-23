@@ -38,7 +38,7 @@ export function ServicesPage() {
       <PageHeader
         crumbs={[{ label: 'Services', to: '/services' }, ...(trackInfo ? [{ label: trackInfo.label }] : []), ...(type ? [{ label: SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] ?? type }] : [])]}
         title={trackInfo ? `${trackInfo.label} track` : type ? SERVICE_TYPE_LABELS[type as keyof typeof SERVICE_TYPE_LABELS] : 'Services'}
-        byline={`${services.data?.services.length ?? '…'} published in ${industryName} · curated by facilitators, given by donors who adapted`}
+        byline={`${services.data?.services.length ?? '…'} published in ${industryName} · curated by facilitators, offered by opportunity providers`}
       />
       <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Tracks">
         {[{ id: '', label: 'All tracks' }, ...TRACKS].map((t) => (
@@ -74,7 +74,7 @@ export function ServicesPage() {
           {services.data.services.map((s, i) => <ServiceCard key={s.id} service={s} skillNames={skillNames} index={i} />)}
         </div>
       ) : (
-        <Empty>No services match these filters yet. Facilitators use these gaps to recruit new donors.</Empty>
+        <Empty>No services match these filters yet. Facilitators use these gaps to recruit new opportunity providers.</Empty>
       )}
     </div>
   );

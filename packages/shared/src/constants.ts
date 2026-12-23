@@ -7,12 +7,12 @@
 export const ROLES = ['seeker', 'provider', 'admin', 'super_admin'] as const;
 export type Role = (typeof ROLES)[number];
 /**
- * What each role is called in the UI, from the marketplace flowchart (ADR-015).
- * Role codes, flow actors and database values keep their original names.
+ * What each role is called in the UI (ADR-015; terms from the group's review, ADR-034: formerly Recipient and Donor).
+ * Role codes, routes, flow actors and database values keep their original names.
  */
 export const ROLE_LABELS: Record<Role, string> = {
-  seeker: 'Recipient',
-  provider: 'Donor',
+  seeker: 'Job seeker',
+  provider: 'Opportunity provider',
   admin: 'Facilitator',
   super_admin: 'Super admin',
 };

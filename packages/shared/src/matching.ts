@@ -111,7 +111,7 @@ export function scoreMatch(
 
   const providerQuality = s.providerRating === null ? 0.6 : Math.min(1, s.providerRating / 5);
   if (s.providerRating !== null && s.providerRating >= 4.7) {
-    reasons.push(`Highly rated donor (${s.providerRating.toFixed(1)})`);
+    reasons.push(`Highly rated provider (${s.providerRating.toFixed(1)})`);
   }
 
   const total =

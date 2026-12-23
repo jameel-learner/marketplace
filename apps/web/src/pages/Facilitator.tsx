@@ -45,7 +45,7 @@ import { RoleChip } from './Recipient';
 import { TeamTab } from './Team';
 import { PeopleTab } from './People';
 
-const TABS = ['Overview', 'People', 'Donor offers', 'Services', 'Match recipients', 'Enrollments', 'Batches & projects', 'Outcomes', 'Team'] as const;
+const TABS = ['Overview', 'People', 'Provider offers', 'Services', 'Match job seekers', 'Enrollments', 'Batches & projects', 'Outcomes', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 
 export function FacilitatorPage() {
@@ -60,7 +60,7 @@ export function FacilitatorPage() {
       <PageHeader
         crumbs={[{ label: 'Facilitate' }]}
         title={<span className="flex items-center gap-3"><RoleChip tone="facilitator" />Facilitator console</span>}
-        byline={`${me.name ?? me.email} · match donors and recipients, then finalize them into training batches and projects`}
+        byline={`${me.name ?? me.email} · match opportunity providers and job seekers, then finalize them into training batches and projects`}
       />
       <div className="flex flex-wrap gap-1 border-b-2 border-line" role="tablist">
         {TABS.filter((t) => t !== 'Team' || me.roles.includes('super_admin')).map((t) => (
@@ -70,16 +70,16 @@ export function FacilitatorPage() {
         ))}
       </div>
       {tab === 'Overview' && <Overview go={setTab} />}
-      {tab === 'Donor offers' && <OfferInbox industryId={me.profile.industryId ?? 'it'} />}
+      {tab === 'Provider offers' && <OfferInbox industryId={me.profile.industryId ?? 'it'} />}
       {tab === 'Services' && <ServicesTab />}
       {tab === 'People' && (
         <PeopleTab
-          openOffers={() => setTab('Donor offers')}
-          openRecipient={(id) => (setRecipient(id), setTab('Match recipients'))}
+          openOffers={() => setTab('Provider offers')}
+          openRecipient={(id) => (setRecipient(id), setTab('Match job seekers'))}
           openEnrollments={() => setTab('Enrollments')}
         />
       )}
-      {tab === 'Match recipients' && <MatchTab initial={recipient} />}
+      {tab === 'Match job seekers' && <MatchTab initial={recipient} />}
       {tab === 'Enrollments' && <EnrollmentsTab />}
       {tab === 'Batches & projects' && <DeliveriesTab />}
       {tab === 'Outcomes' && <OutcomesTab />}
@@ -111,10 +111,10 @@ function Overview({ go }: { go: (t: Tab) => void }) {
   if (r.isLoading) return <Loading variant="cards" count={6} />;
   const d = r.data;
   const tiles: { label: string; value: number | undefined; icon: string; hue: string; caption: string }[] = [
-    { label: 'Donors', value: d?.providers, icon: ICONS.gift, hue: 'var(--t-3)', caption: 'Giving offerings and listings' },
-    { label: 'Recipients', value: d?.seekers, icon: ICONS.hand, hue: 'var(--t-8)', caption: 'Asking for something' },
+    { label: 'Opportunity providers', value: d?.providers, icon: ICONS.gift, hue: 'var(--t-3)', caption: 'Giving offerings and listings' },
+    { label: 'Job seekers', value: d?.seekers, icon: ICONS.hand, hue: 'var(--t-8)', caption: 'Asking for something' },
     { label: 'Published services', value: d?.publishedServices, icon: ICONS.layers, hue: 'var(--t-1)', caption: 'Live in the catalogue' },
-    { label: 'Offers awaiting review', value: d?.offersAwaitingReview, icon: ICONS.inbox, hue: 'var(--t-2)', caption: 'Your donor queue' },
+    { label: 'Offers awaiting review', value: d?.offersAwaitingReview, icon: ICONS.inbox, hue: 'var(--t-2)', caption: 'Your provider queue' },
     { label: 'Ready to finalize', value: d?.awaitingFinalize, icon: ICONS.calendar, hue: 'var(--t-7)', caption: 'Accepted, not yet in a batch or project' },
     { label: 'Verified outcomes', value: d?.verifiedOutcomes, icon: ICONS.check, hue: 'var(--t-6)', caption: 'Hires, gigs, certificates' },
   ];
@@ -142,8 +142,8 @@ function Overview({ go }: { go: (t: Tab) => void }) {
 /** The marketplace flowchart as the console's map: each step opens its tab. */
 function FlowStrip({ go }: { go: (t: Tab) => void }) {
   const steps: { label: string; sub: string; tab: Tab; icon: string; hue: string }[] = [
-    { label: 'Donor offers', sub: 'Offerings and company listings', tab: 'Donor offers', icon: ICONS.gift, hue: 'var(--lz-success-fg)' },
-    { label: 'Match recipients', sub: 'Short- and long-term needs', tab: 'Match recipients', icon: ICONS.hand, hue: 'var(--lz-removed-fg)' },
+    { label: 'Provider offers', sub: 'Offerings and company listings', tab: 'Provider offers', icon: ICONS.gift, hue: 'var(--lz-success-fg)' },
+    { label: 'Match job seekers', sub: 'Short- and long-term needs', tab: 'Match job seekers', icon: ICONS.hand, hue: 'var(--lz-removed-fg)' },
     { label: 'Enrollments', sub: 'Accept, waitlist, start', tab: 'Enrollments', icon: ICONS.route, hue: 'var(--c-brand-700)' },
     { label: 'Finalize', sub: 'Training batches and projects', tab: 'Batches & projects', icon: ICONS.calendar, hue: 'var(--c-sun-700)' },
   ];
@@ -166,7 +166,7 @@ function FlowStrip({ go }: { go: (t: Tab) => void }) {
 }
 
 const FLOW_TITLE = {
-  offer: 'Donor offers (FL1)',
+  offer: 'Provider offers (FL1)',
   service: 'Services (FL2)',
   enrollment: 'Enrollments (FL3)',
   delivery: 'Batches & projects (FL5)',
@@ -314,7 +314,7 @@ function ServiceBuilder({ offer, onDone }: { offer: Offer; onDone: () => void })
         <button type="button" className="btn-secondary" onClick={onDone}>Cancel</button>
       </div>
       <ErrorNote error={save.error} />
-      <p className="text-xs text-muted">Next: send it for the donor's approval, then publish (Services tab).</p>
+      <p className="text-xs text-muted">Next: send it for the provider's approval, then publish (Services tab).</p>
     </form>
   );
 }
@@ -354,7 +354,7 @@ function MatchTab({ initial = null }: { initial?: string | null }) {
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       <div className="card divide-y divide-line self-start p-0 lg:col-span-2">
-        <p className="overline px-4 py-2">Recipients, most urgent first</p>
+        <p className="overline px-4 py-2">Job seekers, most urgent first</p>
         {q.isLoading ? <Loading /> : q.data?.seekers.map((s) => (
           <button key={s.userId} onClick={() => setSelected(s.userId)} className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-hover ${selected === s.userId ? 'bg-brand-50' : ''}`}>
             <span className="min-w-0 flex-1">
@@ -365,7 +365,7 @@ function MatchTab({ initial = null }: { initial?: string | null }) {
           </button>
         ))}
       </div>
-      <div className="lg:col-span-3">{selected ? <RecipientMatches seekerId={selected} /> : <Empty>Pick a recipient to see their needs and ranked matches.</Empty>}</div>
+      <div className="lg:col-span-3">{selected ? <RecipientMatches seekerId={selected} /> : <Empty>Pick a job seeker to see their needs and ranked matches.</Empty>}</div>
     </div>
   );
 }
@@ -380,7 +380,7 @@ function RecipientMatches({ seekerId }: { seekerId: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
   });
   if (q.isLoading) return <Loading />;
-  if (!q.data?.need) return <Empty>This recipient has not added a need yet.</Empty>;
+  if (!q.data?.need) return <Empty>This job seeker has not added a need yet.</Empty>;
   const needs = q.data.needs;
   return (
     <div className="space-y-4">
@@ -519,7 +519,7 @@ function FinalizeQueue({ enrollments, loading, deliveries }: { enrollments: Enro
     <section className="card space-y-4 border-sun-400 bg-gradient-to-br from-sun-100/60 to-card">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon d={ICONS.flag} className="h-5 w-5 text-sun-700" /> Ready to finalize <span className="text-sm font-normal text-subtle">{enrollments.length}</span></h2>
-        <p className="text-sm text-muted">Matched recipients who are accepted but not yet placed. Offerings run as training batches; company listings run as projects. Each gets a timeline.</p>
+        <p className="text-sm text-muted">Matched job seekers who are accepted but not yet placed. Offerings run as training batches; company listings run as projects. Each gets a timeline.</p>
       </div>
       {loading ? <Loading /> : groups.length === 0 ? <p className="text-sm text-subtle">Everyone accepted is already in a batch or project.</p> : (
         <div className="space-y-3">
@@ -574,7 +574,7 @@ function FinalizeForm({ serviceId, serviceTitle, kind, candidates, existing, onD
   return (
     <form className="mt-3 space-y-3 border-t border-line pt-3" onSubmit={(e) => (e.preventDefault(), save.mutate())}>
       <div>
-        <span className="label">Recipients to place</span>
+        <span className="label">Job seekers to place</span>
         <div className="flex flex-wrap gap-2">
           {candidates.map((e) => (
             <label key={e.id} className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-sm">

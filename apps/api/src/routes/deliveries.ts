@@ -40,7 +40,7 @@ deliveries.post('/:id/milestones/:mid/toggle', async (c) => {
   if (!d) throw new HttpError(404, 'not_found', 'Batch or project not found');
   const isAdmin = hasRole(user, 'admin', d.industry_id);
   if (!isAdmin && !(await isServiceProvider(c.env, d.service_id, user.id))) {
-    throw new HttpError(403, 'forbidden', 'Only its facilitators and donors can update this timeline');
+    throw new HttpError(403, 'forbidden', 'Only its facilitators and opportunity providers can update this timeline');
   }
   if (d.status === 'completed' || d.status === 'cancelled') {
     throw new HttpError(409, 'closed', `This ${d.status} timeline can no longer change`);

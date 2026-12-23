@@ -79,8 +79,8 @@ export function Layout() {
         {chaptersOn && <NavLink to="/chapters" className={sideLink}><Icon d={ICONS.circles} />Chapters</NavLink>}
         {referralsOn && me && <NavLink to="/referrals" className={sideLink}><Icon d={ICONS.route} />Referrals</NavLink>}
         {recognitionOn && me && <NavLink to="/recognition" className={sideLink}><Icon d={ICONS.spark} />Recognition</NavLink>}
-        {roles.includes('seeker') && <NavLink to="/recipient" className={sideLink}><Icon d={ICONS.hand} />Recipient page</NavLink>}
-        {roles.includes('provider') && <NavLink to="/donor" className={sideLink}><Icon d={ICONS.gift} />Donor page</NavLink>}
+        {roles.includes('seeker') && <NavLink to="/recipient" className={sideLink}><Icon d={ICONS.hand} />Job seeker page</NavLink>}
+        {roles.includes('provider') && <NavLink to="/donor" className={sideLink}><Icon d={ICONS.gift} />Opportunity provider page</NavLink>}
         {isAdmin && <NavLink to="/facilitate" className={sideLink}><Icon d={ICONS.coordinate} />Facilitate</NavLink>}
       </div>
       <div>
@@ -129,11 +129,11 @@ export function Layout() {
           {chaptersOn && <NavLink to="/chapters" className={topLink}>Chapters</NavLink>}
           {referralsOn && me && <NavLink to="/referrals" className={topLink}>Referrals</NavLink>}
           {recognitionOn && me && <NavLink to="/recognition" className={topLink}>Recognition</NavLink>}
-          {roles.includes('seeker') && <NavLink to="/recipient" className={topLink}>Recipient page</NavLink>}
-          {roles.includes('provider') && <NavLink to="/donor" className={topLink}>Donor page</NavLink>}
+          {roles.includes('seeker') && <NavLink to="/recipient" className={topLink}>Job seeker</NavLink>}
+          {roles.includes('provider') && <NavLink to="/donor" className={topLink}>Opportunity provider</NavLink>}
           {isAdmin && <NavLink to="/facilitate" className={topLink}>Facilitate</NavLink>}
         </nav>
-        {roles.includes('provider') && <NavLink to="/donor" className="btn-primary btn-sm ml-1 hidden lg:inline-flex">+ Give something</NavLink>}
+        {roles.includes('provider') && <NavLink to="/donor" className="btn-primary btn-sm ml-1 hidden lg:inline-flex">+ Offer an opportunity</NavLink>}
         <button onClick={() => setPalette(true)} className="ml-auto hidden h-8 w-64 items-center gap-2 rounded-md border-2 border-line bg-raised px-2 text-sm text-subtle transition-colors hover:bg-hover sm:flex" aria-label="Search (Ctrl+K)">
           <Icon d={ICONS.search} />
           <span className="flex-1 text-left">Search Bridge…</span>

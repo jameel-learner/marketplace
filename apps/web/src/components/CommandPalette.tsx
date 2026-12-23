@@ -44,8 +44,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     const pages: Item[] = [
       { id: 'p-home', label: 'Overview', hint: 'Page', to: '/', icon: ICONS.home },
       { id: 'p-services', label: 'All services', hint: 'Page', to: '/services', icon: ICONS.services },
-      ...(roles.includes('seeker') ? [{ id: 'p-recipient', label: 'Recipient page', hint: 'Details, portfolio, needs, batches and projects', to: '/recipient', icon: ICONS.hand }] : []),
-      ...(roles.includes('provider') ? [{ id: 'p-donor', label: 'Donor page', hint: 'Offerings and company listings', to: '/donor', icon: ICONS.gift }] : []),
+      ...(roles.includes('seeker') ? [{ id: 'p-recipient', label: 'Job seeker page', hint: 'Details, portfolio, needs, batches and projects', to: '/recipient', icon: ICONS.hand }] : []),
+      ...(roles.includes('provider') ? [{ id: 'p-donor', label: 'Opportunity provider page', hint: 'Offerings and company listings', to: '/donor', icon: ICONS.gift }] : []),
       ...(roles.includes('admin') || roles.includes('super_admin')
         ? [{ id: 'p-facilitate', label: 'Facilitator console', hint: 'Match, then finalize batches and projects', to: '/facilitate', icon: ICONS.coordinate }]
         : []),

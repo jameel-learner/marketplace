@@ -1,7 +1,7 @@
 /**
  * Recipient page (mobile): short- and long-term needs (S17), matches (S6), my batches and
  * projects with timeline progress (A19), my services (FL3) and outcomes. The route stays
- * "journey" so existing deep links keep working; the tab is labelled "Recipient".
+ * "journey" so existing deep links keep working; the tab is labelled "Job seeker".
  * @feature S6 S8 S17 A19
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,7 +51,7 @@ export default function RecipientScreen() {
         <Button title="Sign in" onPress={() => router.push('/login')} />
       </Card>
     );
-  else if (!isRecipient) body = <ThemedText themeColor="textSecondary">This page is for recipients. Donors and facilitators use the web app.</ThemedText>;
+  else if (!isRecipient) body = <ThemedText themeColor="textSecondary">This page is for job seekers and learners. Opportunity providers and facilitators use the web app.</ThemedText>;
   else {
     const needs = journey.data?.needs ?? { short: journey.data?.need ?? null, long: null };
     const mine = (deliveries.data?.deliveries ?? []).filter((d) => d.members === null);
@@ -69,7 +69,7 @@ export default function RecipientScreen() {
                   <ThemedText type="small" themeColor="textSecondary">Urgency {need.urgency} · {need.availability.map(stateLabel).join(', ')}</ThemedText>
                 </>
               ) : (
-                <ThemedText type="small" themeColor="textSecondary">Not added yet. Add it on the web Recipient page (mobile intake is task 1.6).</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">Not added yet. Add it on the web Job seeker page (mobile intake is task 1.6).</ThemedText>
               )}
             </Card>
           );
@@ -128,8 +128,8 @@ export default function RecipientScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['top']}>
       <ScrollView contentContainerStyle={styles.page}>
-        <ThemedText type="overline">Bridge / Recipient page</ThemedText>
-        <ThemedText type="title">{me.data?.name ?? 'Recipient page'}</ThemedText>
+        <ThemedText type="overline">Bridge / Job seeker page</ThemedText>
+        <ThemedText type="title">{me.data?.name ?? 'Job seeker page'}</ThemedText>
         {body}
       </ScrollView>
     </SafeAreaView>

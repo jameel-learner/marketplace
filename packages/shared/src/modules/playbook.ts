@@ -47,7 +47,7 @@ export const DEFAULT_PLAYBOOK: readonly PlaybookStep[] = [
   {
     id: 'default-5',
     title: 'Pay it forward',
-    body: 'Once you are placed, help the next person: answer questions here, refer people at your company, or offer a session as a donor.',
+    body: 'Once you are placed, help the next person: answer questions here, refer people at your company, or offer a session as an opportunity provider.',
     serviceId: null,
   },
 ];

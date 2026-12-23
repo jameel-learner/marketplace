@@ -497,3 +497,14 @@ real users and v3-only data exist.
 **Why.** After the launch the changes are not chapter-specific; one branch for work and production keeps what is live
 obvious and avoids deploying from the wrong line.
 
+### ADR-034 New role names: Opportunity provider and Job seeker
+**Date.** 2026-12-23 (owner, from the group's website review; plan V3.F F2).
+**Decision.** In everything people read (web, mobile, Help, API messages, FEATURES): "Donor" becomes **Opportunity
+provider** and "Recipient" becomes **Job seeker** ("job seeker or learner" where there is room). The landing and
+onboarding choices read **"I can help"** and **"I need help"**. Facilitator tabs: "Provider offers", "Match job
+seekers". This amends ADR-015 (flowchart names). Role codes (`provider`, `seeker`), routes (`/donor`, `/recipient`),
+flow actors, database values and query parameters (`?as=donor`) stay, so links, data and v2 compatibility are
+unchanged. Past changelog entries and ADRs keep the old words (history). Listing guidance-givers as **Mentors** belongs
+to the mentor directory (F3) and is not done yet.
+**Why.** The group found "donor" and "recipient" unclear and uncomfortable; the new names say what people do.
+

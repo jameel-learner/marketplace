@@ -42,7 +42,7 @@ export function DonorPage() {
 
   if (isLoading) return <Loading />;
   if (!me) return <p>Please <Link className="text-brand-700" to="/login?as=donor">sign in</Link>.</p>;
-  if (!isDonor) return <Empty>This page is for donors. Your account is set up as a {me.roles.map((r) => ROLE_LABELS[r]).join(' and ')}.</Empty>;
+  if (!isDonor) return <Empty>This page is for opportunity providers. Your account is set up as a {me.roles.map((r) => ROLE_LABELS[r]).join(' and ')}.</Empty>;
 
   const all = offers.data?.offers ?? [];
   const running = (deliveries.data?.deliveries ?? []).filter((d) => d.members !== null);
@@ -51,9 +51,9 @@ export function DonorPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        crumbs={[{ label: 'Donor page' }]}
+        crumbs={[{ label: 'Opportunity provider page' }]}
         title={<span className="flex items-center gap-3"><RoleChip tone="donor" />{me.name ?? me.email}</span>}
-        byline="Give something. Describe your offerings and company listings; a facilitator shapes each into a service, matches recipients and runs it as a batch or project with you."
+        byline="I can help. Describe your offerings and opportunities (jobs, internships, training, space); a facilitator shapes each into a service, matches job seekers and runs it as a batch or project with you."
       />
 
       <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
@@ -76,7 +76,7 @@ export function DonorPage() {
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 border-b border-line pb-2 text-xl font-semibold"><Icon d={ICONS.calendar} className="h-5 w-5 text-brand-700" /> Batches & projects I run</h2>
         {deliveries.isLoading ? <Loading /> : running.length === 0 ? (
-          <Empty>When facilitators finalize matched recipients into a batch or project for your service, it appears here with its timeline.</Empty>
+          <Empty>When facilitators finalize matched job seekers into a batch or project for your service, it appears here with its timeline.</Empty>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">{running.map((d, i) => <DeliveryCard key={d.id} delivery={d} actor="provider" index={i} />)}</div>
         )}
@@ -284,7 +284,7 @@ function OfferForm({ family, me, onDone }: { family: OfferFamily; me: Me; onDone
         </div>
         <div>
           <label className="label">Amount or terms</label>
-          <input className="input" value={form.costNote ?? ''} onChange={(e) => set('costNote', e.target.value || null)} placeholder={form.costModel === 'investment' ? 'e.g. INR 12 lakh setup' : form.costModel === 'free' ? 'e.g. Free for Bridge recipients' : 'e.g. INR 45,000'} />
+          <input className="input" value={form.costNote ?? ''} onChange={(e) => set('costNote', e.target.value || null)} placeholder={form.costModel === 'investment' ? 'e.g. INR 12 lakh setup' : form.costModel === 'free' ? 'e.g. Free for Bridge job seekers' : 'e.g. INR 45,000'} />
         </div>
       </div>
       <div>

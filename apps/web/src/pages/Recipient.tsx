@@ -52,16 +52,16 @@ export function RecipientPage() {
   if (isLoading || journey.isLoading) return <Loading />;
   if (!me) return <p>Please <Link className="text-brand-700" to="/login?as=recipient">sign in</Link>.</p>;
   if (!me.roles.includes('seeker')) {
-    return <Empty>This page is for recipients. Your account is set up as a {me.roles.map((r) => ROLE_LABELS[r]).join(' and ')}.</Empty>;
+    return <Empty>This page is for job seekers and learners. Your account is set up as a {me.roles.map((r) => ROLE_LABELS[r]).join(' and ')}.</Empty>;
   }
   const needs = journey.data?.needs ?? { short: null, long: null };
 
   return (
     <div className="space-y-8">
       <PageHeader
-        crumbs={[{ label: 'Recipient page' }]}
+        crumbs={[{ label: 'Job seeker page' }]}
         title={<span className="flex items-center gap-3"><RoleChip tone="recipient" />{me.name ?? me.email}</span>}
-        byline="Need something? Keep your details, portfolio and needs current. Facilitators match you with donors and place you in a batch or project."
+        byline="I need help. Keep your details, portfolio and needs current. Facilitators match you with opportunity providers and place you in a batch or project."
       />
       <nav className="-mt-4 flex flex-wrap gap-1.5" aria-label="On this page">
         {SECTIONS.map(([id, label]) => (
@@ -91,8 +91,8 @@ export function RecipientPage() {
 
 export function RoleChip({ tone }: { tone: 'donor' | 'recipient' | 'facilitator' }) {
   const cfg = {
-    donor: { label: 'Donor', icon: ICONS.gift, cls: 'lz-success' },
-    recipient: { label: 'Recipient', icon: ICONS.hand, cls: 'lz-removed' },
+    donor: { label: 'Opportunity provider', icon: ICONS.gift, cls: 'lz-success' },
+    recipient: { label: 'Job seeker', icon: ICONS.hand, cls: 'lz-removed' },
     facilitator: { label: 'Facilitator', icon: ICONS.coordinate, cls: 'lz-inprogress' },
   }[tone];
   return (
@@ -211,7 +211,7 @@ function Portfolio() {
         </form>
       )}
       {items.isLoading ? <Loading /> : list.length === 0 ? (
-        <Empty>Add projects, certificates and work samples. Donors see them when they review a shortlist.</Empty>
+        <Empty>Add projects, certificates and work samples. Opportunity providers see them when they review a shortlist.</Empty>
       ) : (
         <ul className="grid gap-2 sm:grid-cols-2">
           {list.map((it, i) => (
@@ -392,7 +392,7 @@ function Matches({ enabled }: { enabled: boolean }) {
     <section id="matches" className="scroll-mt-20 space-y-3">
       <h2 className="flex items-center gap-2 border-b border-line pb-2 text-xl font-semibold"><Icon d={ICONS.spark} className="h-5 w-5 text-sun-700" /> Matched for your needs</h2>
       {!enabled ? (
-        <Empty>Add a need above and Bridge ranks donors' offerings and listings for you.</Empty>
+        <Empty>Add a need above and Bridge ranks providers' offerings and listings for you.</Empty>
       ) : recs.isLoading ? (
         <Loading variant="cards" count={4} />
       ) : recs.data?.matches.length ? (

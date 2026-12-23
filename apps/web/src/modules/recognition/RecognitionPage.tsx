@@ -173,7 +173,7 @@ function PayItForward({ data }: { data: NonNullable<import('@bridge/shared').MyR
         <div className="flex flex-wrap gap-2">
           {data.chapters[0] && <Link className="btn-primary btn-sm" to={`/chapters/${data.chapters[0].slug}`}>Help in {data.chapters[0].name}</Link>}
           {referralsOn && !data.hasWorkplace && <Link className="btn-subtle btn-sm" to="/referrals">Add where you work, to refer others</Link>}
-          {!data.isDonor && <button className="btn-subtle btn-sm" disabled={donor.isPending} onClick={() => donor.mutate()}>Become a donor</button>}
+          {!data.isDonor && <button className="btn-subtle btn-sm" disabled={donor.isPending} onClick={() => donor.mutate()}>Become an opportunity provider</button>}
           <button className="btn-subtle btn-sm" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>Not now</button>
         </div>
         <ErrorNote error={dismiss.error ?? donor.error} />

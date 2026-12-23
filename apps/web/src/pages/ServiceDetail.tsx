@@ -46,8 +46,8 @@ export function ServiceDetailPage() {
       </article>
       <aside className="space-y-4 lg:pt-16">
         <div className="card space-y-3 text-sm">
-          <Row label="Donor" value={s.providerNames.join(', ')} />
-          {s.providerRating !== null && <Row label="Donor rating" value={`★ ${s.providerRating.toFixed(1)}`} />}
+          <Row label="Opportunity provider" value={s.providerNames.join(', ')} />
+          {s.providerRating !== null && <Row label="Provider rating" value={`★ ${s.providerRating.toFixed(1)}`} />}
           <Row label="Mode" value={stateLabel(s.mode)} />
           <Row label="Schedule" value={stateLabel(s.schedule)} />
           {s.duration && <Row label="Duration" value={s.duration} />}
@@ -63,7 +63,7 @@ export function ServiceDetailPage() {
           {!me ? (
             <Link to="/login" className="btn-primary w-full">Sign in to {isJobLike ? 'apply' : 'enroll'}</Link>
           ) : !me.roles.includes('seeker') ? (
-            <p className="text-sm text-muted">Only recipients can enroll. Sign in with a recipient account.</p>
+            <p className="text-sm text-muted">Only job seekers can enroll. Sign in with a job seeker account.</p>
           ) : canApply && s.status === 'published' ? (
             <button className="btn-primary w-full" disabled={enroll.isPending} onClick={() => enroll.mutate()}>
               {isJobLike ? 'Apply' : 'Enroll'}

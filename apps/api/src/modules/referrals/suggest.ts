@@ -111,7 +111,7 @@ export async function suggestReferrers(env: Env, row: Row): Promise<SuggestedRef
     }
     if (Number(f.donor) === 1) {
       score += WEIGHT.donor;
-      reasons.push('Donor on Bridge');
+      reasons.push('Opportunity provider on Bridge');
     }
     if (Number(f.active) === 1) {
       score += WEIGHT.active;

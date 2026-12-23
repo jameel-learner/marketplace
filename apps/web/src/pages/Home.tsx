@@ -81,8 +81,8 @@ export function HomePage() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <HeroStat label="Published services" value={s?.publishedServices} />
-            <HeroStat label="Donors giving back" value={s?.providers} />
-            <HeroStat label="Recipients being helped" value={s?.seekers} />
+            <HeroStat label="Opportunity providers" value={s?.providers} />
+            <HeroStat label="Job seekers and learners" value={s?.seekers} />
             <HeroStat label="Verified outcomes" value={s?.verifiedOutcomes} />
           </div>
         </div>

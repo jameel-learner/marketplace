@@ -23,11 +23,11 @@
 Bridge is a coordinated marketplace. It pairs professionals displaced or threatened by industry disruption with
 volunteers who have already adapted. The goal is that every seeker leaves with a job, a new skill or paid freelance work.
 
-- **Donors** (service providers, volunteers): give **offerings** (training modules, mentoring, workshops, with their
+- **Opportunity providers** (formerly donors; service providers, volunteers, mentors): give **offerings** (training modules, mentoring, workshops, with their
   cost) and **company listings** (job opportunities, paid gigs, franchises).
-- **Recipients** (service seekers): job seekers, upskillers, cross-domain switchers, freelancers and would-be business
+- **Job seekers and learners** (formerly recipients; service seekers): people looking for work, upskillers, cross-domain switchers, freelancers and would-be business
   owners. Each keeps personal details, a portfolio, and short-term and long-term needs.
-- **Facilitators** (admins, coordinators): shape donor offers into published services, match donors and recipients, and
+- **Facilitators** (admins, coordinators): shape provider offers into published services, match opportunity providers and job seekers, and
   **finalize** each match into a **training batch** or a **project to execute**, each with its own timeline.
 
 ### Marketplace flowchart (agreed 2026-11-25, ADR-015)
@@ -46,8 +46,8 @@ Landing page: "Who are you?"
 
 | In the UI | Role code (API, flows, database) | Web page |
 | --- | --- | --- |
-| Donor | `provider` | `/donor` |
-| Recipient | `seeker` | `/recipient` |
+| Opportunity provider | `provider` | `/donor` |
+| Job seeker | `seeker` | `/recipient` |
 | Facilitator | `admin` (scoped per industry) | `/facilitate` |
 
 Role codes keep their original names so flows, audit history and sessions stay valid (ADR-015). Old URLs
@@ -88,17 +88,17 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 
 | Role | Sub-types | Notes |
 | --- | --- | --- |
-| Donor (Service Provider) | Trainer / Mentor, Job Provider, Freelance Work Provider, Franchisor, Career Coach | Self-serve role ("I am a donor") |
-| Recipient (Service Seeker) | Job Seeker, Upskiller, Cross-domain Switcher, Freelancer, Would-be business owner | Self-serve role ("I am a recipient"); a user may be both |
+| Opportunity provider (Service Provider) | Trainer / Mentor, Job Provider, Freelance Work Provider, Franchisor, Career Coach | Self-serve role ("I can help"; formerly Donor) |
+| Job seeker (Service Seeker) | Job Seeker, Upskiller, Cross-domain Switcher, Freelancer, Would-be business owner | Self-serve role ("I need help"; job seeker or learner; formerly Recipient); a user may be both |
 | Facilitator (Admin) | Coordinator (scoped to one or more industries) | Granted by a Super Admin |
 | Super Admin | Platform owner | Configures industries, manages admins |
 | Chapter lead (v3) | Lead, co-lead with a focus (HR, freshers, interview prep…) | Proposes or is given a chapter; looks after its members (CH3, CH4). A membership role, not a platform role (ADR-018) |
 | Triage panel (v3) | About three experienced members per chapter | Finds the real problem in a help request before the lead takes it on (CH8) |
-| Chapter member (v3) | Any user: recipient, donor or both | Joins one or more chapters; posts, replies, refers (CH2) |
+| Chapter member (v3) | Any user: job seeker, opportunity provider or both | Joins one or more chapters; posts, replies, refers (CH2) |
 
 ## 3. Features
 
-### Donor / Service Provider (P)
+### Opportunity provider / Service Provider (P)
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
@@ -115,10 +115,10 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | P11 | Impact dashboard | People helped, hours, placements, rating, testimonials. | Phase 2 | Planned |
 | P12 | Recognition | Badges, public impact profile, shareable certificate of contribution. | Phase 2 | Planned |
 | P13 | Organisation accounts | One company, many recruiters or trainers. | Phase 3 | Planned |
-| P14 | Offerings with cost | Donor page "Offerings" box: training modules, mentoring, workshops, programmes, coaching and mock interviews, each with a cost model (free, fee, stipend) and the amount or terms. | MVP | Built |
-| P15 | Company listings | Donor page "Company listings" box: job opportunities, paid gigs and **franchises**, with the company (defaults to the donor's organisation) and pay or investment (salaried, paid gig, franchise investment). | MVP | Built |
+| P14 | Offerings with cost | Opportunity provider page "Offerings" box: training modules, mentoring, workshops, programmes, coaching and mock interviews, each with a cost model (free, fee, stipend) and the amount or terms. | MVP | Built |
+| P15 | Company listings | Opportunity provider page "Company listings" box: job opportunities, paid gigs and **franchises**, with the company (defaults to the opportunity provider's organisation) and pay or investment (salaried, paid gig, franchise investment). | MVP | Built |
 
-### Recipient / Service Seeker (S)
+### Job seeker / Service Seeker (S)
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
@@ -129,15 +129,15 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | S5 | Browse and search services | Filter by industry, type, skill, mode and text. Web and mobile. | MVP | Built |
 | S6 | Personalised recommendations | Ranked matches with reasons (M1/M3), plus Admin recommendations. | MVP | Built |
 | S7 | Enroll or apply | One action to enroll or apply; accepting an Admin recommendation moves it to "applied". | MVP | Built |
-| S8 | Recipient page | Personal details, portfolio (S16), needs (S17), matches, my batches and projects with timelines (A19), my services with status, outcomes. Web; mobile shows needs, matches, batches, services and outcomes. | MVP | Built |
+| S8 | Job seeker page | Personal details, portfolio (S16), needs (S17), matches, my batches and projects with timelines (A19), my services with status, outcomes. Web; mobile shows needs, matches, batches, services and outcomes. | MVP | Built |
 | S9 | Learning participation | Join sessions, materials, assignments, attendance. | MVP | Planned |
 | S10 | Portfolio and certificates | Auto-collected certificates, projects and gigs into a shareable profile. | Phase 2 | Planned |
 | S11 | Talk to a Coordinator | Request a 1:1; chat thread with the Admin. | MVP | Planned |
 | S12 | Peer circles | Cohort groups for accountability. | Phase 2 | Planned |
 | S13 | Outcome reporting | "I got hired / completed a gig / got certified" (FL4). | MVP | Built |
-| S14 | Become a provider | Placed seekers invited to give back (pay-it-forward). v3: delivered by RC3 (prompt after a verified outcome; one click adds the donor role). | Phase 2 | Partial |
+| S14 | Become a provider | Placed seekers invited to give back (pay-it-forward). v3: delivered by RC3 (prompt after a verified outcome; one click adds the opportunity provider role). | Phase 2 | Partial |
 | S15 | Privacy controls | Hide layoff status, anonymous browsing, data export and delete. | MVP | Planned |
-| S16 | Portfolio | Recipient page "Portfolio": projects, certificates, work samples, publications and links (up to 30). Donors will see it on shortlists (A10). Auto-collection stays in S10. | MVP | Built |
+| S16 | Portfolio | Job seeker page "Portfolio": projects, certificates, work samples, publications and links (up to 30). Opportunity providers will see it on shortlists (A10). Auto-collection stays in S10. | MVP | Built |
 | S17 | Short-term and long-term needs | One active need per horizon. Matching ranks against both; each match says which need it serves best. Triage uses the short-term need. | MVP | Built |
 
 ### Facilitator / Admin (A)
@@ -150,7 +150,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | A4 | Bundle into programs | Combine services into a learning track. | Phase 2 | Planned |
 | A5 | Demand-informed design | Show unmet needs while designing services. | Phase 2 | Planned |
 | A6 | Approval and publish | Send for provider approval, publish (FL2). Later: scheduled publish, featuring. | MVP | Partial |
-| A7 | Seeker triage queue | Seekers sorted by urgency, then active enrollments. A recipient is anyone acting as one: the role, active needs or an open application, whatever role they hold now (2026-12-23). | MVP | Built |
+| A7 | Seeker triage queue | Seekers sorted by urgency, then active enrollments. A job seeker is anyone acting as one: the role, active needs or an open application, whatever role they hold now (2026-12-23). | MVP | Built |
 | A8 | Seeker 360 view | Need, matches and history in one place. Later: notes, communication log. | MVP | Partial |
 | A9 | Matching board | Ranked services per seeker with reasons; one-click recommend with a note. | MVP | Built |
 | A10 | Shortlisting for providers | Send a curated shortlist to job and gig providers. | MVP | Planned |
@@ -161,10 +161,10 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | A15 | Communications | Templated email; later SMS and WhatsApp, bulk by segment. | MVP | Planned |
 | A16 | Moderation | Reports, suspensions, rating review. v3: chapter forum reports and suspensions are built as CH13 (ADR-026); account-wide suspension (`users.status`) and rating review are still planned. | MVP | Planned |
 | A17 | Reports | KPI tiles plus a live workflow-pipeline view (count per state for FL1–FL5, drawn from `flows.ts`). Later: funnel over time, time-to-outcome, unmet demand. | MVP | Partial |
-| A21 | People directory | Facilitator console → People: every real account a facilitator serves (super admins: everyone; facilitators: their industries plus people with no industry yet), newest first, with roles, industry, join date, whether they finished signing up, offerings by status, active needs, applications by status, chapters (sample chapters flagged as hidden), and a "waiting on you" count (offerings to review plus applications to decide). Filters (waiting, donors, recipients, not onboarded, in a hidden chapter), search, and links to the offer inbox, their needs and matches, applications, and email. Personal details are shown to facilitators only. | MVP | Built |
+| A21 | People directory | Facilitator console → People: every real account a facilitator serves (super admins: everyone; facilitators: their industries plus people with no industry yet), newest first, with roles, industry, join date, whether they finished signing up, offerings by status, active needs, applications by status, chapters (sample chapters flagged as hidden), and a "waiting on you" count (offerings to review plus applications to decide). Filters (waiting, opportunity providers, job seekers, not onboarded, in a hidden chapter), search, and links to the offer inbox, their needs and matches, applications, and email. Personal details are shown to facilitators only. | MVP | Built |
 | A20 | Platform team (Super Admin) | Facilitator console → Team (super admins only): add a person who has signed up as a **super admin** or a **facilitator** (all industries or one) by email, and remove them. Nobody removes their own super admin role or the last real super admin; sample accounts can never be appointed. Every change is written to `audit_log`; it works on the person's next page load. | MVP | Built |
 | A18 | Configuration (Super Admin) | Industries, domains, skills, role profiles, service types, weights. Seeded as data now; admin UI later. | MVP | Partial |
-| A19 | Finalize into training batches and projects | "Ready to finalize" queue of accepted recipients not yet placed, grouped by service. Offerings become **training batches**, company listings become **projects to execute**; each has start and end dates and a milestone timeline (FL5). Facilitators and the delivering donors tick milestones; recipients see their own batch without other members' names. | MVP | Built |
+| A19 | Finalize into training batches and projects | "Ready to finalize" queue of accepted job seekers not yet placed, grouped by service. Offerings become **training batches**, company listings become **projects to execute**; each has start and end dates and a milestone timeline (FL5). Facilitators and the delivering opportunity providers tick milestones; job seekers see their own batch without other members' names. | MVP | Built |
 
 ### Matching (M)
 
@@ -213,7 +213,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | U3 | Light / dark mode | Every colour is a light/dark token pair; toggle in the top bar; follows the OS until the user picks, then remembers it; no flash on load. Dark values are their own validated steps, not an inversion. | MVP | Built |
 | U4 | Showcase motion and interactive UI | Animated gradient hero with live count-up stats (public `/api/stats`); track tiles; cards that lift with a cursor-following spotlight; per-type identity hue and icon (validated categorical palette, always shown with its label); seat progress bars; animated fit-score rings; staggered entrances, page transitions and shimmer skeletons. All motion is off under "reduce motion". | MVP | Built |
 | U5 | Command palette | Ctrl/⌘+K: role-aware pages, tracks and live service search, fully keyboard-driven. | MVP | Built |
-| U6 | Flowchart-led navigation | Landing page asks "Who are you?" (donor or recipient) and carries the choice through sign-in and onboarding; "How Bridge works" draws the flowchart with live counts; Donor, Recipient and Facilitator pages replace Provide, My journey and Coordinate. | MVP | Built |
+| U6 | Flowchart-led navigation | Landing page asks "Who are you?" (opportunity provider or job seeker) and carries the choice through sign-in and onboarding; "How Bridge works" draws the flowchart with live counts; Opportunity provider, Job seeker and Facilitator pages replace Provide, My journey and Coordinate. | MVP | Built |
 
 ### Platform (PL), version 3
 
@@ -236,7 +236,7 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 | CH6 | Chapter forum | Reddit-style feed per chapter, for members and the chapter's facilitators (ADR-022). Post kinds: discussion, help request, referral request, story, promotion (labelled, one per person per chapter every 7 days). Replies; ordered by latest activity; cursor-paged (20 a page). Daily caps: 10 posts, 60 replies. A paused chapter is read-only. Supersedes CM2. Web; mobile in CH14. The author of a post can mark other people's replies helpful (once; RC1 points). | V3 | Built |
 | CH7 | Anonymous posting | A checkbox on each post and reply. Other members see "Anonymous member"; the author, the chapter's leads and panel, and facilitators see who it is (ADR-020). | V3 | Built |
 | CH8 | Help requests and triage | A help-request post enters FL8 as `open`. The chapter's triage panel (or a lead, or a facilitator) tags the problem (motivation, job-search approach, skill gap, outdated skills, other) and assigns a lead or co-lead, and may re-assign later. The author resolves it and can reopen; author, leads and facilitators close it (ADR-023). | V3 | Built |
-| CH9 | Suggest a service in a reply | A reply can attach a published service (training, mentoring, job, gig). The reader sees their own status on it and applies with one click (FL3 `applied`, recipients only). Paid offerings show their cost (P14). | V3 | Built |
+| CH9 | Suggest a service in a reply | A reply can attach a published service (training, mentoring, job, gig). The reader sees their own status on it and applies with one click (FL3 `applied`, job seekers only). Paid offerings show their cost (P14). | V3 | Built |
 | CH10 | Services in chapters | A service can be listed in several chapters: its industry's chapters and cross-industry ones. Facilitators of the service's industry choose them in the service builder and change them on the service page ("Listed in chapters"); chapter pages list their published services; the catalogue filters by chapter (`?chapter=`), and a chapter page links to its filtered catalogue. Chapter leads do not tag services: facilitators curate them. | V3 | Built |
 | CH11 | Lead dashboard and weekly digest | For the chapter team (leads, co-leads, panel) and facilitators: a help desk with help requests by status and problem type, requests assigned to me, the triage queue, unanswered posts and new members. Leads also see referral requests needing a connector (RF4) and suggested people to ask (RF6). A weekly email digest for leads and co-leads every Monday morning (Cron Trigger): new members, help requests waiting / assigned / resolved, posts unanswered after a day, open reports, referral requests needing a connector; no email in a quiet week; on by default, switched off on any chapter page they lead, with a preview and a test email (ADR-029). | V3 | Built |
 | CH12 | Job-search playbook | Step-by-step guidance per chapter, up to 12 steps, each optionally pointing to a published service. Every chapter shows the Bridge default (get a referral first, prepare for the role, practise interviews, apply and follow up, pay it forward) until its lead, co-leads or a facilitator rewrite it; anyone who can see the chapter can read it. Triage can point a help request at a step, and the help request links to it; the help composer points to the playbook (ADR-027). | V3 later | Built |
@@ -252,15 +252,15 @@ Source: the 2026-11-28 chapters discussion. IDs are stable from here on; scope m
 | RF3 | Route to people at that company | At creation the request reaches members whose workplace is that company and who accept requests (any chapter), plus the chapter's lead and co-leads (or, with no chapter, the leads of the requester's chapters). The requester sees how many it reached, not who. Each person can take it on ("I'll refer"), say they cannot help, or forward it with a one-time invite link they send themselves; chapter members can also offer from the forum post ("I can refer"). | V3 | Built |
 | RF4 | Lead finds a connector | When a request in their chapter reached nobody at the company, leads see it under "Needs a connector" and can create a one-time invite link (14 days). Whoever accepts it (signed in, principles accepted) is routed the request and joins the chapter. Bridge does not email non-members (ADR-024). | V3 | Built |
 | RF5 | Referral outcome | Referred → interviewing → hired or not selected. A hire creates an outcome report (FL4) credited to the referrer. | V3 | Built |
-| RF6 | Suggested referrers | For an open request with a chapter, its leads (and the chapter's facilitators) see up to 10 suggested members to ask, from the chapter and chapters sharing its domains, ranked by chapter, shared skills, past referrals, donor role and recent forum activity, each with plain reasons; never from workplaces, and never shown to the requester. "Ask" routes the request to that member (ADR-028). | V3 later | Built |
+| RF6 | Suggested referrers | For an open request with a chapter, its leads (and the chapter's facilitators) see up to 10 suggested members to ask, from the chapter and chapters sharing its domains, ranked by chapter, shared skills, past referrals, opportunity provider role and recent forum activity, each with plain reasons; never from workplaces, and never shown to the requester. "Ask" routes the request to that member (ADR-028). | V3 later | Built |
 
 ### Recognition (RC), version 3
 
 | ID | Feature | Description | Phase | Status |
 | --- | --- | --- | --- | --- |
-| RC1 | Points | Points, as rules in data (ADR-021, ADR-025): reply marked helpful 5, help request resolved 10 (to its assignee), referral made 10, hire through a referral 25, service delivered 5 (per completed enrolment, to each donor). Each earns once and is never taken back; nobody earns for their own post or request. Points from anonymous replies carry no chapter. Recognition only, no money value. A person sees only their own ledger. | V3 | Built |
+| RC1 | Points | Points, as rules in data (ADR-021, ADR-025): reply marked helpful 5, help request resolved 10 (to its assignee), referral made 10, hire through a referral 25, service delivered 5 (per completed enrolment, to each opportunity provider). Each earns once and is never taken back; nobody earns for their own post or request. Points from anonymous replies carry no chapter. Recognition only, no money value. A person sees only their own ledger. | V3 | Built |
 | RC2 | Leaderboards | Per calendar month: a chapter's top 10 helpers, shown to its members and facilitators; and a public ranking of active chapters by verified outcomes of their members, referrals made, help requests resolved and average hours from a help request to its triage. | V3 | Built |
-| RC3 | Pay it forward from chapters | When a member's outcome is verified, their recognition page asks them to help in their chapter, add their workplace to become a referrer, or become a donor; "Not now" hides it for that outcome. Delivers S14. | V3 | Built |
+| RC3 | Pay it forward from chapters | When a member's outcome is verified, their recognition page asks them to help in their chapter, add their workplace to become a referrer, or become an opportunity provider; "Not now" hides it for that outcome. Delivers S14. | V3 | Built |
 
 ---
 
@@ -273,7 +273,7 @@ its fictional sample data (ADR-030, ADR-031).
 | --- | --- | --- | --- | --- |
 | HL1 | Help drawer | A "Help" button on every page opens an expandable drawer on the right (full screen on phones): Ask and Browse, plain language, keyboard accessible, deep links (`?help=<topic>`). | V3 | Built |
 | HL2 | Help knowledge base, always current | Generated from the source of truth: every feature in this file (area → feature), every flow (states and moves as leaves), the modules, roles and screens (ARCHITECTURE §7). Rebuilt by `pnpm build` / `pnpm deploy`; `pnpm verify` fails when it is stale, so every new or changed feature appears in Help automatically. Browse it as a tree down to the leaf. | V3 | Built |
-| HL3 | Guided questions | Ready-made questions for every journey (recipient, donor, facilitator, chapter member, lead), every area and every flow ("What happens after I apply?"). Generated from the knowledge base and answered from it, with no AI cost. | V3 | Built |
+| HL3 | Guided questions | Ready-made questions for every journey (job seeker, opportunity provider, facilitator, chapter member, lead), every area and every flow ("What happens after I apply?"). Generated from the knowledge base and answered from it, with no AI cost. | V3 | Built |
 | HL4 | Sample-data showcase | Answers show live, read-only examples from the fictional sample data (a chapter, a help request, a referral, a playbook) with links, so the app can be understood without signing in. Only sample accounts' data is ever shown, never a real user's; anonymity rules still apply. Works with demo login switched off. **Sample data only inside Help (H7, ADR-031):** with `SAMPLE_DATA = "help-only"` (production since the launch) every live list, page, count, queue, the facilitator report and its pipeline badges, matching, referral routing and company suggestions leave out rows owned by sample accounts; Help still shows them, without links into the hidden pages. Nothing is deleted; `"visible"` shows them again. | V3 | Built |
 | HL5 | Ask in your own words | Natural-language questions: semantic search over the knowledge base and sample examples (OpenRouter embeddings), then a short, grounded answer by `openai/gpt-4o-mini` that cites the topics it used. Repeated questions come from a cache; daily limits per person and overall keep the cost to cents; without a key or over the budget it falls back to keyword search. | V3 | Built |
 | HL6 | Help usage | Count questions, cache hits and tokens per day (no question text kept beyond the cache) so the owner can see what Help costs. Built: daily counts in the database. Not yet: a screen for the owner. | V3 later | Partial |
@@ -345,7 +345,7 @@ Initial state: `reported` (S13).
 ### FL5 Delivery: a training batch or a project to execute
 
 Initial state: `planned`, created when a facilitator finalizes matches (A19). Offerings run as batches, company
-listings as projects. Donors delivering the service can start and complete it; only facilitators cancel.
+listings as projects. Opportunity providers delivering the service can start and complete it; only facilitators cancel.
 
 <!-- flow:delivery -->
 | From | To | Actors |
@@ -458,7 +458,7 @@ are Muslim names.
 | Services (published, pending approval) | 29 (27, 2) |
 | Enrollments (every FL3 state) | 32 |
 | Training batches / projects (every FL5 state except cancelled) | 13 (10 batches, 3 projects), 46 milestones |
-| Recipient needs (short term, long term) / portfolio items | 22, 7 / 11 |
+| Job seeker needs (short term, long term) / portfolio items | 22, 7 / 11 |
 | Outcomes (reported, verified, rejected) | 10 |
 
 **Scenarios covered**
@@ -485,15 +485,16 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 | `mehwish.akhtar@example.com` | QA-guardrails seeker |
 | `rukhsar.begum@example.com` | QA-guardrails provider (also a seeker) |
 | `yusuf.patel@example.com` | Embedded provider with a service awaiting approval |
-| `rizwan.khan@example.com` | Classic QA-to-SDET recipient, in a running batch, with a portfolio and both needs |
-| `junaid.malik@example.com` | Recipient launching a GenAI training-centre franchise (planned project) |
-| `hamza.siddiqui@example.com` | Donor with company listings: jobs, a paid gig and a franchise (Qalam AI Labs); co-lead of Java, proposer of Software Sales |
+| `rizwan.khan@example.com` | Classic QA-to-SDET job seeker, in a running batch, with a portfolio and both needs |
+| `junaid.malik@example.com` | Job seeker launching a GenAI training-centre franchise (planned project) |
+| `hamza.siddiqui@example.com` | Opportunity provider with company listings: jobs, a paid gig and a franchise (Qalam AI Labs); co-lead of Java, proposer of Software Sales |
 | `zainab.hashmi@example.com` | Lead of the AI chapter (sees members and roles) |
 
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-23 | Terminology (group review, ADR-034, V3.F F2): Donor → Opportunity provider, Recipient → Job seeker (or learner); landing and onboarding choices "I can help" / "I need help". Labels only: role codes, routes and data unchanged. |
 | 2026-12-23 | A21 Built (People directory); A7 triage includes anyone with needs or an open application. Group website feedback recorded as plan phase V3.F (not built). |
 | 2026-12-23 | **Launch.** H7 built: sample data only inside Help (`SAMPLE_DATA`, ADR-031, ADR-032); A20 Built (platform team: super admins appoint super admins and facilitators); T6 demo login off in production. |
 | 2026-11-28 | Help assistant built: HL1–HL5 Built, HL6 Partial (ADR-030, ADR-031, migration 0011). Owner decision: once real users arrive, sample data is shown only inside Help (task H7). |

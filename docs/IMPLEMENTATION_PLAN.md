@@ -155,7 +155,7 @@ From the group's website review, after the launch. The group said these will be 
 through the site, so they wait for the owner's go-ahead. Bridge branding stays (no organisation names in the app).
 
 - [x] F1 Remove courses and old data: done by H7 (sample data only inside Help; ADR-031, ADR-032).
-- [ ] F2 Terminology: "Donor" → **Opportunity Provider** (jobs, internships, training, space); "Recipient" / "Seeker" →
+- [x] F2 Terminology (done 2026-12-23, ADR-034; Mentors wait for F3): "Donor" → **Opportunity Provider** (jobs, internships, training, space); "Recipient" / "Seeker" →
   **Job Seeker** or **Learner**; people offering guidance listed as **Mentors**. UI labels live in `ROLE_LABELS`
   (ADR-015), so role codes, routes and data stay; Help, emails and FEATURES wording follow.
 - [ ] F3 Simple structure: Home with three choices ("I need help", "I can help", "Find a mentor"); About; Services
@@ -673,7 +673,11 @@ Technical:
 - **Feedback:** the group's website review recorded as phase V3.F (F1 done by H7; F2–F5 wait for the owner).
 - **Verified:** `pnpm smoke` (9 suites, 377 checks, people 13 new), `samples.mjs` 21/21 in hidden mode, People tab
   and "Needs and matches" checked in Chrome (no console errors).
-- **Open:** invite the three members of hidden chapters into real chapters once those exist.
+- **Terminology (F2, owner go-ahead):** Donor → Opportunity provider, Recipient → Job seeker (or learner); landing and
+  onboarding choices "I can help" / "I need help" (ADR-034). Labels only: `ROLE_LABELS`, web and mobile strings, five
+  API messages, the Help generator's actor names and journeys, FEATURES and ARCHITECTURE §7 outside backticks (changelog
+  and ADRs keep the old words). Routes, role codes and data unchanged.
+- **Open:** invite the three members of hidden chapters into real chapters once those exist; Mentors listing (F3).
 
 ### 2026-12-23: Session 22 (Launch)
 

@@ -19,8 +19,8 @@ export function choiceTarget(side: 'donor' | 'recipient', me: Me | null | undefi
 }
 
 const CHOICE = {
-  donor: { title: 'I am a donor', sub: 'Give something', body: 'Training modules, mentoring, jobs, gigs or a franchise', icon: ICONS.gift, ring: 'from-[#34d399] to-[#0b8fb0]' },
-  recipient: { title: 'I am a recipient', sub: 'Need something', body: 'A job, new skills, freelance work or your own business', icon: ICONS.hand, ring: 'from-[#fb923c] to-[#e8bd51]' },
+  donor: { title: 'I can help', sub: 'Opportunity provider', body: 'Training modules, mentoring, jobs, gigs or a franchise', icon: ICONS.gift, ring: 'from-[#34d399] to-[#0b8fb0]' },
+  recipient: { title: 'I need help', sub: 'Job seeker or learner', body: 'A job, new skills, freelance work or your own business', icon: ICONS.hand, ring: 'from-[#fb923c] to-[#e8bd51]' },
 } as const;
 
 /** Flowchart top: "Landing page · Who are you?" */
@@ -102,10 +102,10 @@ export function MarketplaceFlow({ stats: s }: { stats: MarketplaceStats | undefi
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--lz-success-fg)] text-card"><Icon d={ICONS.gift} className="h-5 w-5" /></span>
             <div className="min-w-0 flex-1">
-              <p className="font-bold text-[var(--lz-success-fg)]">I am a donor · Donor page</p>
-              <p className="text-sm text-[var(--lz-success-fg)] opacity-80">Give something: details and profile</p>
+              <p className="font-bold text-[var(--lz-success-fg)]">I can help · Opportunity provider page</p>
+              <p className="text-sm text-[var(--lz-success-fg)] opacity-80">Offer jobs, internships, training or mentoring</p>
             </div>
-            <Count n={s?.providers} label="donors" />
+            <Count n={s?.providers} label="opportunity providers" />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-lg border border-line bg-card p-3">
@@ -127,10 +127,10 @@ export function MarketplaceFlow({ stats: s }: { stats: MarketplaceStats | undefi
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--lz-removed-fg)] text-card"><Icon d={ICONS.hand} className="h-5 w-5" /></span>
             <div className="min-w-0 flex-1">
-              <p className="font-bold text-[var(--lz-removed-fg)]">I am a recipient · Recipient page</p>
-              <p className="text-sm text-[var(--lz-removed-fg)] opacity-80">Need something</p>
+              <p className="font-bold text-[var(--lz-removed-fg)]">I need help · Job seeker page</p>
+              <p className="text-sm text-[var(--lz-removed-fg)] opacity-80">Find a job, training or a mentor</p>
             </div>
-            <Count n={s?.seekers} label="recipients" />
+            <Count n={s?.seekers} label="job seekers" />
           </div>
           <ul className="grid grid-cols-2 gap-2">
             {recipientItems.map((it) => (
@@ -148,7 +148,7 @@ export function MarketplaceFlow({ stats: s }: { stats: MarketplaceStats | undefi
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-700 to-[#0b8fb0] text-white shadow-md"><Icon d={ICONS.coordinate} className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="font-bold text-ink">Facilitators</p>
-            <p className="text-sm text-muted">Match donors and recipients with explainable scores, then finalize each match.</p>
+            <p className="text-sm text-muted">Match opportunity providers and job seekers with explainable scores, then finalize each match.</p>
           </div>
           <span className="flex flex-wrap gap-1.5 text-[11px]">
             <span className="lz-inprogress rounded-full px-2 py-0.5 font-semibold">{Object.keys(DEFAULT_MATCH_WEIGHTS).length} weighted signals</span>

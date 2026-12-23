@@ -213,7 +213,7 @@ async function placeEnrollments(env: Env, deliveryId: string, serviceId: string,
     .bind(deliveryId, ...enrollmentIds, serviceId)
     .run();
   if (res.meta.changes !== enrollmentIds.length) {
-    throw new HttpError(409, 'not_placeable', 'Some recipients are not accepted for this service, or are already in a batch or project');
+    throw new HttpError(409, 'not_placeable', 'Some job seekers are not accepted for this service, or are already in a batch or project');
   }
 }
 

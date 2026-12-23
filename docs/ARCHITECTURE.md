@@ -278,14 +278,14 @@ The pages follow the marketplace flowchart (FEATURES.md §1, ADR-015).
 
 | Path | Page | Features |
 | --- | --- | --- |
-| `/` | Landing: "Who are you?" (donor / recipient), the flowchart with live counts, tracks, open services | U4 U6 |
+| `/` | Landing: "Who are you?" (opportunity provider / job seeker), the flowchart with live counts, tracks, open services | U4 U6 |
 | `/services` | Catalogue, filters in the URL (`?type=…&q=…`); sidebar groups Offerings and Company listings | S5 |
 | `/services/:id` | Service page + enroll / apply | S5 S7 |
 | `/login?as=donor\|recipient` | Email OTP; the landing choice is carried through | P1 S1 U6 |
-| `/onboarding?as=…` | "Who are you?" (donor, recipient or both), name, industry | S1 U6 |
+| `/onboarding?as=…` | "Who are you?" (opportunity provider, job seeker or both), name, industry | S1 U6 |
 | `/recipient` | Personal details, portfolio, short- and long-term needs, matches, my batches and projects, my services, outcomes | S2 S6 S7 S8 S13 S16 S17 |
 | `/donor` | Details and profile, Offerings, Company listings, co-design thread, services to approve, batches and projects I run | P2 P3 P4 P5 P8 P14 P15 |
-| `/facilitate` | Overview (flow strip, KPIs, FL1–FL5 pipelines), donor offers and builder, services, match recipients, enrollments, batches and projects (finalize queue, timelines), outcomes | A1–A3 A6–A9 A11 A14 A17 A19 |
+| `/facilitate` | Overview (flow strip, KPIs, FL1–FL5 pipelines), opportunity provider offers and builder, services, match job seekers, enrollments, batches and projects (finalize queue, timelines), outcomes | A1–A3 A6–A9 A11 A14 A17 A19 |
 | `/chapters` | Chapters directory grouped by industry, my chapters, propose a chapter, facilitator review queue (v3 module) | CH1 CH2 CH4 FL6 |
 | `/chapters/:slug` | Chapter page: about, forum (feed, kind filter, new post, help desk for the chapter team, reports queue for moderators), who to go to, lead contact, services, chapters inside, join / leave, members and roles, contact settings; `?welcome=1` after onboarding | CH1 CH2 CH3 CH6 CH10 CH11 CH13 FL6 |
 | `/chapters/:slug/playbook` | Job-search playbook: numbered steps with services, anchors `#step-<id>`; editor for the chapter team | CH12 |

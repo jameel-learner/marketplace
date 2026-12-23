@@ -158,7 +158,7 @@ export function DeliveryCard({ delivery: d, actor, index = 0, children }: {
                 {initials(m.name ?? '?')}
               </span>
             ))}
-            <span className="ml-2">{d.memberCount} {d.memberCount === 1 ? 'recipient' : 'recipients'}</span>
+            <span className="ml-2">{d.memberCount} {d.memberCount === 1 ? 'job seeker' : 'job seekers'}</span>
           </span>
         ) : (
           <span className="flex items-center gap-1"><Icon d={ICONS.users} className="h-3.5 w-3.5" />{d.memberCount} {d.memberCount === 1 ? 'person' : 'people'} in this {d.kind === 'project' ? 'project' : 'batch'}</span>

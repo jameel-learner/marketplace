@@ -32,7 +32,7 @@ const DIMS = 256;
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 /** Bump when the generator's output format or wording rules change, so --check asks for a rebuild. */
-const GENERATOR_VERSION = 3;
+const GENERATOR_VERSION = 4;
 const sourceHash = sha([GENERATOR_VERSION, featuresMd, architectureMd, flowsTs].join('\u0000')).slice(0, 16);
 
 if (process.argv.includes('--check')) {
@@ -48,8 +48,8 @@ if (process.argv.includes('--check')) {
 // ── Plain language ───────────────────────────────────────────────────────────
 
 const ACTOR = {
-  provider: 'the donor',
-  seeker: 'the recipient',
+  provider: 'the opportunity provider',
+  seeker: 'the job seeker',
   admin: 'a facilitator',
   author: 'the person who created it',
   lead: 'a chapter lead or co-lead',
@@ -261,11 +261,11 @@ const uniq = (arr) => [...new Map(arr.map((t) => [t.id, t])).values()];
 /** Features where the role is mentioned most come first (ties keep their order), so a journey starts with what is specific to it. */
 const byFocus = (arr, re) => arr.map((t, i) => ({ t, i, n: (t.text.match(re) ?? []).length })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.t);
 const journeys = [
-  { id: 'journey-recipient', title: 'I am looking for a job, training or work', who: 'recipient', items: uniq([...byPrefix('S'), ...mentions(/member|recipient|help request|referral/i, 'CH', 'RF', 'RC')]) },
-  { id: 'journey-donor', title: 'I want to give: train, mentor, hire or offer work', who: 'donor', items: uniq([...byPrefix('P'), ...mentions(/donor|referr/i, 'CH', 'RF', 'RC')]) },
-  { id: 'journey-member', title: 'I am in a chapter', who: 'chapter member', items: uniq(byPrefix('CH', 'RF', 'RC')).filter((t) => !/only (?:facilitators|leads)/i.test(t.text)) },
-  { id: 'journey-lead', title: 'I lead a chapter', who: 'chapter lead', items: byFocus(uniq(mentions(/\blead/i, 'CH', 'RF', 'RC')), /\b(?:leads?|co-leads?)\b/gi) },
-  { id: 'journey-facilitator', title: 'I am a facilitator', who: 'facilitator', items: uniq([...byPrefix('A', 'M', 'C'), ...byFocus(mentions(/facilitator/i, 'CH', 'RF', 'RC', 'PL'), /facilitators?/gi)]) },
+  { id: 'journey-recipient', title: 'I need help: a job, training or work', who: 'a job seeker or learner', items: uniq([...byPrefix('S'), ...mentions(/member|job seeker|recipient|help request|referral/i, 'CH', 'RF', 'RC')]) },
+  { id: 'journey-donor', title: 'I can help: train, mentor, hire or offer work', who: 'an opportunity provider', items: uniq([...byPrefix('P'), ...mentions(/opportunity provider|donor|referr/i, 'CH', 'RF', 'RC')]) },
+  { id: 'journey-member', title: 'I am in a chapter', who: 'a chapter member', items: uniq(byPrefix('CH', 'RF', 'RC')).filter((t) => !/only (?:facilitators|leads)/i.test(t.text)) },
+  { id: 'journey-lead', title: 'I lead a chapter', who: 'a chapter lead', items: byFocus(uniq(mentions(/\blead/i, 'CH', 'RF', 'RC')), /\b(?:leads?|co-leads?)\b/gi) },
+  { id: 'journey-facilitator', title: 'I am a facilitator', who: 'a facilitator', items: uniq([...byPrefix('A', 'M', 'C'), ...byFocus(mentions(/facilitator/i, 'CH', 'RF', 'RC', 'PL'), /facilitators?/gi)]) },
 ];
 const journeysTopic = add({
   id: 'journeys',
@@ -280,8 +280,8 @@ for (const j of journeys) {
     id: j.id,
     kind: 'journey',
     title: j.title,
-    text: `As a ${j.who}, you can:\n${j.items.map((x) => `- ${x.title}`).join('\n')}`,
-    questions: [`I am a ${j.who}: where do I start?`, ...j.items.slice(0, 6).map((x) => x.questions[0]).filter(Boolean)],
+    text: `As ${j.who}, you can:\n${j.items.map((x) => `- ${x.title}`).join('\n')}`,
+    questions: [`I am ${j.who}: where do I start?`, ...j.items.slice(0, 6).map((x) => x.questions[0]).filter(Boolean)],
   });
   t.children = j.items.map((x) => x.id);
   journeysTopic.children.push(t.id);

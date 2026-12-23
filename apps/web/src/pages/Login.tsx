@@ -23,36 +23,36 @@ const DEMO_ACCOUNTS: { group: string; accounts: [string, string][] }[] = [
   {
     group: 'GenAI',
     accounts: [
-      ['bilal.chaudhry@example.com', 'Recipient: laid-off Java dev building GenAI apps'],
-      ['ibrahim.lodhi@example.com', 'Recipient: graduate with a paid RAG gig'],
-      ['zainab.hashmi@example.com', 'Donor: GenAI trainer (LLM foundations, RAG)'],
-      ['hamza.siddiqui@example.com', 'Donor: Qalam AI Labs listings (jobs, gig, franchise)'],
-      ['omar.abdullah@example.com', 'Donor: 8-week GenAI app build programme'],
+      ['bilal.chaudhry@example.com', 'Job seeker: laid-off Java dev building GenAI apps'],
+      ['ibrahim.lodhi@example.com', 'Job seeker: graduate with a paid RAG gig'],
+      ['zainab.hashmi@example.com', 'Provider: GenAI trainer (LLM foundations, RAG)'],
+      ['hamza.siddiqui@example.com', 'Provider: Qalam AI Labs listings (jobs, gig, franchise)'],
+      ['omar.abdullah@example.com', 'Provider: 8-week GenAI app build programme'],
     ],
   },
   {
     group: 'QA guardrails',
     accounts: [
-      ['mehwish.akhtar@example.com', 'Recipient: QA analyst switching to LLM QA'],
-      ['kamran.baig@example.com', 'Recipient: manual tester to AI red teaming'],
-      ['rukhsar.begum@example.com', 'Donor: evals and guardrails trainer'],
+      ['mehwish.akhtar@example.com', 'Job seeker: QA analyst switching to LLM QA'],
+      ['kamran.baig@example.com', 'Job seeker: manual tester to AI red teaming'],
+      ['rukhsar.begum@example.com', 'Provider: evals and guardrails trainer'],
     ],
   },
   {
     group: 'Embedded and cybersecurity',
     accounts: [
-      ['faisal.nadeem@example.com', 'Recipient: automotive firmware engineer'],
-      ['samina.qadri@example.com', 'Recipient: network admin to cloud security'],
-      ['yusuf.patel@example.com', 'Donor: Embedded C + RTOS (service awaiting approval)'],
-      ['salman.rizvi@example.com', 'Donor: cloud security and AppSec'],
+      ['faisal.nadeem@example.com', 'Job seeker: automotive firmware engineer'],
+      ['samina.qadri@example.com', 'Job seeker: network admin to cloud security'],
+      ['yusuf.patel@example.com', 'Provider: Embedded C + RTOS (service awaiting approval)'],
+      ['salman.rizvi@example.com', 'Provider: cloud security and AppSec'],
     ],
   },
   {
     group: 'Classic IT',
     accounts: [
-      ['rizwan.khan@example.com', 'Recipient: laid-off QA lead on the SDET track'],
-      ['junaid.malik@example.com', 'Recipient: .NET freelancer launching a franchise'],
-      ['mariam.iqbal@example.com', 'Donor and recipient: cloud architect'],
+      ['rizwan.khan@example.com', 'Job seeker: laid-off QA lead on the SDET track'],
+      ['junaid.malik@example.com', 'Job seeker: .NET freelancer launching a franchise'],
+      ['mariam.iqbal@example.com', 'Provider and job seeker: cloud architect'],
     ],
   },
 ];
@@ -60,7 +60,7 @@ const DEMO_ACCOUNTS: { group: string; accounts: [string, string][] }[] = [
 export function LoginPage() {
   // Sample accounts matching the landing-page choice are listed first.
   const rank = (g: (typeof DEMO_ACCOUNTS)[number]) => {
-    const want = as === 'donor' ? 'Donor' : as === 'recipient' ? 'Recipient' : null;
+    const want = as === 'donor' ? 'Provider' : as === 'recipient' ? 'Job seeker' : null;
     return want ? g.accounts.filter(([, l]) => l.startsWith(want)).length : 0;
   };
   const [email, setEmail] = useState('');
@@ -146,8 +146,8 @@ export function LoginPage() {
       <img src="/logo-dark.svg" alt="Bridge: seekers and providers" className="mx-auto hidden h-36 w-auto dark:block" width={122} height={144} />
       <PageHeader
         crumbs={[{ label: 'Sign in' }]}
-        title={as === 'donor' ? 'Sign in as a donor' : as === 'recipient' ? 'Sign in as a recipient' : 'Sign in to Bridge'}
-        byline={as === 'donor' ? 'Give something: offerings and company listings. No password, we email you a code.' : as === 'recipient' ? 'Need something: share your needs and get matched. No password, we email you a code.' : 'No password: we email you a 6-digit code'}
+        title={as === 'donor' ? 'Sign in: I can help' : as === 'recipient' ? 'Sign in: I need help' : 'Sign in to Bridge'}
+        byline={as === 'donor' ? 'Opportunity providers: offerings, jobs, internships and training. No password, we email you a code.' : as === 'recipient' ? 'Job seekers and learners: share your needs and get matched. No password, we email you a code.' : 'No password: we email you a 6-digit code'}
       />
       {step === 'email' ? (
         <form onSubmit={(e) => (e.preventDefault(), signInAs(email))} className="card space-y-4">

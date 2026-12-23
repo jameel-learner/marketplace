@@ -14,8 +14,8 @@ import { usePrinciples } from '../modules/chapters/common';
 import { ErrorNote, ICONS, Icon, Loading, PageHeader } from '../components/ui';
 
 const CHOICES = [
-  { role: 'provider', title: 'I am a donor', sub: 'Give something', body: 'Training modules, mentoring, job opportunities, paid gigs or franchises.', icon: ICONS.gift, tone: 'lz-success' },
-  { role: 'seeker', title: 'I am a recipient', sub: 'Need something', body: 'A job, new skills, a domain switch, freelance work or your own business.', icon: ICONS.hand, tone: 'lz-removed' },
+  { role: 'provider', title: 'I can help', sub: 'Opportunity provider', body: 'Training modules, mentoring, job opportunities, paid gigs or franchises.', icon: ICONS.gift, tone: 'lz-success' },
+  { role: 'seeker', title: 'I need help', sub: 'Job seeker or learner', body: 'A job, new skills, a domain switch, freelance work or your own business.', icon: ICONS.hand, tone: 'lz-removed' },
 ] as const;
 
 export function OnboardingPage() {
