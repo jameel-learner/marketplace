@@ -449,7 +449,7 @@ runs show in the Worker's logs (`weekly digest {…}` lines).
 | tag `v2.0-donor-recipient` | `3932ff4` | Immutable marker of the v2 release (donor / recipient / facilitator, flowchart) |
 | branch `version2_donor_recipient` | starts at `3932ff4` | Fallback line; fixes only |
 | branch `version3_chapters` | v2 + chapters work | All v3 development |
-| branch `main` | v2 until v3 is accepted | Receives `version3_chapters` by merge when v3 is signed off |
+| branch `main` | v3 since 2026-12-23 (fast-forwarded to `version3_chapters` at `5f3d9ec`) | Kept level with `version3_chapters` after each release (fast-forward) |
 
 ```mermaid
 flowchart LR

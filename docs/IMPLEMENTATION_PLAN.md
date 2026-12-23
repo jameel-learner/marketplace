@@ -7,7 +7,7 @@
 ## ▶ Resume here
 
 **Branches (ADR-016):** you should be on `version3_chapters`. v2 is frozen as branch `version2_donor_recipient` and tag
-`v2.0-donor-recipient` (`3932ff4`); `main` stays on v2 until v3 is accepted. Both branches deploy to the same Worker.
+`v2.0-donor-recipient` (`3932ff4`); `main` was fast-forwarded to `version3_chapters` on 2026-12-23 (`5f3d9ec`, after the launch) and now matches production; keep it level with `version3_chapters` after each release. Both branches deploy to the same Worker.
 **Current phase:** Version 3, Chapters. V3.0 to V3.6 are built (platform, chapters core, leads and proposals with
 service tagging, forum, help requests, referrals, recognition). The web side of v3 is complete; mobile is next. Phase 1 v2 slices 1.1–1.5b are done; 1.6–1.12 still apply to v3.
 **Owner decision 2026-11-28:** build now, in parallel with the group review (V3.G). Fold group feedback into
@@ -657,6 +657,8 @@ Technical:
 - **Follow-up (owner):** the Sign in page still listed the sample accounts (clicking them did nothing in production).
   It now lists them only while demo login is on (local dev) and otherwise offers "Open Help"; checked in Chrome on a
   Worker with demo login off.
+- **Branches (owner):** `main` fast-forwarded to `version3_chapters` (`3932ff4..5f3d9ec`); v2 stays as branch
+  `version2_donor_recipient` and tag `v2.0-donor-recipient`.
 - **Not verified:** the owner's own sign-in and the Team tab in production (needs the owner's email code).
 - **Open:** real chapters must be created (all sample chapters are hidden); admin report summary (A17) still counts
   sample rows; sample mail is refused at sign-in only.
