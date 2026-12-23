@@ -32,7 +32,7 @@ const DIMS = 256;
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 /** Bump when the generator's output format or wording rules change, so --check asks for a rebuild. */
-const GENERATOR_VERSION = 2;
+const GENERATOR_VERSION = 3;
 const sourceHash = sha([GENERATOR_VERSION, featuresMd, architectureMd, flowsTs].join('\u0000')).slice(0, 16);
 
 if (process.argv.includes('--check')) {
@@ -207,7 +207,7 @@ for (const a of areas) {
       keywords: [f.id],
       questions: f.status === 'Planned' ? [] : [`What is "${plain(f.name)}" and how do I use it?`],
     });
-    t.links = routes.filter((r) => r.ids.includes(f.id)).map((r) => ({ label: r.description.split(/[.:;]/)[0].slice(0, 60), to: r.link }));
+    t.links = routes.filter((r) => r.ids.includes(f.id)).map((r) => ({ label: r.description.split(/[.:;]/)[0].slice(0, 60), to: r.link, ...(r.path.includes(':') ? { sample: true } : {}) }));
     featureTopic.set(f.id, t);
     areaTopic.children.push(t.id);
   }

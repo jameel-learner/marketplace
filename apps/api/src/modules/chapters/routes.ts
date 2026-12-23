@@ -28,6 +28,7 @@ import {
 import type { AppEnv, Env, SessionUser } from '../../env';
 import { HttpError, adminIndustries, body, hasRole, newId, requireUser } from '../../lib/http';
 import { isServiceProvider } from '../../lib/repo';
+import { notSample } from '../../lib/samples';
 import { registerChapterForum } from './forum';
 import { registerPlaybook } from './playbook';
 import { registerDigest } from './digest';
@@ -95,7 +96,7 @@ chapters.post('/auto-join', async (c) => {
   if (input.domainId) {
     const { results } = await c.env.DB.prepare(
       `SELECT c.id FROM chapters c JOIN chapter_domains d ON d.chapter_id = c.id
-        WHERE d.domain_id = ? AND c.status = 'active' AND (c.industry_id = ? OR c.industry_id IS NULL)`,
+        WHERE d.domain_id = ? AND c.status = 'active' AND (c.industry_id = ? OR c.industry_id IS NULL) AND ${notSample(c.env, 'c.proposed_by')}`,
     )
       .bind(input.domainId, input.industryId)
       .all<{ id: string }>();
@@ -103,7 +104,7 @@ chapters.post('/auto-join', async (c) => {
   }
   if (ids.length === 0) {
     const { results } = await c.env.DB.prepare(
-      "SELECT id FROM chapters WHERE industry_id = ? AND parent_id IS NULL AND status = 'active'",
+      `SELECT id FROM chapters c WHERE industry_id = ? AND parent_id IS NULL AND status = 'active' AND ${notSample(c.env, 'c.proposed_by')}`,
     )
       .bind(input.industryId)
       .all<{ id: string }>();
@@ -127,7 +128,8 @@ chapters.post('/proposals', async (c) => {
   if (slug.length < 2 || (RESERVED_CHAPTER_SLUGS as readonly string[]).includes(slug)) {
     throw new HttpError(422, 'invalid', 'name: choose a different chapter name');
   }
-  if (await chapterRow(c.env, slug)) throw new HttpError(409, 'slug_taken', 'A chapter with this name already exists or is proposed');
+  // Unfiltered on purpose: a hidden sample chapter still owns its slug (H7).
+  if (await c.env.DB.prepare('SELECT 1 FROM chapters WHERE slug = ?1 OR id = ?1').bind(slug).first()) throw new HttpError(409, 'slug_taken', 'A chapter with this name already exists or is proposed');
   const open = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM chapters WHERE proposed_by = ? AND status = 'proposed'")
     .bind(user.id)
     .first<{ n: number }>();
@@ -192,14 +194,14 @@ async function serviceChapters(env: Env, serviceId: string, user: SessionUser | 
   const [tagged, options] = await Promise.all([
     env.DB.prepare(
       `SELECT c.id, c.slug, c.name FROM chapter_services cs JOIN chapters c ON c.id = cs.chapter_id
-        WHERE cs.service_id = ? AND c.status IN ('active', 'paused') ORDER BY c.name LIMIT 50`,
+        WHERE cs.service_id = ? AND c.status IN ('active', 'paused') AND ${notSample(env, 'c.proposed_by')} ORDER BY c.name LIMIT 50`,
     )
       .bind(svc.id)
       .all<{ id: string; slug: string; name: string }>(),
     canEdit
       ? env.DB.prepare(
-          `SELECT id, slug, name, industry_id FROM chapters
-            WHERE status = 'active' AND (industry_id = ? OR industry_id IS NULL) ORDER BY name LIMIT 200`,
+          `SELECT id, slug, name, industry_id FROM chapters c
+            WHERE status = 'active' AND (industry_id = ? OR industry_id IS NULL) AND ${notSample(env, 'c.proposed_by')} ORDER BY name LIMIT 200`,
         )
           .bind(svc.industry_id)
           .all<{ id: string; slug: string; name: string; industry_id: string | null }>()

@@ -471,3 +471,20 @@ read-only as examples (HL4) to everyone, through a Help endpoint that only retur
 **Owner decision (2026-11-28):** when real users arrive, sample data is kept **only inside Help**: hidden from the live
 lists (catalogue, chapters, forums, referrals, boards) by a switch, and still shown by the Help showcase. Built as task
 H7 when the owner is ready to invite real users (together with turning demo login off).
+
+### ADR-032 Launch: samples hidden by a switch, a real platform team
+**Date.** 2026-12-23 (owner: "today is the launch day").
+**Decision.** (1) H7 is a configuration switch, not a data change: `SAMPLE_DATA = "help-only"` makes every live list,
+page, public count, facilitator queue, match and referral route leave out rows owned by sample accounts
+(`SEED_EMAIL_DOMAINS`), decided by the owner column of each table (`services.created_by`, `offers.provider_id`,
+`deliveries.created_by`, `chapters.proposed_by`, the user of a role, enrollment or outcome). Sample chapters therefore
+hide their forums, playbooks and referrals too. Help keeps reading the samples (ADR-031) and drops links into hidden
+pages. A hidden sample chapter keeps its slug (a new chapter cannot reuse the name). Local dev and the smoke suites use
+`"visible"`. (2) Demo login (T6) is off in production and the `DEMO_INBOX` secret is removed, so nobody can sign in
+as a sample account. (3) A20: super admins appoint super admins and facilitators from the console; the first real
+super admin was granted once by SQL on the production database (the owner's account, not recorded here because the
+repository is public). Nobody removes their own super admin role or the last real one.
+**Why.** Real users must see only real activity, Help must keep explaining the app with examples, and the switch is
+reversible with no data loss. The sample super admin cannot sign in once the demo doors are closed, so the platform
+needs a real owner and a way to grow the team without SQL.
+

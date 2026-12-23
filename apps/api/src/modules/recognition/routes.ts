@@ -21,6 +21,7 @@ import {
 import type { AppEnv } from '../../env';
 import { HttpError, body, hasRole, requireUser } from '../../lib/http';
 import { isModuleOn } from '../../lib/modules';
+import { notSample } from '../../lib/samples';
 import { chapterRow, isChapterAdmin, memberRole } from '../chapters/repo';
 
 export const recognition = new Hono<AppEnv>();
@@ -143,7 +144,7 @@ recognition.get('/chapters', async (c) => {
   const [from, to] = monthRange(month);
   const db = c.env.DB;
   const [chapters, outcomes, referralsMade, helpResolved, triage] = await Promise.all([
-    db.prepare("SELECT id, slug, name FROM chapters WHERE status = 'active' ORDER BY name LIMIT 200").all<{ id: string; slug: string; name: string }>(),
+    db.prepare(`SELECT id, slug, name FROM chapters c WHERE status = 'active' AND ${notSample(c.env, 'c.proposed_by')} ORDER BY name LIMIT 200`).all<{ id: string; slug: string; name: string }>(),
     db.prepare(
       `SELECT m.chapter_id AS id, COUNT(DISTINCT a.entity_id) AS n
          FROM audit_log a JOIN outcomes o ON o.id = a.entity_id

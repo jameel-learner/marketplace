@@ -52,13 +52,16 @@ export function ChaptersPage() {
               {mine.data.map((c, i) => <ChapterCard key={c.id} chapter={c} index={i} parentName={c.parentId ? groups.byId.get(c.parentId)?.name : null} />)}
             </div>
           ) : (
-            <Empty>You have not joined a chapter yet. Pick the one for your domain below.</Empty>
+            <Empty>{all.data?.length ? 'You have not joined a chapter yet. Pick the one for your domain below.' : 'You have not joined a chapter yet.'}</Empty>
           )}
         </>
       )}
 
       {all.isLoading && <Loading variant="cards" count={6} />}
       <ErrorNote error={all.error} />
+      {!all.isLoading && !all.error && all.data?.length === 0 && (
+        <Empty>No chapters yet. Be the first: {me ? 'propose one for your field' : 'sign in and propose one for your field'}, and a facilitator will review it. Open Help to see how chapters work with examples.</Empty>
+      )}
       {groups.entries.map(([industryId, list]) => (
         <section key={industryId || 'cross'}>
           <SectionHeading aside={<span className="text-sm text-subtle">{list.length} chapters</span>}>

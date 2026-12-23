@@ -93,7 +93,7 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 ### A-smoke. API smoke suites (v3, local only)
 
 With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
-(`scripts/smoke/`, 344 checks), reloading the sample data before each and leaving clean sample data behind. It wipes
+(`scripts/smoke/`, 364 checks, including the platform team), reloading the sample data before each and leaving clean sample data behind. It wipes
 the **local** database only. `pnpm smoke forum help` runs some; `SMOKE_PORT=8790 pnpm smoke` targets a Worker on
 another port (for example when `pnpm dev` is busy or stuck: `cd apps/api && npx wrangler dev --port 8790`). Details: `scripts/smoke/README.md`.
 
@@ -203,14 +203,30 @@ npx wrangler d1 execute bridge-db --remote --command \
 Sign out and in again. "Coordinate" now appears in the navigation. Grant other coordinators per industry the same way,
 with `'admin'` and `'it'` (or `'civil'`, `'manufacturing'`).
 
-### B7a. Temporary demo login (on by default for now)
+### B7a. Demo login (off in production since the launch, 2026-12-23)
 
-`DEMO_LOGIN` is `"on"` in `apps/api/wrangler.jsonc`. While it is on, clicking any sample account on the Sign in
+`DEMO_LOGIN` is `"off"` in `apps/api/wrangler.jsonc` and `on` locally (`.dev.vars`). When it was on, While it is on, clicking any sample account on the Sign in
 page signs you straight in (no code), so every dashboard can be explored. Real email addresses still get a code.
 `super@bridge.example` is excluded.
 
-**Before inviting real users, turn it off:** set `"DEMO_LOGIN": "off"` in `wrangler.jsonc` and run `pnpm deploy`.
-Anyone with the URL can act as a sample coordinator while it is on.
+Turned off at the launch together with removing the `DEMO_INBOX` secret (`npx wrangler secret delete DEMO_INBOX`), so
+nobody can sign in as a sample account. Never turn it on again in production while real users are there.
+
+### B7b. Sample data only inside Help (H7, launch 2026-12-23)
+
+`SAMPLE_DATA` in `wrangler.jsonc` is `"help-only"`: live lists, pages, counts, queues, matches and referral routes
+leave out rows owned by sample accounts; Help still shows them as examples. Nothing is deleted; `"visible"` and a
+deploy show them again. Locally `.dev.vars` sets `SAMPLE_DATA=visible` (added by `pnpm dev` if missing). To see the
+launch view locally: `cd apps/api && pnpm exec wrangler dev --port 8791 --var SAMPLE_DATA:help-only`, and
+`node scripts/smoke/samples.mjs http://127.0.0.1:8791/api` checks it.
+
+### B7c. Platform team (A20)
+
+Super admins manage the team in the Facilitator console → **Team**: add someone who has signed up, by email, as a super
+admin or a facilitator (all industries or one); remove them. The first real super admin was granted once on the
+production database (owner's account; the address is not recorded in this public repo):
+`npx wrangler d1 execute bridge-db --remote --command "INSERT OR IGNORE INTO user_roles (user_id, role, industry_id) SELECT id, 'super_admin', '*' FROM users WHERE lower(email) = '<owner email>'"`.
+Use that command only to recover if no real super admin is left.
 
 ### B8. Optional: custom domain
 

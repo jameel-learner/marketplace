@@ -73,13 +73,15 @@ ok(pts((await board('ai', T.bilal)).data.board, 'sk-120') === 5, 'anonymous help
 ok((await me(T.zoya)).total === 10, '... but counts in the private total');
 
 console.log('Awards on flow moves (RC1)');
+// The board is per month and the sample points are dated, so compare with the value before (any month).
+const before015 = pts((await board('ai', T.bilal)).data.board, 'pr-015') ?? 0;
 await call('POST', '/posts/po-ai-08/triage', T.omar, { problemType: 'skill_gap', assigneeId: 'pr-015' });
 ok((await call('POST', '/flows/help/po-ai-08/transition', T.zoya, { to: 'resolved' })).status === 200, 'author resolves a help request');
-ok(pts((await board('ai', T.bilal)).data.board, 'pr-015') === 15, 'assignee earns help_resolved (5 + 10)');
+ok(pts((await board('ai', T.bilal)).data.board, 'pr-015') === before015 + 10, 'assignee earns help_resolved (+10)', before015);
 await call('POST', '/flows/help/po-ai-08/transition', T.zoya, { to: 'open' });
 await call('POST', '/posts/po-ai-08/triage', T.omar, { problemType: 'skill_gap', assigneeId: 'pr-015' });
 await call('POST', '/flows/help/po-ai-08/transition', T.zoya, { to: 'resolved' });
-ok(pts((await board('ai', T.bilal)).data.board, 'pr-015') === 15, 'resolving again earns nothing more');
+ok(pts((await board('ai', T.bilal)).data.board, 'pr-015') === before015 + 10, 'resolving again earns nothing more');
 for (const [t, to] of [[T.kashif, 'claimed'], [T.kashif, 'referred'], [T.ibrahim, 'interviewing'], [T.ibrahim, 'hired']]) {
   const r = await call('POST', '/flows/referral/rr-001/transition', t, { to });
   if (r.status !== 200) ok(false, `referral move ${to}`, r.data);

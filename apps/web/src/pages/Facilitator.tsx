@@ -2,7 +2,7 @@
  * Facilitator console (flowchart: "Facilitators · Match donors and recipients, finalize").
  * Curate donor offers into services, match recipients with explained scores, manage
  * enrollments, then finalize matches into training batches and projects with timelines.
- * @feature A1 A2 A3 A6 A7 A8 A9 A11 A14 A17 A19 CH10
+ * @feature A1 A2 A3 A6 A7 A8 A9 A11 A14 A17 A19 A20 CH10
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -42,8 +42,9 @@ import { BuilderChapterPicker } from '../modules/chapters/ServiceChapters';
 import { stagger } from '../lib/motion';
 import { Thread } from './Donor';
 import { RoleChip } from './Recipient';
+import { TeamTab } from './Team';
 
-const TABS = ['Overview', 'Donor offers', 'Services', 'Match recipients', 'Enrollments', 'Batches & projects', 'Outcomes'] as const;
+const TABS = ['Overview', 'Donor offers', 'Services', 'Match recipients', 'Enrollments', 'Batches & projects', 'Outcomes', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 
 export function FacilitatorPage() {
@@ -60,7 +61,7 @@ export function FacilitatorPage() {
         byline={`${me.name ?? me.email} · match donors and recipients, then finalize them into training batches and projects`}
       />
       <div className="flex flex-wrap gap-1 border-b-2 border-line" role="tablist">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t !== 'Team' || me.roles.includes('super_admin')).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`-mb-0.5 border-b-2 px-2 py-2 text-sm font-medium transition-colors ${tab === t ? 'border-brand-700 text-brand-700' : 'border-transparent text-muted hover:text-ink'}`}>
             {t}
           </button>
@@ -73,6 +74,7 @@ export function FacilitatorPage() {
       {tab === 'Enrollments' && <EnrollmentsTab />}
       {tab === 'Batches & projects' && <DeliveriesTab />}
       {tab === 'Outcomes' && <OutcomesTab />}
+      {tab === 'Team' && me.roles.includes('super_admin') && <TeamTab />}
     </div>
   );
 }

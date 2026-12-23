@@ -37,6 +37,7 @@ import type {
 } from './schemas';
 import type { FlowId } from './flows';
 import type { AppMeta } from './modules';
+import type { TeamGrant, TeamMember, TeamRevoke } from './team';
 import type {
   AutoJoinInput,
   ChapterContactInput,
@@ -213,6 +214,10 @@ export function createApiClient(opts: ApiClientOptions) {
     adminOutcomes: (status?: string) =>
       request<{ outcomes: Outcome[] }>('GET', `/admin/outcomes${qs({ status })}`),
     adminReport: () => request<ReportSummary>('GET', '/admin/reports/summary'),
+    // A20 platform team (super admins only).
+    adminTeam: () => request<{ team: TeamMember[] }>('GET', '/admin/team'),
+    adminTeamGrant: (input: TeamGrant) => request<{ team: TeamMember[] }>('POST', '/admin/team', input),
+    adminTeamRevoke: (input: TeamRevoke) => request<{ team: TeamMember[] }>('POST', '/admin/team/revoke', input),
 
     // Chapters module (v3: CH1-CH5, CH10, FL6). Only when /meta lists 'chapters'.
     chapters: (industry?: string) =>

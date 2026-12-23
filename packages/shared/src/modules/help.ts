@@ -28,7 +28,8 @@ export interface HelpTopic {
   /** Plain-language text; lines starting with "- " are list items. */
   text: string;
   children: string[];
-  links: { label: string; to: string }[];
+  /** `sample`: the link opens a sample record (hidden from live pages when SAMPLE_DATA is "help-only"). */
+  links: { label: string; to: string; sample?: boolean }[];
   /** Guided questions this topic answers. */
   questions: string[];
   keywords: string[];

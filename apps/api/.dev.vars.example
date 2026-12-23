@@ -11,3 +11,5 @@ SEED_EMAIL_DOMAINS=example.com,bridge.example
 # DEMO_INBOX=you@gmail.com
 # Temporary (T6): sample accounts sign in with one click
 DEMO_LOGIN=on
+# H7: show sample data in live lists locally (production hides it: "help-only").
+SAMPLE_DATA=visible

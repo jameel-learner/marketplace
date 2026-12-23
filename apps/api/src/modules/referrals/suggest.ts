@@ -8,6 +8,7 @@
 import { REFERRAL_LIMITS, type SuggestedReferrer } from '@bridge/shared';
 import type { Env, SessionUser } from '../../env';
 import { isChapterAdmin, memberRole } from '../chapters/repo';
+import { notSample } from '../../lib/samples';
 
 type Row = Record<string, unknown>;
 
@@ -46,6 +47,7 @@ async function candidateMemberships(env: Env, row: Row, chapters: Map<string, st
         AND m.user_id != ?2
         AND m.user_id NOT IN (SELECT user_id FROM referral_routes WHERE request_id = ?3)
         AND m.user_id NOT IN (SELECT user_id FROM user_workplaces WHERE company_id = ?4 AND accepts_requests = 0)
+        AND ${notSample(env, 'm.user_id')}
       LIMIT 400`,
   )
     .bind(JSON.stringify([...chapters.keys()]), row.requester_id, row.id, row.company_id)

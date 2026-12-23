@@ -30,8 +30,10 @@
     "EMAIL_FROM": "Bridge <no-reply@bridge.example>",
     // Sample-account domains: their sign-in codes go to the DEMO_INBOX secret instead.
     "SEED_EMAIL_DOMAINS": "example.com,bridge.example",
-    // TEMPORARY (T6): sample accounts sign in with one click, no code. Set to "off" once real email is set up.
-    "DEMO_LOGIN": "on",
+    // T6: one-click sign-in for sample accounts. "off" since the launch (2026-12-23); .dev.vars turns it on locally.
+    "DEMO_LOGIN": "off",
+    // H7 (ADR-031): "help-only" hides sample accounts' rows from live lists; Help still shows them. Local: "visible".
+    "SAMPLE_DATA": "help-only",
     // v3 modules switched on (ADR-017). "" = behave exactly like v2. See packages/shared/src/modules.
     "MODULES": "chapters,referrals,recognition,help",
     // HL5 (ADR-030): free-text Help answers per day for everyone together (OPENROUTER_API_KEY is a secret).

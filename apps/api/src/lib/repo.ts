@@ -16,6 +16,7 @@ import {
   type ServiceSummary,
 } from '@bridge/shared';
 import type { Env } from '../env';
+import { notSample } from './samples';
 
 type Row = Record<string, unknown>;
 
@@ -83,6 +84,7 @@ export async function listServices(env: Env, f: ServiceQuery): Promise<ServiceSu
   const where: string[] = [];
   const args: unknown[] = [];
   const statuses = f.statuses ?? ['published'];
+  where.push(notSample(env, 's.created_by'));
   where.push(`s.status IN (${statuses.map(() => '?').join(',')})`);
   args.push(...statuses);
   if (f.industry) (where.push('s.industry_id = ?'), args.push(f.industry));
@@ -111,12 +113,12 @@ export async function listServices(env: Env, f: ServiceQuery): Promise<ServiceSu
 }
 
 export async function getService(env: Env, id: string): Promise<(ServiceSummary & Row) | null> {
-  const r = await env.DB.prepare(`${SERVICE_SELECT} WHERE s.id = ?`).bind(id).first<Row>();
+  const r = await env.DB.prepare(`${SERVICE_SELECT} WHERE s.id = ? AND ${notSample(env, 's.created_by')}`).bind(id).first<Row>();
   return r ? { ...r, ...mapService(r) } : null;
 }
 
 export async function getServiceDetail(env: Env, id: string, userId: string | null): Promise<ServiceDetail | null> {
-  const r = await env.DB.prepare(`${SERVICE_SELECT} WHERE s.id = ?`).bind(id).first<Row>();
+  const r = await env.DB.prepare(`${SERVICE_SELECT} WHERE s.id = ? AND ${notSample(env, 's.created_by')}`).bind(id).first<Row>();
   if (!r) return null;
   let myEnrollment: ServiceDetail['myEnrollment'] = null;
   if (userId) {
@@ -290,7 +292,7 @@ export const DELIVERY_SELECT = `
  * Three queries in total, whatever the number of deliveries (free-tier friendly).
  */
 export async function loadDeliveries(env: Env, where: string, args: unknown[], withMembers: boolean | ((r: Row) => boolean)): Promise<Delivery[]> {
-  const { results } = await env.DB.prepare(`${DELIVERY_SELECT} WHERE ${where} ORDER BY d.starts_on DESC LIMIT 100`)
+  const { results } = await env.DB.prepare(`${DELIVERY_SELECT} WHERE (${where}) AND ${notSample(env, 'd.created_by')} ORDER BY d.starts_on DESC LIMIT 100`)
     .bind(...args)
     .all<Row>();
   if (results.length === 0) return [];

@@ -18,6 +18,7 @@ import {
 } from '@bridge/shared';
 import type { AppEnv, Env } from '../../env';
 import { HttpError, body, newId, requireUser } from '../../lib/http';
+import { notSample } from '../../lib/samples';
 import { activeSuspension, ensurePrinciplesAccepted, joinStatement, memberRole } from '../chapters/repo';
 import {
   MAX_LIST,
@@ -113,7 +114,7 @@ referrals.post('/', async (c) => {
 
   // RF3: everyone at the company who accepts requests, plus the chapter's (or my chapters') leads.
   const { results: employees } = await c.env.DB.prepare(
-    `SELECT user_id FROM user_workplaces WHERE company_id = ? AND accepts_requests = 1 AND user_id != ? LIMIT ${REFERRAL_LIMITS.maxEmployeeRoutes}`,
+    `SELECT user_id FROM user_workplaces WHERE company_id = ? AND accepts_requests = 1 AND user_id != ? AND ${notSample(c.env, 'user_id')} LIMIT ${REFERRAL_LIMITS.maxEmployeeRoutes}`,
   )
     .bind(company.id, user.id)
     .all<{ user_id: string }>();

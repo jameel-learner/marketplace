@@ -15,6 +15,7 @@ import {
 import type { Env, SessionUser } from '../../env';
 import { HttpError, hasRole } from '../../lib/http';
 import { SERVICE_SELECT, mapService } from '../../lib/repo';
+import { notSample } from '../../lib/samples';
 import { forumCounts } from './forum-repo';
 
 type Row = Record<string, unknown>;
@@ -152,7 +153,7 @@ function mapSummary(r: Row, leads: ChapterPerson[]): ChapterSummary {
 
 /** Chapters matching `where` (bound from ?2 on; ?1 is the caller's id), with leads and my role. */
 export async function listChapters(env: Env, userId: string | null, where: string, args: unknown[] = []): Promise<ChapterSummary[]> {
-  const { results } = await env.DB.prepare(`${CHAPTER_SELECT} WHERE ${where} ORDER BY c.name LIMIT ${MAX_CHAPTERS}`)
+  const { results } = await env.DB.prepare(`${CHAPTER_SELECT} WHERE (${where}) AND ${notSample(env, 'c.proposed_by')} ORDER BY c.name LIMIT ${MAX_CHAPTERS}`)
     .bind(userId ?? '', ...args)
     .all<Row>();
   const leads = await peopleOf(env, results.map((r) => String(r.id)), ['lead', 'co_lead']);
@@ -160,7 +161,7 @@ export async function listChapters(env: Env, userId: string | null, where: strin
 }
 
 export async function chapterRow(env: Env, slugOrId: string): Promise<Row | null> {
-  return env.DB.prepare('SELECT * FROM chapters WHERE slug = ?1 OR id = ?1').bind(slugOrId).first<Row>();
+  return env.DB.prepare(`SELECT * FROM chapters c WHERE (c.slug = ?1 OR c.id = ?1) AND ${notSample(env, 'c.proposed_by')}`).bind(slugOrId).first<Row>();
 }
 
 /**
@@ -168,7 +169,7 @@ export async function chapterRow(env: Env, slugOrId: string): Promise<Row | null
  * active are visible only to their proposer, their members and facilitators.
  */
 export async function getChapterDetail(env: Env, slugOrId: string, user: SessionUser | null): Promise<ChapterDetail | null> {
-  const row = await env.DB.prepare(`${CHAPTER_SELECT} WHERE c.slug = ?2 OR c.id = ?2`).bind(user?.id ?? '', slugOrId).first<Row>();
+  const row = await env.DB.prepare(`${CHAPTER_SELECT} WHERE (c.slug = ?2 OR c.id = ?2) AND ${notSample(env, 'c.proposed_by')}`).bind(user?.id ?? '', slugOrId).first<Row>();
   if (!row) return null;
   const id = String(row.id);
   const industryId = str(row.industry_id);
@@ -186,7 +187,7 @@ export async function getChapterDetail(env: Env, slugOrId: string, user: Session
     env.DB.prepare('SELECT domain_id FROM chapter_domains WHERE chapter_id = ?').bind(id).all<{ domain_id: string }>(),
     env.DB.prepare(
       `${SERVICE_SELECT} JOIN chapter_services cs ON cs.service_id = s.id
-        WHERE cs.chapter_id = ? AND s.status = 'published' ORDER BY s.published_at DESC LIMIT ${MAX_SERVICES}`,
+        WHERE cs.chapter_id = ? AND s.status = 'published' AND ${notSample(env, 's.created_by')} ORDER BY s.published_at DESC LIMIT ${MAX_SERVICES}`,
     )
       .bind(id)
       .all<Row>(),

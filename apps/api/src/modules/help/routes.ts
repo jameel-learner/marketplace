@@ -11,6 +11,7 @@ import { Hono } from 'hono';
 import { AskSchema, HELP_LIMITS, type HelpAnswer, type HelpIndex, type ShowcaseKind } from '@bridge/shared';
 import type { AppEnv, Env } from '../../env';
 import { HttpError, body } from '../../lib/http';
+import { samplesHidden } from '../../lib/samples';
 import { HELP_INDEX, HELP_SOURCE } from '../../generated/help-index';
 import { OPENROUTER, embedQuestion, hasVectors, helpModel, keywordSearch, openrouterError, openrouterHeaders, openrouterKey, semanticSearch } from './search';
 import { showcase, showcaseText } from './showcase';
@@ -21,28 +22,32 @@ const KINDS: ShowcaseKind[] = ['chapters', 'posts', 'help', 'services', 'referra
 const aiOn = (env: Env) => !!openrouterKey(env);
 
 // The index is static per deploy: build it once per isolate, without the vector hashes.
-let publicIndex: Omit<HelpIndex, 'aiEnabled'> | null = null;
-function indexBody() {
-  if (!publicIndex) {
+const publicIndex: (Omit<HelpIndex, 'aiEnabled'> | undefined)[] = [];
+/** The index without vectors; with samples hidden (H7) also without links into sample records. */
+function indexBody(hideSampleLinks: boolean) {
+  const k = hideSampleLinks ? 1 : 0;
+  if (!publicIndex[k]) {
     const topics = Object.fromEntries(Object.entries(HELP_INDEX.topics).map(([id, t]) => {
       const { vector: _vector, ...rest } = t;
-      return [id, rest];
+      return [id, hideSampleLinks ? { ...rest, links: rest.links.filter((l) => !('sample' in l && l.sample)) } : rest];
     }));
-    publicIndex = { version: HELP_SOURCE.sourceHash, root: HELP_INDEX.root, starters: HELP_INDEX.starters, topics };
+    publicIndex[k] = { version: HELP_SOURCE.sourceHash, root: HELP_INDEX.root, starters: HELP_INDEX.starters, topics };
   }
-  return publicIndex;
+  return publicIndex[k]!;
 }
 
 help.get('/index', (c) => {
   c.header('Cache-Control', 'public, max-age=300');
-  return c.json({ ...indexBody(), aiEnabled: aiOn(c.env) } satisfies HelpIndex);
+  return c.json({ ...indexBody(samplesHidden(c.env)), aiEnabled: aiOn(c.env) } satisfies HelpIndex);
 });
 
 help.get('/showcase/:kind', async (c) => {
   const kind = c.req.param('kind') as ShowcaseKind;
   if (!KINDS.includes(kind)) throw new HttpError(404, 'not_found', 'Unknown example');
   c.header('Cache-Control', 'public, max-age=120');
-  return c.json({ items: await showcase(c.env, kind) });
+  const items = await showcase(c.env, kind);
+  // H7: sample records are not open on live pages, so their examples carry no links.
+  return c.json({ items: samplesHidden(c.env) ? items.map((i) => ({ ...i, link: null })) : items });
 });
 
 help.get('/search', (c) => {

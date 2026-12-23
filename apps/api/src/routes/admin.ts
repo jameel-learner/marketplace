@@ -10,11 +10,17 @@ import {
   RecommendSchema,
   SERVICE_FLOW,
   ServiceSchema,
+  TeamGrantSchema,
+  TeamRevokeSchema,
   deliveryKindFor,
   type ServiceType,
+  type TeamMember,
+  type PlatformRole,
 } from '@bridge/shared';
 import type { AppEnv, Env, SessionUser } from '../env';
 import { HttpError, adminIndustries, body, hasRole, newId, requireRole } from '../lib/http';
+import { isSampleUser, notSample } from '../lib/samples';
+import { isSeedAddress } from '../lib/email';
 import {
   ENROLLMENT_SELECT,
   OFFER_SELECT,
@@ -49,7 +55,7 @@ admin.get('/offers', async (c) => {
   const user = c.get('user')!;
   const status = c.req.query('status');
   const s = scope(user, 'o.industry_id');
-  const where = [s.sql, "o.status != 'draft'"];
+  const where = [s.sql, "o.status != 'draft'", notSample(c.env, 'o.provider_id')];
   const args: string[] = [...s.args];
   if (status) (where.push('o.status = ?'), args.push(status));
   const { results } = await c.env.DB.prepare(`${OFFER_SELECT} WHERE ${where.join(' AND ')} ORDER BY o.updated_at DESC`)
@@ -121,7 +127,7 @@ admin.get('/seekers', async (c) => {
        JOIN profiles p ON p.user_id = u.id
        LEFT JOIN seeker_needs n ON n.id = (
          SELECT id FROM seeker_needs WHERE user_id = u.id AND active = 1 ORDER BY horizon = 'short' DESC, created_at DESC LIMIT 1)
-      WHERE ${s.sql}
+      WHERE ${s.sql} AND ${notSample(c.env, 'u.id')}
       ORDER BY CASE n.urgency WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END, active, u.name`,
   )
     .bind(...s.args)
@@ -176,7 +182,7 @@ admin.get('/enrollments', async (c) => {
   const user = c.get('user')!;
   const status = c.req.query('status');
   const s = scope(user, 's.industry_id');
-  const where = [s.sql];
+  const where = [s.sql, notSample(c.env, 'e.seeker_id')];
   const args = [...s.args];
   if (status) (where.push('e.status = ?'), args.push(status));
   const service = c.req.query('service');
@@ -297,7 +303,7 @@ admin.get('/outcomes', async (c) => {
   const user = c.get('user')!;
   const status = c.req.query('status');
   const s = scope(user, 'p.industry_id');
-  const where = [s.sql];
+  const where = [s.sql, notSample(c.env, 'o.seeker_id')];
   const args = [...s.args];
   if (status) (where.push('o.status = ?'), args.push(status));
   const { results } = await c.env.DB.prepare(
@@ -351,4 +357,64 @@ admin.get('/reports/summary', async (c) => {
     offersAwaitingReview: awaiting?.n ?? 0,
     awaitingFinalize: finalize?.n ?? 0,
   });
+});
+
+// ── Platform team (A20) ─────────────────────────────────────────────────────
+// Super admins appoint super admins and facilitators by email. The person signs up first; a grant works on their
+// next request. Every change is written to audit_log. Sample accounts can never be appointed.
+
+/** SQL: the user in `col` is a real (non-sample) account, whatever SAMPLE_DATA says. */
+const isRealUser = (env: Env, col: string) => `NOT ${isSampleUser(env, col)}`;
+
+async function team(env: Env): Promise<TeamMember[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT r.user_id, r.role, r.industry_id, u.name, u.email
+       FROM user_roles r JOIN users u ON u.id = r.user_id
+      WHERE r.role IN ('super_admin', 'admin') AND ${notSample(env, 'u.id')}
+      ORDER BY r.role = 'super_admin' DESC, u.name, u.email LIMIT 200`,
+  ).all<{ user_id: string; role: PlatformRole; industry_id: string; name: string | null; email: string }>();
+  return results.map((r) => ({ userId: r.user_id, name: r.name, email: r.email, role: r.role, industryId: r.industry_id }));
+}
+
+admin.get('/team', async (c) => {
+  requireRole(c, 'super_admin');
+  return c.json({ team: await team(c.env) });
+});
+
+admin.post('/team', async (c) => {
+  const me = requireRole(c, 'super_admin');
+  const input = await body(c, TeamGrantSchema);
+  if (isSeedAddress(c.env, input.email)) throw new HttpError(422, 'invalid', 'email: sample accounts cannot join the team');
+  const target = await c.env.DB.prepare('SELECT id FROM users WHERE lower(email) = ?').bind(input.email).first<{ id: string }>();
+  if (!target) throw new HttpError(404, 'not_found', 'No account with this email yet. Ask them to sign up first, then add them.');
+  const industryId = input.role === 'super_admin' ? '*' : input.industryId;
+  if (industryId !== '*' && !(await c.env.DB.prepare('SELECT 1 FROM industries WHERE id = ?').bind(industryId).first())) {
+    throw new HttpError(422, 'invalid', 'industryId: unknown industry');
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare('INSERT OR IGNORE INTO user_roles (user_id, role, industry_id) VALUES (?, ?, ?)').bind(target.id, input.role, industryId),
+    c.env.DB.prepare("INSERT INTO audit_log (actor_id, flow, entity_id, to_state, note) VALUES (?, 'team', ?, ?, ?)")
+      .bind(me.id, target.id, `grant_${input.role}`, `industry ${industryId}`),
+  ]);
+  return c.json({ team: await team(c.env) }, 201);
+});
+
+admin.post('/team/revoke', async (c) => {
+  const me = requireRole(c, 'super_admin');
+  const input = await body(c, TeamRevokeSchema);
+  if (input.role === 'super_admin') {
+    if (input.userId === me.id) throw new HttpError(409, 'self', 'You cannot remove your own super admin role. Ask another super admin.');
+    const others = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM user_roles WHERE role = 'super_admin' AND user_id != ? AND ${isRealUser(c.env, 'user_id')}`,
+    ).bind(input.userId).first<{ n: number }>();
+    if ((others?.n ?? 0) === 0) throw new HttpError(409, 'last', 'Bridge needs at least one super admin.');
+  }
+  const res = await c.env.DB.prepare('DELETE FROM user_roles WHERE user_id = ? AND role = ? AND industry_id = ?')
+    .bind(input.userId, input.role, input.industryId)
+    .run();
+  if (res.meta.changes === 0) throw new HttpError(404, 'not_found', 'That person does not have this role');
+  await c.env.DB.prepare("INSERT INTO audit_log (actor_id, flow, entity_id, to_state, note) VALUES (?, 'team', ?, ?, ?)")
+    .bind(me.id, input.userId, `revoke_${input.role}`, `industry ${input.industryId}`)
+    .run();
+  return c.json({ team: await team(c.env) });
 });
