@@ -320,13 +320,15 @@ admin.get('/reports/summary', async (c) => {
   const p = scope(user, 'p.industry_id');
   const s = scope(user, 'industry_id');
   const q = (sql: string, args: string[]) => c.env.DB.prepare(sql).bind(...args).first<{ n: number }>();
+  // H7: no sample rows in the facilitator's figures either.
+  const ns = (col: string) => notSample(c.env, col);
   const [providers, seekers, published, enrollments, verified, awaiting] = await Promise.all([
-    q(`SELECT COUNT(DISTINCT r.user_id) AS n FROM user_roles r JOIN profiles p ON p.user_id = r.user_id WHERE r.role = 'provider' AND ${p.sql}`, p.args),
-    q(`SELECT COUNT(DISTINCT r.user_id) AS n FROM user_roles r JOIN profiles p ON p.user_id = r.user_id WHERE r.role = 'seeker' AND ${p.sql}`, p.args),
-    q(`SELECT COUNT(*) AS n FROM services WHERE status = 'published' AND ${s.sql}`, s.args),
-    q(`SELECT COUNT(*) AS n FROM enrollments e JOIN services sv ON sv.id = e.service_id WHERE ${scope(user, 'sv.industry_id').sql}`, scope(user, 'sv.industry_id').args),
-    q(`SELECT COUNT(*) AS n FROM outcomes o JOIN profiles p ON p.user_id = o.seeker_id WHERE o.status = 'verified' AND ${p.sql}`, p.args),
-    q(`SELECT COUNT(*) AS n FROM offers WHERE status IN ('submitted','under_review') AND ${s.sql}`, s.args),
+    q(`SELECT COUNT(DISTINCT r.user_id) AS n FROM user_roles r JOIN profiles p ON p.user_id = r.user_id WHERE r.role = 'provider' AND ${p.sql} AND ${ns('r.user_id')}`, p.args),
+    q(`SELECT COUNT(DISTINCT r.user_id) AS n FROM user_roles r JOIN profiles p ON p.user_id = r.user_id WHERE r.role = 'seeker' AND ${p.sql} AND ${ns('r.user_id')}`, p.args),
+    q(`SELECT COUNT(*) AS n FROM services WHERE status = 'published' AND ${s.sql} AND ${ns('created_by')}`, s.args),
+    q(`SELECT COUNT(*) AS n FROM enrollments e JOIN services sv ON sv.id = e.service_id WHERE ${scope(user, 'sv.industry_id').sql} AND ${ns('e.seeker_id')}`, scope(user, 'sv.industry_id').args),
+    q(`SELECT COUNT(*) AS n FROM outcomes o JOIN profiles p ON p.user_id = o.seeker_id WHERE o.status = 'verified' AND ${p.sql} AND ${ns('o.seeker_id')}`, p.args),
+    q(`SELECT COUNT(*) AS n FROM offers WHERE status IN ('submitted','under_review') AND ${s.sql} AND ${ns('provider_id')}`, s.args),
   ]);
   // Live state distribution of each v2 workflow (FL1-FL5), scoped to the admin's industries.
   const byState = async (sql: string, args: string[]) => {
@@ -336,14 +338,14 @@ admin.get('/reports/summary', async (c) => {
   const sv = scope(user, 'sv.industry_id');
   const d = scope(user, 'industry_id');
   const [offerStates, serviceStates, enrollmentStates, outcomeStates, deliveryStates, finalize] = await Promise.all([
-    byState(`SELECT status, COUNT(*) AS n FROM offers WHERE ${s.sql} GROUP BY status`, s.args),
-    byState(`SELECT status, COUNT(*) AS n FROM services WHERE ${s.sql} GROUP BY status`, s.args),
-    byState(`SELECT e.status, COUNT(*) AS n FROM enrollments e JOIN services sv ON sv.id = e.service_id WHERE ${sv.sql} GROUP BY e.status`, sv.args),
-    byState(`SELECT o.status, COUNT(*) AS n FROM outcomes o JOIN profiles p ON p.user_id = o.seeker_id WHERE ${p.sql} GROUP BY o.status`, p.args),
-    byState(`SELECT status, COUNT(*) AS n FROM deliveries WHERE ${d.sql} GROUP BY status`, d.args),
+    byState(`SELECT status, COUNT(*) AS n FROM offers WHERE ${s.sql} AND ${ns('provider_id')} GROUP BY status`, s.args),
+    byState(`SELECT status, COUNT(*) AS n FROM services WHERE ${s.sql} AND ${ns('created_by')} GROUP BY status`, s.args),
+    byState(`SELECT e.status, COUNT(*) AS n FROM enrollments e JOIN services sv ON sv.id = e.service_id WHERE ${sv.sql} AND ${ns('e.seeker_id')} GROUP BY e.status`, sv.args),
+    byState(`SELECT o.status, COUNT(*) AS n FROM outcomes o JOIN profiles p ON p.user_id = o.seeker_id WHERE ${p.sql} AND ${ns('o.seeker_id')} GROUP BY o.status`, p.args),
+    byState(`SELECT status, COUNT(*) AS n FROM deliveries WHERE ${d.sql} AND ${ns('created_by')} GROUP BY status`, d.args),
     q(
       `SELECT COUNT(*) AS n FROM enrollments e JOIN services sv ON sv.id = e.service_id
-        WHERE e.delivery_id IS NULL AND e.status IN ('accepted','in_progress') AND ${sv.sql}`,
+        WHERE e.delivery_id IS NULL AND e.status IN ('accepted','in_progress') AND ${sv.sql} AND ${ns('e.seeker_id')}`,
       sv.args,
     ),
   ]);

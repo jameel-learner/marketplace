@@ -18,7 +18,7 @@ import {
 } from '@bridge/shared';
 import type { AppEnv, Env } from '../../env';
 import { HttpError, body, newId, requireUser } from '../../lib/http';
-import { notSample } from '../../lib/samples';
+import { notSample, samplesHidden } from '../../lib/samples';
 import { activeSuspension, ensurePrinciplesAccepted, joinStatement, memberRole } from '../chapters/repo';
 import {
   MAX_LIST,
@@ -65,7 +65,12 @@ referrals.get('/companies', async (c) => {
   requireUser(c);
   const q = companyKey(c.req.query('q') ?? '');
   if (q.length < 2) return c.json({ companies: [] });
-  const { results } = await c.env.DB.prepare('SELECT id, name FROM companies WHERE normalized_key LIKE ? ORDER BY name LIMIT 20')
+  // H7: with samples hidden, only companies a real person works at or asked about are suggested.
+  const real = samplesHidden(c.env)
+    ? ` AND (EXISTS (SELECT 1 FROM user_workplaces w WHERE w.company_id = companies.id AND ${notSample(c.env, 'w.user_id')})
+          OR EXISTS (SELECT 1 FROM referral_requests r WHERE r.company_id = companies.id AND ${notSample(c.env, 'r.requester_id')}))`
+    : '';
+  const { results } = await c.env.DB.prepare(`SELECT id, name FROM companies WHERE normalized_key LIKE ?${real} ORDER BY name LIMIT 20`)
     .bind(`%${q}%`)
     .all<{ id: string; name: string }>();
   return c.json({ companies: results });

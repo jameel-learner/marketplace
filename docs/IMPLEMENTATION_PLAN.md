@@ -660,8 +660,11 @@ Technical:
 - **Branches (owner):** `main` fast-forwarded to `version3_chapters` (`3932ff4..5f3d9ec`); v2 stays as branch
   `version2_donor_recipient` and tag `v2.0-donor-recipient`.
 - **Not verified:** the owner's own sign-in and the Team tab in production (needs the owner's email code).
-- **Open:** real chapters must be created (all sample chapters are hidden); admin report summary (A17) still counts
-  sample rows; sample mail is refused at sign-in only.
+- **Follow-up (owner):** the Facilitate tab still showed sample figures: the report summary (A17) and its pipeline
+  badges now leave out sample rows, and so do company suggestions in referrals. Overview's 3 donors and 2 recipients are
+  real Gmail sign-ups (4 accounts, one both), not samples. Swept every GET the web app calls; no page hard-codes sample
+  content. `samples.mjs` 20/20, `pnpm smoke` 8 suites green.
+- **Open:** real chapters must be created (all sample chapters are hidden).
 
 ### 2026-11-28: Session 21 (Help released)
 

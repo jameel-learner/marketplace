@@ -34,6 +34,10 @@ ok(Array.isArray(offers) && offers.length === 0, 'facilitator offer queue has no
 const seekers = (await call('GET', '/admin/seekers', sup)).data.seekers;
 ok(Array.isArray(seekers) && !seekers.some((s) => /example/.test(JSON.stringify(s)) || s.id?.startsWith('sk-')), 'seeker triage has no sample seekers', seekers?.slice(0, 2));
 
+const rep = (await call('GET', '/admin/reports/summary', sup)).data;
+ok(rep.publishedServices === 0 && rep.offersAwaitingReview === 0 && Object.keys(rep.pipeline.service).length === 0 && Object.keys(rep.pipeline.offer).length === 0 && Object.keys(rep.pipeline.delivery).length === 0, 'facilitator report and pipeline badges leave out sample rows', rep);
+ok(rep.providers === 0, 'facilitator report counts no sample donors', rep.providers);
+
 console.log('Help still shows the samples, without links into hidden pages');
 for (const k of ['chapters', 'posts', 'services', 'referrals', 'playbook']) {
   const r = (await call('GET', `/help/showcase/${k}`)).data;
@@ -49,6 +53,9 @@ const real = await otp(realEmail);
 await call('PUT', '/me/onboarding', real, { name: 'Launch Tester', industryId: 'it', roles: ['seeker'] });
 const p = await call('POST', '/chapters/proposals', real, { name: 'HR & Career Transitions', description: 'A real chapter with the same name as a hidden sample one.', reason: 'Testing that the name is still reserved.', acceptPrinciplesVersion: 1 });
 ok(p.status === 409 && /already exists/.test(JSON.stringify(p.data)), "a hidden sample chapter's name is still taken (409, not a crash)", p);
+
+const comp = (await call('GET', '/referrals/companies?q=qalam', real)).data;
+ok(Array.isArray(comp.companies) && comp.companies.length === 0, 'company suggestions leave out sample companies', comp);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

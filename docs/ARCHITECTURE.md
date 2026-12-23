@@ -439,7 +439,7 @@ runs show in the Worker's logs (`weekly digest {…}` lines).
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 364 checks; plus `samples.mjs`, 17 checks, against a Worker with `SAMPLE_DATA=help-only`) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 364 checks; plus `samples.mjs`, 20 checks, against a Worker with `SAMPLE_DATA=help-only`) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)
