@@ -150,7 +150,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | A4 | Bundle into programs | Combine services into a learning track. | Phase 2 | Planned |
 | A5 | Demand-informed design | Show unmet needs while designing services. | Phase 2 | Planned |
 | A6 | Approval and publish | Send for provider approval, publish (FL2). Later: scheduled publish, featuring. | MVP | Partial |
-| A7 | Seeker triage queue | Seekers sorted by urgency, then active enrollments. | MVP | Built |
+| A7 | Seeker triage queue | Seekers sorted by urgency, then active enrollments. A recipient is anyone acting as one: the role, active needs or an open application, whatever role they hold now (2026-12-23). | MVP | Built |
 | A8 | Seeker 360 view | Need, matches and history in one place. Later: notes, communication log. | MVP | Partial |
 | A9 | Matching board | Ranked services per seeker with reasons; one-click recommend with a note. | MVP | Built |
 | A10 | Shortlisting for providers | Send a curated shortlist to job and gig providers. | MVP | Planned |
@@ -161,6 +161,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | A15 | Communications | Templated email; later SMS and WhatsApp, bulk by segment. | MVP | Planned |
 | A16 | Moderation | Reports, suspensions, rating review. v3: chapter forum reports and suspensions are built as CH13 (ADR-026); account-wide suspension (`users.status`) and rating review are still planned. | MVP | Planned |
 | A17 | Reports | KPI tiles plus a live workflow-pipeline view (count per state for FL1–FL5, drawn from `flows.ts`). Later: funnel over time, time-to-outcome, unmet demand. | MVP | Partial |
+| A21 | People directory | Facilitator console → People: every real account a facilitator serves (super admins: everyone; facilitators: their industries plus people with no industry yet), newest first, with roles, industry, join date, whether they finished signing up, offerings by status, active needs, applications by status, chapters (sample chapters flagged as hidden), and a "waiting on you" count (offerings to review plus applications to decide). Filters (waiting, donors, recipients, not onboarded, in a hidden chapter), search, and links to the offer inbox, their needs and matches, applications, and email. Personal details are shown to facilitators only. | MVP | Built |
 | A20 | Platform team (Super Admin) | Facilitator console → Team (super admins only): add a person who has signed up as a **super admin** or a **facilitator** (all industries or one) by email, and remove them. Nobody removes their own super admin role or the last real super admin; sample accounts can never be appointed. Every change is written to `audit_log`; it works on the person's next page load. | MVP | Built |
 | A18 | Configuration (Super Admin) | Industries, domains, skills, role profiles, service types, weights. Seeded as data now; admin UI later. | MVP | Partial |
 | A19 | Finalize into training batches and projects | "Ready to finalize" queue of accepted recipients not yet placed, grouped by service. Offerings become **training batches**, company listings become **projects to execute**; each has start and end dates and a milestone timeline (FL5). Facilitators and the delivering donors tick milestones; recipients see their own batch without other members' names. | MVP | Built |
@@ -493,6 +494,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-12-23 | A21 Built (People directory); A7 triage includes anyone with needs or an open application. Group website feedback recorded as plan phase V3.F (not built). |
 | 2026-12-23 | **Launch.** H7 built: sample data only inside Help (`SAMPLE_DATA`, ADR-031, ADR-032); A20 Built (platform team: super admins appoint super admins and facilitators); T6 demo login off in production. |
 | 2026-11-28 | Help assistant built: HL1–HL5 Built, HL6 Partial (ADR-030, ADR-031, migration 0011). Owner decision: once real users arrive, sample data is shown only inside Help (task H7). |
 | 2026-11-28 | Planned the help assistant: HL1–HL6 (ADR-030, ADR-031). CH11 digest released to production (`e623ca3`). |

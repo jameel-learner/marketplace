@@ -38,6 +38,7 @@ import type {
 import type { FlowId } from './flows';
 import type { AppMeta } from './modules';
 import type { TeamGrant, TeamMember, TeamRevoke } from './team';
+import type { Person } from './people';
 import type {
   AutoJoinInput,
   ChapterContactInput,
@@ -214,6 +215,8 @@ export function createApiClient(opts: ApiClientOptions) {
     adminOutcomes: (status?: string) =>
       request<{ outcomes: Outcome[] }>('GET', `/admin/outcomes${qs({ status })}`),
     adminReport: () => request<ReportSummary>('GET', '/admin/reports/summary'),
+    // A21 people directory (facilitators: their industries; super admins: everyone).
+    adminPeople: () => request<{ people: Person[] }>('GET', '/admin/people'),
     // A20 platform team (super admins only).
     adminTeam: () => request<{ team: TeamMember[] }>('GET', '/admin/team'),
     adminTeamGrant: (input: TeamGrant) => request<{ team: TeamMember[] }>('POST', '/admin/team', input),

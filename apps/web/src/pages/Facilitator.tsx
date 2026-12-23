@@ -2,7 +2,7 @@
  * Facilitator console (flowchart: "Facilitators · Match donors and recipients, finalize").
  * Curate donor offers into services, match recipients with explained scores, manage
  * enrollments, then finalize matches into training batches and projects with timelines.
- * @feature A1 A2 A3 A6 A7 A8 A9 A11 A14 A17 A19 A20 CH10
+ * @feature A1 A2 A3 A6 A7 A8 A9 A11 A14 A17 A19 A20 A21 CH10
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -43,13 +43,15 @@ import { stagger } from '../lib/motion';
 import { Thread } from './Donor';
 import { RoleChip } from './Recipient';
 import { TeamTab } from './Team';
+import { PeopleTab } from './People';
 
-const TABS = ['Overview', 'Donor offers', 'Services', 'Match recipients', 'Enrollments', 'Batches & projects', 'Outcomes', 'Team'] as const;
+const TABS = ['Overview', 'People', 'Donor offers', 'Services', 'Match recipients', 'Enrollments', 'Batches & projects', 'Outcomes', 'Team'] as const;
 type Tab = (typeof TABS)[number];
 
 export function FacilitatorPage() {
   const { data: me, isLoading } = useMe();
   const [tab, setTab] = useState<Tab>('Overview');
+  const [recipient, setRecipient] = useState<string | null>(null);
   if (isLoading) return <Loading />;
   const isAdmin = me?.roles.includes('admin') || me?.roles.includes('super_admin');
   if (!me || !isAdmin) return <Empty>The facilitator console is for Bridge facilitators.</Empty>;
@@ -70,7 +72,14 @@ export function FacilitatorPage() {
       {tab === 'Overview' && <Overview go={setTab} />}
       {tab === 'Donor offers' && <OfferInbox industryId={me.profile.industryId ?? 'it'} />}
       {tab === 'Services' && <ServicesTab />}
-      {tab === 'Match recipients' && <MatchTab />}
+      {tab === 'People' && (
+        <PeopleTab
+          openOffers={() => setTab('Donor offers')}
+          openRecipient={(id) => (setRecipient(id), setTab('Match recipients'))}
+          openEnrollments={() => setTab('Enrollments')}
+        />
+      )}
+      {tab === 'Match recipients' && <MatchTab initial={recipient} />}
       {tab === 'Enrollments' && <EnrollmentsTab />}
       {tab === 'Batches & projects' && <DeliveriesTab />}
       {tab === 'Outcomes' && <OutcomesTab />}
@@ -339,8 +348,8 @@ function ServicesTab() {
 
 // ── Match recipients (A7, A8, A9) ───────────────────────────────────────────
 
-function MatchTab() {
-  const [selected, setSelected] = useState<string | null>(null);
+function MatchTab({ initial = null }: { initial?: string | null }) {
+  const [selected, setSelected] = useState<string | null>(initial);
   const q = useQuery({ queryKey: ['admin', 'seekers'], queryFn: api.adminSeekers });
   return (
     <div className="grid gap-6 lg:grid-cols-5">

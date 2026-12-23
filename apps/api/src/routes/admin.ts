@@ -14,6 +14,8 @@ import {
   TeamRevokeSchema,
   deliveryKindFor,
   type ServiceType,
+  type Person,
+  type Role,
   type TeamMember,
   type PlatformRole,
 } from '@bridge/shared';
@@ -123,11 +125,14 @@ admin.get('/seekers', async (c) => {
     `SELECT u.id, u.name, p.current_status, p.years_experience, n.goal_type, n.urgency,
             (SELECT COUNT(*) FROM enrollments e WHERE e.seeker_id = u.id AND e.status IN ('applied','accepted','in_progress','waitlisted')) AS active
        FROM users u
-       JOIN user_roles r ON r.user_id = u.id AND r.role = 'seeker'
        JOIN profiles p ON p.user_id = u.id
        LEFT JOIN seeker_needs n ON n.id = (
          SELECT id FROM seeker_needs WHERE user_id = u.id AND active = 1 ORDER BY horizon = 'short' DESC, created_at DESC LIMIT 1)
       WHERE ${s.sql} AND ${notSample(c.env, 'u.id')}
+        -- A7: a recipient is anyone acting as one: the role, active needs, or an open application (whatever role they hold now).
+        AND (EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'seeker')
+          OR EXISTS (SELECT 1 FROM seeker_needs x WHERE x.user_id = u.id AND x.active = 1)
+          OR EXISTS (SELECT 1 FROM enrollments x WHERE x.seeker_id = u.id AND x.status IN ('recommended','applied','accepted','in_progress','waitlisted')))
       ORDER BY CASE n.urgency WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END, active, u.name`,
   )
     .bind(...s.args)
@@ -419,4 +424,57 @@ admin.post('/team/revoke', async (c) => {
     .bind(me.id, input.userId, `revoke_${input.role}`, `industry ${input.industryId}`)
     .run();
   return c.json({ team: await team(c.env) });
+});
+
+// ── People directory (A21) ──────────────────────────────────────────────────
+// Every real account a facilitator may serve (super admins: all; facilitators: their industries plus people who have
+// not chosen one yet), newest first, with what each has done and what waits for a facilitator. Capped at 500.
+
+const counts = (v: unknown): Record<string, number> =>
+  Object.fromEntries(
+    String(v ?? '')
+      .split(',')
+      .filter(Boolean)
+      .map((pair) => pair.split(':'))
+      .map(([k, n]) => [k!, Number(n)]),
+  );
+
+admin.get('/people', async (c) => {
+  const user = c.get('user')!;
+  const ids = adminIndustries(user);
+  const scopeSql = ids === null ? '1 = 1' : `(p.industry_id IS NULL OR p.industry_id IN (${ids.map(() => '?').join(',') || "''"}))`;
+  const { results } = await c.env.DB.prepare(
+    `SELECT u.id, u.name, u.email, u.created_at, p.industry_id, p.user_id IS NOT NULL AS onboarded,
+            (SELECT group_concat(role) FROM user_roles r WHERE r.user_id = u.id) AS roles,
+            (SELECT group_concat(status || ':' || n) FROM (SELECT status, COUNT(*) AS n FROM offers WHERE provider_id = u.id GROUP BY status)) AS offers,
+            (SELECT group_concat(goal_type) FROM seeker_needs WHERE user_id = u.id AND active = 1) AS needs,
+            (SELECT group_concat(status || ':' || n) FROM (SELECT status, COUNT(*) AS n FROM enrollments WHERE seeker_id = u.id GROUP BY status)) AS applications,
+            (SELECT json_group_array(json_object('slug', ch.slug, 'name', ch.name, 'hidden', ${isSampleUser(c.env, 'ch.proposed_by')}))
+               FROM chapter_members m JOIN chapters ch ON ch.id = m.chapter_id WHERE m.user_id = u.id AND m.status = 'active') AS chapters
+       FROM users u LEFT JOIN profiles p ON p.user_id = u.id
+      WHERE ${notSample(c.env, 'u.id')} AND ${scopeSql}
+        AND NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role IN ('admin', 'super_admin'))
+      ORDER BY u.created_at DESC LIMIT 500`,
+  )
+    .bind(...(ids ?? []))
+    .all<Record<string, unknown>>();
+  const people: Person[] = results.map((r) => {
+    const offers = counts(r.offers);
+    const applications = counts(r.applications);
+    return {
+      id: String(r.id),
+      name: (r.name as string | null) ?? null,
+      email: String(r.email),
+      roles: String(r.roles ?? '').split(',').filter(Boolean) as Role[],
+      industryId: (r.industry_id as string | null) ?? null,
+      onboarded: Number(r.onboarded) === 1,
+      joinedAt: String(r.created_at),
+      offers,
+      needs: String(r.needs ?? '').split(',').filter(Boolean),
+      applications,
+      chapters: (JSON.parse(String(r.chapters ?? '[]')) as { slug: string; name: string; hidden: number }[]).map((ch) => ({ ...ch, hidden: Number(ch.hidden) === 1 })),
+      waiting: (offers.submitted ?? 0) + (offers.under_review ?? 0) + (applications.applied ?? 0),
+    };
+  });
+  return c.json({ people });
 });

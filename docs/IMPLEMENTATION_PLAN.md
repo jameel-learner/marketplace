@@ -15,7 +15,8 @@ service tagging, forum, help requests, referrals, recognition). The web side of 
 FEATURES.md as it arrives. The forum is ready to show the group; its provisional rules (ADR-022) are listed under
 Open questions.
 **Launched 2026-12-23 (Session 22):** real users sign up; sample data shows only inside Help; the owner is super admin.
-**Next task:** set up real chapters (proposals approved by the owner, or real leads), then H5 owner screen for Help usage
+**Next task:** owner's go-ahead on the group feedback (V3.F: terms, simple structure, privacy, case stages); set up real
+chapters (then invite the three members of hidden sample chapters); then H5 owner screen for Help usage
 and the B9 pre-launch items (auth rate-limit rule). Mobile (V3.7) is on hold (owner, 2026-11-28). GitHub pushes go over
 SSH. Never run seed packs or `wipe.sql` against production now that real users exist. Run `pnpm smoke` (with
 `pnpm dev`) as well as `pnpm verify` before and after; release by DEPLOYMENT.md B13.
@@ -101,6 +102,7 @@ again on the same database without errors.
   - [ ] H5 Usage counts for the owner (counts stored; a screen for the owner still to do). Features: HL6
   - [ ] H6 Owner: create an OpenRouter key, set `OPENROUTER_API_KEY` (secret, and `.dev.vars` for local builds), set a spending limit on OpenRouter. Secret set in production; `.dev.vars` not yet saved locally (no vectors yet).
   - [x] H7 Sample data only inside Help (owner decision, ADR-031, ADR-032): `SAMPLE_DATA = "help-only"` hides sample-owned rows from live lists, pages, counts, queues, matches and referral routes; demo login off; `DEMO_INBOX` removed. Released at the launch, 2026-12-23. Features: HL4 T6
+  - [x] H9 People directory and recipient triage fix (owner, after the launch): Facilitator console → People; triage lists anyone with needs or an open application. Features: A21 A7
   - [x] H8 Platform team (launch): super admins appoint super admins and facilitators (Facilitator console → Team); first real super admin granted on production. Features: A20
 - [ ] V3.10 Release: API tests for FL6–FL8 and anonymity, deploy v3 per DEPLOYMENT.md B12, verify v2 rollback and roll forward, merge `version3_chapters` into `main`.
 
@@ -146,6 +148,24 @@ The summary is below; full reasoning is in [DECISIONS.md](DECISIONS.md).
 - Help requests are `help` posts with FL8; triage has its own endpoint; the team gets a help desk (ADR-023).
 - Referrals are a module; workplaces are private; forwarding is by one-time link, no email to non-members (ADR-024, provisional).
 - Recognition: point rules as data, one award hook after flow moves, members-only people boards (ADR-025, provisional).
+
+## V3.F Group website feedback (2026-12-23, not built yet)
+
+From the group's website review, after the launch. The group said these will be refined once members have gone
+through the site, so they wait for the owner's go-ahead. Bridge branding stays (no organisation names in the app).
+
+- [x] F1 Remove courses and old data: done by H7 (sample data only inside Help; ADR-031, ADR-032).
+- [ ] F2 Terminology: "Donor" → **Opportunity Provider** (jobs, internships, training, space); "Recipient" / "Seeker" →
+  **Job Seeker** or **Learner**; people offering guidance listed as **Mentors**. UI labels live in `ROLE_LABELS`
+  (ADR-015), so role codes, routes and data stay; Help, emails and FEATURES wording follow.
+- [ ] F3 Simple structure: Home with three choices ("I need help", "I can help", "Find a mentor"); About; Services
+  (counselling, training, internships, mentorship); Careers and Opportunities (verified listings); Mentor Directory (by
+  domain); Register / Contact; Privacy and Terms. Hide advanced pages behind these.
+- [ ] F4 Privacy by default: collect the minimum, consent before saving, personal details visible only to facilitators
+  (already true for contact details: CH3, ADR-020; A21 shows them to facilitators only), Privacy and Terms page.
+- [ ] F5 Simple case tracking: each person's case moves new → contacted → connected → placed (a new flow, FL9, in
+  flows.ts and FEATURES; shown in People, A21).
+- [ ] F6 Members review the site and send inputs (group action, not a build task).
 
 ## Open questions (owner to decide)
 
@@ -636,6 +656,24 @@ Technical:
   as a read-only showcase; open question: hide samples from live lists once real users arrive); ARCHITECTURE §16;
   plan tasks H1–H6; `HL` prefix in `check:trace`. Checked: OpenRouter has an OpenAI-compatible embeddings endpoint and
   gpt-4o-mini at $0.15 / $0.60 per million tokens.
+
+### 2026-12-23: Session 23 (People directory, recipient fix, group feedback)
+
+- **Owner:** as super admin could not see the real donors and recipients anywhere, or anything to approve.
+- **Found (production, statuses only):** no real offering submitted yet (nothing to approve); two recipients were in
+  Match recipients with no needs; a Civil account that had re-onboarded as donor only still had 2 needs and an
+  application to a sample training (sv-209), so it showed nowhere; three people were members of sample chapters (All
+  IT, AI) that H7 hides. There was no list of people in the console at all.
+- **Built:** A21 People tab (`/admin/people`, `apps/web/src/pages/People.tsx`); A7 triage now includes anyone with
+  active needs or an open application (re-onboarding replaces roles, which is how the Civil account lost the recipient
+  role; their roles were left as they chose).
+- **Done on production (owner decision):** the application to the hidden sample training was declined
+  (`applied → rejected`, written like `recordTransition`: status, `updated_at`, an `admin_note` the person sees, and an
+  `audit_log` row with the owner as actor).
+- **Feedback:** the group's website review recorded as phase V3.F (F1 done by H7; F2–F5 wait for the owner).
+- **Verified:** `pnpm smoke` (9 suites, 377 checks, people 13 new), `samples.mjs` 21/21 in hidden mode, People tab
+  and "Needs and matches" checked in Chrome (no console errors).
+- **Open:** invite the three members of hidden chapters into real chapters once those exist.
 
 ### 2026-12-23: Session 22 (Launch)
 
