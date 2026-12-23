@@ -320,7 +320,10 @@ packs 4–8 loaded (9 chapters, 39 memberships, 12 posts, 5 referral requests, 1
 `969376b3-19f2-4163-a353-95af32074897`. Live checks passed (below). Use the same steps for later v3 releases, skipping
 what is already applied (`db:migrate:remote` only applies new files; never reload a sample pack).
 
-**Later releases:** 2026-12-23 `a59907f` from `main` (A21 People, A7 triage fix): bookmark
+**Later releases:** 2026-12-23 `9e4af4a` from `main` (terminology, ADR-034): bookmark
+`0000011e-00000000-0000514a-ea560523ed2a955a578eaeb81cb5de5c`, no migration, Worker version
+`77b516dd-d3b2-4929-99a8-8e346e31c6c4`.
+2026-12-23 `a59907f` from `main` (A21 People, A7 triage fix): bookmark
 `0000011c-00000000-0000514a-b04f3ee966fe555e7409b7d6ce660921`, no migration, Worker version
 `0422cc6e-0a90-4b80-8188-d59bba7b290a`. One application to a hidden sample training declined on the owner's decision
 (Session 23).
