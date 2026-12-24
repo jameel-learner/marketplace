@@ -326,7 +326,10 @@ packs 4–8 loaded (9 chapters, 39 memberships, 12 posts, 5 referral requests, 1
 `969376b3-19f2-4163-a353-95af32074897`. Live checks passed (below). Use the same steps for later v3 releases, skipping
 what is already applied (`db:migrate:remote` only applies new files; never reload a sample pack).
 
-**Later releases:** 2026-12-24 `26e578e` from `main` (offers convert only through Build service): bookmark
+**Later releases:** 2026-12-24 `0901338` from `main` (open services and batches, ADR-036; recurring or one-time, ADR-037):
+bookmark `00000133-00000000-0000514b-204426c98d968dce3a7809debf0328d0`, migration 0013 (`services.runs`), Worker version
+`2bf95cad-424d-4978-a32b-b1c567b80c57`.
+2026-12-24 `26e578e` from `main` (offers convert only through Build service): bookmark
 `0000012e-00000000-0000514b-e69f16875667210e39b31df8bd9710af`, no migration, Worker version
 `d39d473c-b8f8-4002-8f67-aff4d216d732`. Offering `of-031df34b-8e61` put back to "in design" on the owner's request.
 2026-12-23 `16fe007` from `main` (simple site structure, ADR-035): bookmark
