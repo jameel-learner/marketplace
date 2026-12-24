@@ -40,7 +40,16 @@ async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): P
     if (!o) return null;
     if (o.provider_id === user.id) actors.push('provider');
     if (hasRole(user, 'admin', o.industry_id)) actors.push('admin');
-    return { status: o.status, actors, table: 'offers' };
+    return {
+      status: o.status,
+      actors,
+      table: 'offers',
+      // A3: "converted" means a service exists. Only the service builder (POST /admin/services) converts, because it
+      // creates the service and converts the offer together; a bare status change would leave nothing to publish.
+      guard: async (to) => {
+        if (to === 'converted') throw new HttpError(409, 'use_builder', 'Use "Build service": it creates the service and converts the offer in one step.');
+      },
+    };
   }
   if (flow === 'service') {
     const s = await getService(env, id);

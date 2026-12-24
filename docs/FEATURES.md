@@ -499,6 +499,7 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | A3: an offer is converted only by Build service (which creates the service); the bare "Converted" status button is gone and the API refuses it. End-to-end smoke suite for the whole offering-to-batch path. |
 | 2026-12-23 | Simple site structure (group review, ADR-035, V3.F F3): U7, U8, U9, S18, S19 Built; migration 0012 (`contact_messages`). |
 | 2026-12-23 | Terminology (group review, ADR-034, V3.F F2): Donor → Opportunity provider, Recipient → Job seeker (or learner); landing and onboarding choices "I can help" / "I need help". Labels only: role codes, routes and data unchanged. |
 | 2026-12-23 | A21 Built (People directory); A7 triage includes anyone with needs or an open application. Group website feedback recorded as plan phase V3.F (not built). |

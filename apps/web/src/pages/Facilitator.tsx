@@ -91,7 +91,8 @@ export function FacilitatorPage() {
 /** Buttons for every move the facilitator may make, straight from flows.ts. */
 function FlowButtons({ flow, id, status, onDone }: { flow: FlowId; id: string; status: string; onDone: () => void }) {
   const move = useMutation({ mutationFn: (to: string) => api.transition(flow, id, to), onSuccess: onDone });
-  const options = nextStates(FLOWS[flow], status, 'admin');
+  // A3: an offer is converted only by "Build service" (it creates the service too), never by a bare status button.
+  const options = nextStates(FLOWS[flow], status, 'admin').filter((to) => !(flow === 'offer' && to === 'converted'));
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {options.map((to) => (
@@ -250,7 +251,7 @@ function OfferInbox({ industryId }: { industryId: string }) {
               <span className="chip">{COST_MODEL_LABELS[o.costModel]}{o.costNote ? `: ${o.costNote}` : ''}</span>
               <StatusBadge status={o.status} />
               <FlowButtons flow="offer" id={o.id} status={o.status} onDone={refresh} />
-              {o.status === 'in_design' && <button className="btn-primary btn-sm" onClick={() => setBuilding(o)}>Build service</button>}
+              {o.status === 'in_design' && <button className="btn-primary btn-sm" onClick={() => setBuilding(o)} title="Creates the service from this offer and marks the offer converted">Build service</button>}
               <button className="btn-secondary btn-sm" onClick={() => setThread(thread === o.id ? null : o.id)}>Thread</button>
             </div>
             <div className="flex flex-wrap gap-1.5">{o.skillIds.map((id) => <span key={id} className="chip">{skillNames[id] ?? id}</span>)}</div>

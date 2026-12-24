@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const api = join(here, '..', '..', 'apps', 'api');
-const ALL = ['chapters', 'forum', 'help', 'referrals', 'recognition', 'digest', 'assistant', 'team', 'people', 'site'];
+const ALL = ['chapters', 'forum', 'help', 'referrals', 'recognition', 'digest', 'assistant', 'team', 'people', 'site', 'match'];
 const asked = process.argv.slice(2);
 const suites = asked.length ? asked : ALL;
 const unknown = suites.filter((s) => !ALL.includes(s));

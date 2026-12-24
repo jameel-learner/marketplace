@@ -93,7 +93,7 @@ pnpm verify           # typecheck + tests + docs/code traceability check
 ### A-smoke. API smoke suites (v3, local only)
 
 With `pnpm dev` running, `pnpm smoke` runs the chapters, forum, help, referrals and recognition suites
-(`scripts/smoke/`, 389 checks, including the platform team, people directory and public site), reloading the sample data before each and leaving clean sample data behind. It wipes
+(`scripts/smoke/`, 412 checks, including the platform team, people directory, public site and the whole offering-to-batch path), reloading the sample data before each and leaving clean sample data behind. It wipes
 the **local** database only. `pnpm smoke forum help` runs some; `SMOKE_PORT=8790 pnpm smoke` targets a Worker on
 another port (for example when `pnpm dev` is busy or stuck: `cd apps/api && npx wrangler dev --port 8790`). Details: `scripts/smoke/README.md`.
 

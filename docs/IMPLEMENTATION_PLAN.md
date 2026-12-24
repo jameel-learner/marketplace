@@ -686,6 +686,10 @@ Technical:
   The shared `btn` style now keeps labels on one line and never shrinks (`whitespace-nowrap shrink-0`); the offering
   card header wraps on small screens instead. "+ Offer an opportunity" (dropped from the header by the F3 menu change)
   is back for opportunity providers on wide screens. Checked in Chrome.
+- **Match blocked (owner, 2026-12-24):** the owner's AI training offering was moved to "converted" with the status
+  button, which created no service, so there was nothing to publish or match. Fix: only Build service converts (API
+  guard on the offer flow, button hidden). Repairing the production offering back to "in design" was not allowed by
+  the session's permission check; the owner can submit the offering again. `match.mjs` (23) proves the whole path.
 - **Open:** invite the three members of hidden chapters into real chapters once those exist; F4 consent at registration.
 
 ### 2026-12-23: Session 22 (Launch)
