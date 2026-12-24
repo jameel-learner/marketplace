@@ -688,8 +688,9 @@ Technical:
   is back for opportunity providers on wide screens. Checked in Chrome.
 - **Match blocked (owner, 2026-12-24):** the owner's AI training offering was moved to "converted" with the status
   button, which created no service, so there was nothing to publish or match. Fix: only Build service converts (API
-  guard on the offer flow, button hidden). Repairing the production offering back to "in design" was not allowed by
-  the session's permission check; the owner can submit the offering again. `match.mjs` (23) proves the whole path.
+  guard on the offer flow, button hidden). On the owner's request the production offering was put back to "in design"
+  (status, `updated_at`, audit row with the owner as actor, only if no service was attached), so Build service can
+  create its service. Released `26e578e`. `match.mjs` (23) proves the whole path.
 - **Open:** invite the three members of hidden chapters into real chapters once those exist; F4 consent at registration.
 
 ### 2026-12-23: Session 22 (Launch)
