@@ -116,6 +116,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | P12 | Recognition | Badges, public impact profile, shareable certificate of contribution. | Phase 2 | Planned |
 | P13 | Organisation accounts | One company, many recruiters or trainers. | Phase 3 | Planned |
 | P14 | Offerings with cost | Opportunity provider page "Offerings" box: training modules, mentoring, workshops, programmes, coaching and mock interviews, each with a cost model (free, fee, stipend) and the amount or terms. | MVP | Built |
+| P16 | Run my own batches | Opportunity provider page "Applications and next batch" (ADR-036): for the services I deliver, accept or decline applications, see who is waiting for the next batch, and form a batch (or project) or add people to one that is planned or running, with the same form facilitators use. | V3 | Built |
 | P15 | Company listings | Opportunity provider page "Company listings" box: job opportunities, paid gigs and **franchises**, with the company (defaults to the opportunity provider's organisation) and pay or investment (salaried, paid gig, franchise investment). | MVP | Built |
 
 ### Job seeker / Service Seeker (S)
@@ -148,7 +149,7 @@ v2 stays deployable from `version2_donor_recipient` (tag `v2.0-donor-recipient`)
 | --- | --- | --- | --- | --- |
 | A1 | Offer inbox | Submitted offers scoped to the admin's industries, filter by state. | MVP | Built |
 | A2 | Provider vetting | Move offers through review (FL1). Later: identity checks, intro call, trust score. | MVP | Partial |
-| A3 | Service builder | Turn an in-design offer into a draft service; the offer becomes "converted". | MVP | Built |
+| A3 | Service builder | Turn an in-design offer into a draft service; the offer becomes "converted" (only here: the bare status move is refused). Choose how it **runs** (ADR-037): **recurring** (always open, batches one after another, seats = batch size; default for training, programmes, mentoring, counselling, mock interviews) or **one-time** (seats = total places, one batch or project, applications close when it starts and the service completes with it; default for workshops and listings). | MVP | Built |
 | A4 | Bundle into programs | Combine services into a learning track. | Phase 2 | Planned |
 | A5 | Demand-informed design | Show unmet needs while designing services. | Phase 2 | Planned |
 | A6 | Approval and publish | Send for provider approval, publish (FL2). Later: scheduled publish, featuring. | MVP | Partial |
@@ -304,7 +305,11 @@ Initial state: `draft`. An Admin's service builder (A3) moves `in_design → con
 
 ### FL2 Service: a curated listing from draft to archive
 
-Initial state: `draft`. Publishing requires the provider's approval first (P5 → A6).
+Initial state: `draft`. Publishing requires the provider's approval first (P5 → A6). A published service stays open and
+keeps taking job seekers; each batch (FL5) has its own in progress and completed (ADR-036). Facilitators can pause new
+applications (`enrollment_closed`), reopen, or retire it (`archived`). `in_delivery` and `completed` remain only for
+services that reached them before ADR-036. A **one-time** service (ADR-037) closes to new applications when its batch
+or project starts and moves to `completed` when it completes (`enrollment_closed → completed`, done automatically).
 
 <!-- flow:service -->
 | From | To | Actors |
@@ -314,8 +319,11 @@ Initial state: `draft`. Publishing requires the provider's approval first (P5 �
 | pending_approval | approved | provider |
 | approved | published | admin |
 | published | enrollment_closed | admin |
-| published | in_delivery | admin, provider |
-| enrollment_closed | in_delivery | admin, provider |
+| enrollment_closed | published | admin |
+| published | archived | admin |
+| enrollment_closed | archived | admin |
+| enrollment_closed | completed | admin, provider |
+| in_delivery | published | admin |
 | in_delivery | completed | admin, provider |
 | completed | archived | admin |
 
@@ -349,8 +357,12 @@ Initial state: `reported` (S13).
 
 ### FL5 Delivery: a training batch or a project to execute
 
-Initial state: `planned`, created when a facilitator finalizes matches (A19). Offerings run as batches, company
-listings as projects. Opportunity providers delivering the service can start and complete it; only facilitators cancel.
+Initial state: `planned`, created when a facilitator or a provider of the service forms it from the people waiting
+(A19, P16). Offerings run as batches, company listings as projects. A service runs many batches, one after another,
+and stays open meanwhile (ADR-036). Starting a batch starts its accepted members (FL3 `accepted → in_progress`);
+completing it completes those in progress; cancelling it returns members who had not started to the queue. An
+offering's seats are its batch size (a batch holds at most that many); a listing's seats are its positions. Opportunity
+providers delivering the service can start and complete it; only facilitators cancel.
 
 <!-- flow:delivery -->
 | From | To | Actors |
@@ -499,6 +511,8 @@ shown on screen locally and emailed to the `DEMO_INBOX` secret in production. `s
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | Recurring or one-time services (ADR-037, migration 0013 `services.runs`): one-time services fill, take one batch or project, close when it starts and complete with it (FL2 `enrollment_closed → completed`). |
+| 2026-12-24 | Services stay open; batches carry in progress and completed (ADR-036): FL2 loses `published/enrollment_closed → in_delivery` and gains reopen and archive; FL5 moves its members; offering seats are the batch size; P16 Built (providers form batches). |
 | 2026-12-24 | A3: an offer is converted only by Build service (which creates the service); the bare "Converted" status button is gone and the API refuses it. End-to-end smoke suite for the whole offering-to-batch path. |
 | 2026-12-23 | Simple site structure (group review, ADR-035, V3.F F3): U7, U8, U9, S18, S19 Built; migration 0012 (`contact_messages`). |
 | 2026-12-23 | Terminology (group review, ADR-034, V3.F F2): Donor → Opportunity provider, Recipient → Job seeker (or learner); landing and onboarding choices "I can help" / "I need help". Labels only: role codes, routes and data unchanged. |

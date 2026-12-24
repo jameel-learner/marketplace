@@ -21,7 +21,10 @@ import {
   OUTCOME_FLOW,
   SCHEDULES,
   SERVICE_FLOW,
+  SERVICE_RUNS,
+  SERVICE_RUNS_LABELS,
   SERVICE_TYPE_LABELS,
+  defaultRuns,
   deliveryKindFor,
   familyOf,
   nextStates,
@@ -33,10 +36,11 @@ import {
   type MilestoneInput,
   type Offer,
   type ServiceInput,
+  type ServiceRuns,
   type ServiceType,
 } from '@bridge/shared';
 import { api, useMe, useSkillNames } from '../api';
-import { DeliveryCard } from '../components/Delivery';
+import { BatchForm, DeliveryCard } from '../components/Delivery';
 import { Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, ScoreRing, StatTile, StatusBadge, TypeTile, toneOf } from '../components/ui';
 import { BuilderChapterPicker } from '../modules/chapters/ServiceChapters';
 import { stagger } from '../lib/motion';
@@ -278,6 +282,7 @@ function ServiceBuilder({ offer, onDone }: { offer: Offer; onDone: () => void })
     seats: offer.capacity,
     costModel: offer.costModel,
     budget: offer.costNote ?? '',
+    runs: defaultRuns(offer.serviceType),
     offerIds: [offer.id],
     providerIds: [offer.providerId],
     duration: '',
@@ -304,6 +309,13 @@ function ServiceBuilder({ offer, onDone }: { offer: Offer; onDone: () => void })
         <select className="input" value={form.mode} onChange={(e) => set('mode', e.target.value as ServiceInput['mode'])}>{MODES.map((m) => <option key={m} value={m}>{stateLabel(m)}</option>)}</select>
         <select className="input" value={form.schedule} onChange={(e) => set('schedule', e.target.value as ServiceInput['schedule'])}>{SCHEDULES.map((s) => <option key={s} value={s}>{stateLabel(s)}</option>)}</select>
         <select className="input" value={form.costModel} onChange={(e) => set('costModel', e.target.value as ServiceInput['costModel'])}>{COST_MODELS.map((s) => <option key={s} value={s}>{COST_MODEL_LABELS[s]}</option>)}</select>
+        <label className="md:col-span-4 flex flex-wrap items-center gap-2 text-sm">
+          <span className="label mb-0">Runs</span>
+          <select className="input w-auto" value={form.runs ?? defaultRuns(form.serviceType)} onChange={(e) => set('runs', e.target.value as ServiceRuns)} aria-label="Runs">
+            {SERVICE_RUNS.map((r) => <option key={r} value={r}>{SERVICE_RUNS_LABELS[r]}</option>)}
+          </select>
+          <span className="text-xs text-subtle">{(form.runs ?? defaultRuns(form.serviceType)) === 'recurring' ? 'Always open; seats are the size of each batch.' : 'Seats are the total places; it closes when its batch or project starts and completes with it.'}</span>
+        </label>
         <input className="input" value={form.budget ?? ''} onChange={(e) => set('budget', e.target.value)} placeholder="Amount or terms" />
         <input className="input" value={form.duration ?? ''} onChange={(e) => set('duration', e.target.value)} placeholder="Duration, e.g. 6 weeks" />
         <input className="input" type="number" value={form.seats ?? ''} onChange={(e) => set('seats', e.target.value ? Number(e.target.value) : null)} placeholder="Seats or openings" />
@@ -336,7 +348,7 @@ function ServicesTab() {
             <div key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
               <TypeTile type={s.serviceType} size="sm" />
               <Link to={`/services/${s.id}`} className="min-w-0 flex-1 font-medium hover:text-brand-700">{s.title}</Link>
-              <span className="text-xs text-muted">{s.industryId} · {s.seatsTaken}{s.seats ? `/${s.seats}` : ''} taken</span>
+              <span className="text-xs text-muted">{s.industryId} · {s.runs === 'recurring' ? `Recurring · ${s.queued} waiting for a batch` : `One-time · ${s.seatsTaken}${s.seats ? `/${s.seats}` : ''} places filled`}</span>
               <StatusBadge status={s.status} />
               <FlowButtons flow="service" id={s.id} status={s.status} onDone={() => qc.invalidateQueries({ queryKey: ['admin'] })} />
             </div>
@@ -450,23 +462,6 @@ function EnrollmentsTab() {
 
 // ── Finalize: training batches and projects (A19, FL5) ──────────────────────
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
-
-/** Sensible default timelines; the facilitator edits them before saving. */
-function defaultMilestones(kind: DeliveryKind): MilestoneInput[] {
-  return kind === 'batch'
-    ? [
-        { title: 'Orientation', dueOn: addDays(7) },
-        { title: 'Mid-batch review', dueOn: addDays(28) },
-        { title: 'Capstone and certificate', dueOn: addDays(49) },
-      ]
-    : [
-        { title: 'Kick-off and access', dueOn: addDays(7) },
-        { title: 'First delivery', dueOn: addDays(28) },
-        { title: 'Handover and sign-off', dueOn: addDays(49) },
-      ];
-}
 
 function DeliveriesTab() {
   const [kind, setKind] = useState<'' | DeliveryKind>('');
@@ -541,7 +536,7 @@ function FinalizeQueue({ enrollments, loading, deliveries }: { enrollments: Enro
                   </button>
                 </div>
                 {open === g.serviceId && (
-                  <FinalizeForm serviceId={g.serviceId} serviceTitle={g.title} kind={kind} candidates={g.items} existing={existing} onDone={() => setOpen(null)} />
+                  <BatchForm serviceId={g.serviceId} serviceTitle={g.title} kind={kind} candidates={g.items} existing={existing} onDone={() => setOpen(null)} />
                 )}
               </div>
             );
@@ -552,81 +547,6 @@ function FinalizeQueue({ enrollments, loading, deliveries }: { enrollments: Enro
   );
 }
 
-function FinalizeForm({ serviceId, serviceTitle, kind, candidates, existing, onDone }: {
-  serviceId: string; serviceTitle: string; kind: DeliveryKind; candidates: Enrollment[]; existing: Delivery[]; onDone: () => void;
-}) {
-  const qc = useQueryClient();
-  const [target, setTarget] = useState<string>('new');
-  const [picked, setPicked] = useState<string[]>(candidates.map((e) => e.id));
-  const [title, setTitle] = useState(`${serviceTitle.split(':')[0]} · ${kind === 'batch' ? 'batch' : 'project'} ${new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`);
-  const [startsOn, setStartsOn] = useState(addDays(3));
-  const [endsOn, setEndsOn] = useState(addDays(52));
-  const [milestones, setMilestones] = useState<MilestoneInput[]>(defaultMilestones(kind));
-  const done = () => (qc.invalidateQueries({ queryKey: ['admin'] }), qc.invalidateQueries({ queryKey: ['deliveries'] }), onDone());
-  const save = useMutation({
-    mutationFn: () =>
-      target === 'new'
-        ? api.adminCreateDelivery({ serviceId, title, startsOn, endsOn, milestones, enrollmentIds: picked })
-        : api.adminAddDeliveryMembers(target, picked),
-    onSuccess: done,
-  });
-  const setMs = (i: number, patch: Partial<MilestoneInput>) => setMilestones((ms) => ms.map((m, j) => (j === i ? { ...m, ...patch } : m)));
-
-  return (
-    <form className="mt-3 space-y-3 border-t border-line pt-3" onSubmit={(e) => (e.preventDefault(), save.mutate())}>
-      <div>
-        <span className="label">Job seekers to place</span>
-        <div className="flex flex-wrap gap-2">
-          {candidates.map((e) => (
-            <label key={e.id} className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-sm">
-              <input type="checkbox" checked={picked.includes(e.id)} onChange={() => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id]))} />
-              {e.seekerName} <StatusBadge status={e.status} />
-            </label>
-          ))}
-        </div>
-      </div>
-      {existing.length > 0 && (
-        <div>
-          <label className="label">Place into</label>
-          <select className="input w-auto" value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="new">A new {DELIVERY_KIND_LABELS[kind].toLowerCase()}</option>
-            {existing.map((d) => <option key={d.id} value={d.id}>{d.title} ({stateLabel(d.status)})</option>)}
-          </select>
-        </div>
-      )}
-      {target === 'new' && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
-            <div><label className="label">Title</label><input className="input" required minLength={3} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-            <div><label className="label">Starts</label><input type="date" className="input" required value={startsOn} onChange={(e) => setStartsOn(e.target.value)} /></div>
-            <div><label className="label">Ends</label><input type="date" className="input" required min={startsOn} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} /></div>
-          </div>
-          <div className="space-y-2">
-            <span className="label">Timeline</span>
-            {milestones.map((m, i) => (
-              <div key={i} className="flex gap-2">
-                <span className="flex h-9 w-7 items-center justify-center text-xs font-bold text-subtle">{i + 1}</span>
-                <input className="input" value={m.title} onChange={(e) => setMs(i, { title: e.target.value })} aria-label={`Milestone ${i + 1}`} />
-                <input type="date" className="input w-auto" value={m.dueOn} min={startsOn} max={endsOn} onChange={(e) => setMs(i, { dueOn: e.target.value })} aria-label={`Milestone ${i + 1} date`} />
-                <button type="button" className="btn-subtle h-9 px-2" aria-label="Remove milestone" onClick={() => setMilestones((ms) => ms.filter((_, j) => j !== i))}><Icon d={ICONS.trash} /></button>
-              </div>
-            ))}
-            {milestones.length < 20 && (
-              <button type="button" className="btn-subtle btn-sm" onClick={() => setMilestones((ms) => [...ms, { title: '', dueOn: endsOn }])}>+ Add milestone</button>
-            )}
-          </div>
-        </>
-      )}
-      <div className="flex gap-2">
-        <button className="btn-primary" disabled={save.isPending || picked.length === 0 || milestones.some((m) => m.title.trim().length < 2)}>
-          {target === 'new' ? `Create ${DELIVERY_KIND_LABELS[kind].toLowerCase()} with ${picked.length}` : `Add ${picked.length}`}
-        </button>
-        <button type="button" className="btn-secondary" onClick={onDone}>Cancel</button>
-      </div>
-      <ErrorNote error={save.error} />
-    </form>
-  );
-}
 
 function AddMilestone({ delivery }: { delivery: Delivery }) {
   const qc = useQueryClient();

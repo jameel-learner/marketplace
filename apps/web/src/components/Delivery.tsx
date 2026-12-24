@@ -1,12 +1,13 @@
 /**
  * Training batch / project card with its timeline (A19, FL5). Used on the recipient,
  * donor and facilitator pages. Status buttons come from nextStates() for the viewer's
- * actor; milestones can be ticked by facilitators and the delivering donors.
- * @feature A19 FL5 U4
+ * actor; milestones can be ticked by facilitators and the delivering providers. BatchForm forms batches (P16).
+ * @feature A19 FL5 P16 U4
  */
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { DELIVERY_FLOW, DELIVERY_KIND_LABELS, nextStates, stateLabel, type Actor, type Delivery } from '@bridge/shared';
+import { DELIVERY_FLOW, DELIVERY_KIND_LABELS, nextStates, stateLabel, type Actor, type Delivery, type DeliveryKind, type Enrollment, type MilestoneInput } from '@bridge/shared';
 import { api } from '../api';
 import { stagger, trackSpotlight } from '../lib/motion';
 import { ErrorNote, ICONS, Icon, StatusBadge, TypeTile, initials } from './ui';
@@ -176,5 +177,108 @@ export function DeliveryCard({ delivery: d, actor, index = 0, children }: {
       {children}
       <ErrorNote error={toggle.error ?? move.error} />
     </article>
+  );
+}
+
+// ── Forming batches (A19, P16) ───────────────────────────────────────────────
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
+
+/** Sensible default timelines; the facilitator edits them before saving. */
+function defaultMilestones(kind: DeliveryKind): MilestoneInput[] {
+  return kind === 'batch'
+    ? [
+        { title: 'Orientation', dueOn: addDays(7) },
+        { title: 'Mid-batch review', dueOn: addDays(28) },
+        { title: 'Capstone and certificate', dueOn: addDays(49) },
+      ]
+    : [
+        { title: 'Kick-off and access', dueOn: addDays(7) },
+        { title: 'First delivery', dueOn: addDays(28) },
+        { title: 'Handover and sign-off', dueOn: addDays(49) },
+      ];
+}
+
+/**
+ * A19/P16: place accepted people waiting for a batch into a new batch (or project) or an existing one. Used by the
+ * facilitator console and the provider page (ADR-036).
+ */
+export function BatchForm({ serviceId, serviceTitle, kind, candidates, existing, onDone }: {
+  serviceId: string; serviceTitle: string; kind: DeliveryKind; candidates: Enrollment[]; existing: Delivery[]; onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const [target, setTarget] = useState<string>('new');
+  const [picked, setPicked] = useState<string[]>(candidates.map((e) => e.id));
+  const [title, setTitle] = useState(`${serviceTitle.split(':')[0]} · ${kind === 'batch' ? 'batch' : 'project'} ${new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`);
+  const [startsOn, setStartsOn] = useState(addDays(3));
+  const [endsOn, setEndsOn] = useState(addDays(52));
+  const [milestones, setMilestones] = useState<MilestoneInput[]>(defaultMilestones(kind));
+  const done = () => {
+    for (const key of [['admin'], ['deliveries'], ['batch-queue'], ['my-services']]) qc.invalidateQueries({ queryKey: key });
+    onDone();
+  };
+  const save = useMutation({
+    mutationFn: () =>
+      target === 'new'
+        ? api.createDelivery({ serviceId, title, startsOn, endsOn, milestones, enrollmentIds: picked })
+        : api.addDeliveryMembers(target, picked),
+    onSuccess: done,
+  });
+  const setMs = (i: number, patch: Partial<MilestoneInput>) => setMilestones((ms) => ms.map((m, j) => (j === i ? { ...m, ...patch } : m)));
+
+  return (
+    <form className="mt-3 space-y-3 border-t border-line pt-3" onSubmit={(e) => (e.preventDefault(), save.mutate())}>
+      <div>
+        <span className="label">Job seekers to place</span>
+        <div className="flex flex-wrap gap-2">
+          {candidates.map((e) => (
+            <label key={e.id} className="flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-sm">
+              <input type="checkbox" checked={picked.includes(e.id)} onChange={() => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id]))} />
+              {e.seekerName} <StatusBadge status={e.status} />
+            </label>
+          ))}
+        </div>
+      </div>
+      {existing.length > 0 && (
+        <div>
+          <label className="label">Place into</label>
+          <select className="input w-auto" value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="new">A new {DELIVERY_KIND_LABELS[kind].toLowerCase()}</option>
+            {existing.map((d) => <option key={d.id} value={d.id}>{d.title} ({stateLabel(d.status)})</option>)}
+          </select>
+        </div>
+      )}
+      {target === 'new' && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+            <div><label className="label">Title</label><input className="input" required minLength={3} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+            <div><label className="label">Starts</label><input type="date" className="input" required value={startsOn} onChange={(e) => setStartsOn(e.target.value)} /></div>
+            <div><label className="label">Ends</label><input type="date" className="input" required min={startsOn} value={endsOn} onChange={(e) => setEndsOn(e.target.value)} /></div>
+          </div>
+          <div className="space-y-2">
+            <span className="label">Timeline</span>
+            {milestones.map((m, i) => (
+              <div key={i} className="flex gap-2">
+                <span className="flex h-9 w-7 items-center justify-center text-xs font-bold text-subtle">{i + 1}</span>
+                <input className="input" value={m.title} onChange={(e) => setMs(i, { title: e.target.value })} aria-label={`Milestone ${i + 1}`} />
+                <input type="date" className="input w-auto" value={m.dueOn} min={startsOn} max={endsOn} onChange={(e) => setMs(i, { dueOn: e.target.value })} aria-label={`Milestone ${i + 1} date`} />
+                <button type="button" className="btn-subtle h-9 px-2" aria-label="Remove milestone" onClick={() => setMilestones((ms) => ms.filter((_, j) => j !== i))}><Icon d={ICONS.trash} /></button>
+              </div>
+            ))}
+            {milestones.length < 20 && (
+              <button type="button" className="btn-subtle btn-sm" onClick={() => setMilestones((ms) => [...ms, { title: '', dueOn: endsOn }])}>+ Add milestone</button>
+            )}
+          </div>
+        </>
+      )}
+      <div className="flex gap-2">
+        <button className="btn-primary" disabled={save.isPending || picked.length === 0 || milestones.some((m) => m.title.trim().length < 2)}>
+          {target === 'new' ? `Create ${DELIVERY_KIND_LABELS[kind].toLowerCase()} with ${picked.length}` : `Add ${picked.length}`}
+        </button>
+        <button type="button" className="btn-secondary" onClick={onDone}>Cancel</button>
+      </div>
+      <ErrorNote error={save.error} />
+    </form>
   );
 }

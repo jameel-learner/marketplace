@@ -691,6 +691,12 @@ Technical:
   guard on the offer flow, button hidden). On the owner's request the production offering was put back to "in design"
   (status, `updated_at`, audit row with the owner as actor, only if no service was attached), so Build service can
   create its service. Released `26e578e`. `match.mjs` (23) proves the whole path.
+- **Batch model (owner, ADR-036):** services stay open; batches carry in progress and completed and move their
+  learners; offering seats are the batch size; providers see applications and the queue and form batches (P16,
+  `lib/batches.ts`, `/deliveries` routes, shared `BatchForm`). FL2 changed in flows.ts and FEATURES together.
+  `match.mjs` 38/38.
+- **One-time services (owner, ADR-037):** Runs setting in the builder (recurring or one-time, defaults by type),
+  migration 0013; one-time fills, takes one run, closes when it starts and completes with it. `match.mjs` 50/50.
 - **Open:** invite the three members of hidden chapters into real chapters once those exist; F4 consent at registration.
 
 ### 2026-12-23: Session 22 (Launch)

@@ -7,6 +7,8 @@
  */
 import {
   DEFAULT_MATCH_WEIGHTS,
+  runsOf,
+  type ServiceRuns,
   INCOME_SERVICE_TYPES,
   LEVELS,
   type GoalType,
@@ -38,6 +40,8 @@ export interface MatchService {
   seats: number | null;
   seatsTaken: number;
   providerRating: number | null;
+  /** ADR-037: missing = the default for the type. */
+  runs?: ServiceRuns | null;
 }
 
 export interface MatchResult {
@@ -65,7 +69,9 @@ const SCHEDULE_WORDS: Record<Schedule, string> = {
 
 /** Hard filters: a service that fails any of these is never suggested. */
 export function passesHardFilters(seeker: MatchSeeker, s: MatchService): boolean {
-  if (s.seats !== null && s.seatsTaken >= s.seats) return false;
+  // ADR-036/037: only a one-time service fills up. A recurring service's seats are its batch size: it stays open and
+  // the next people wait for the next batch.
+  if (runsOf(s) === 'one_time' && s.seats !== null && s.seatsTaken >= s.seats) return false;
   if (seeker.preferredMode === 'online' && s.mode === 'in_person') return false;
   if (seeker.preferredMode === 'in_person' && s.mode === 'online') return false;
   return true;

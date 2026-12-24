@@ -13,6 +13,8 @@ import {
   type Role,
   type SeekerNeed,
   type ServiceDetail,
+  runsOf,
+  type ServiceRuns,
   type ServiceSummary,
 } from '@bridge/shared';
 import type { Env } from '../env';
@@ -39,6 +41,7 @@ const TAKEN_STATES = "('accepted','in_progress','completed')";
 export const SERVICE_SELECT = `
   SELECT s.*,
     (SELECT COUNT(*) FROM enrollments e WHERE e.service_id = s.id AND e.status IN ${TAKEN_STATES}) AS seats_taken,
+    (SELECT COUNT(*) FROM enrollments e WHERE e.service_id = s.id AND e.status = 'accepted' AND e.delivery_id IS NULL) AS queued,
     (SELECT group_concat(u.name, '|') FROM service_providers sp JOIN users u ON u.id = sp.user_id WHERE sp.service_id = s.id) AS provider_names,
     (SELECT AVG(p.rating) FROM service_providers sp JOIN profiles p ON p.user_id = sp.user_id WHERE sp.service_id = s.id) AS provider_rating
   FROM services s`;
@@ -58,6 +61,8 @@ export function mapService(r: Row): ServiceSummary {
     location: str(r.location),
     seats: num(r.seats),
     seatsTaken: Number(r.seats_taken ?? 0),
+    queued: Number(r.queued ?? 0),
+    runs: runsOf({ serviceType: r.service_type as ServiceSummary['serviceType'], runs: (r.runs as ServiceRuns | null) ?? null }),
     costModel: r.cost_model as ServiceSummary['costModel'],
     budget: str(r.budget),
     status: r.status as ServiceSummary['status'],

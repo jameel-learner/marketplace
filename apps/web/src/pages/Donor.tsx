@@ -10,6 +10,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   COST_MODEL_LABELS,
   COST_MODELS_BY_FAMILY,
+  ENROLLMENT_FLOW,
+  deliveryKindFor,
   LISTING_TYPES,
   MODES,
   OFFERING_TYPES,
@@ -21,6 +23,8 @@ import {
   familyOf,
   nextStates,
   stateLabel,
+  type Delivery,
+  type Enrollment,
   type Me,
   type Offer,
   type OfferFamily,
@@ -28,7 +32,7 @@ import {
   type ProfileInput,
 } from '@bridge/shared';
 import { api, profileInput, useMe, useMyDeliveries, useSkillNames, useTaxonomy } from '../api';
-import { DeliveryCard } from '../components/Delivery';
+import { BatchForm, DeliveryCard } from '../components/Delivery';
 import { Empty, ErrorNote, ICONS, Icon, Loading, PageHeader, StatTile, StatusBadge, TypeTile, initials } from '../components/ui';
 import { stagger } from '../lib/motion';
 import { RoleChip } from './Recipient';
@@ -72,6 +76,8 @@ export function DonorPage() {
       </div>
 
       <ServicesToApprove />
+
+      <ApplicationsAndQueue running={running} />
 
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 border-b border-line pb-2 text-xl font-semibold"><Icon d={ICONS.calendar} className="h-5 w-5 text-brand-700" /> Batches & projects I run</h2>
@@ -337,6 +343,68 @@ export function Thread({ offer }: { offer: Offer }) {
   );
 }
 
+/**
+ * P16 (ADR-036): my services stay open. Decide applications, then form the next batch from the people waiting, or add
+ * them to a batch that is planned or running.
+ */
+function ApplicationsAndQueue({ running }: { running: Delivery[] }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['batch-queue'], queryFn: api.batchQueue });
+  const [open, setOpen] = useState<string | null>(null);
+  const move = useMutation({
+    mutationFn: ({ id, to }: { id: string; to: string }) => api.transition('enrollment', id, to),
+    onSuccess: () => (qc.invalidateQueries({ queryKey: ['batch-queue'] }), qc.invalidateQueries({ queryKey: ['my-services'] })),
+  });
+  const all = q.data?.enrollments ?? [];
+  const toDecide = all.filter((e) => e.status === 'applied' || e.status === 'waitlisted');
+  const waiting = new Map<string, Enrollment[]>();
+  for (const e of all.filter((x) => x.status === 'accepted')) waiting.set(e.serviceId, [...(waiting.get(e.serviceId) ?? []), e]);
+  if (q.isLoading || all.length === 0) return null;
+  return (
+    <section className="space-y-3">
+      <h2 className="flex items-center gap-2 border-b border-line pb-2 text-xl font-semibold"><Icon d={ICONS.users} className="h-5 w-5 text-brand-700" /> Applications and next batch</h2>
+      <p className="text-sm text-muted">Your services stay open. Accept people as they apply; when enough are waiting, form the next batch (or add them to one that is planned or running).</p>
+      <ErrorNote error={move.error} />
+      {toDecide.length > 0 && (
+        <div className="card divide-y divide-line p-0">
+          <p className="overline px-5 py-2">To decide</p>
+          {toDecide.map((e) => (
+            <div key={e.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+              <span className="min-w-0 flex-1 text-sm"><span className="font-medium">{e.seekerName}</span> <span className="text-muted">· {e.serviceTitle}</span></span>
+              <StatusBadge status={e.status} />
+              {nextStates(ENROLLMENT_FLOW, e.status, 'provider').map((to) => (
+                <button key={to} className={to === 'rejected' ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'} disabled={move.isPending} onClick={() => move.mutate({ id: e.id, to })}>
+                  {to === 'accepted' ? 'Accept' : to === 'rejected' ? 'Decline' : stateLabel(to)}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      {[...waiting.entries()].map(([serviceId, people]) => {
+        const first = people[0]!;
+        const kind = deliveryKindFor(first.serviceType);
+        const existing = running.filter((d) => d.serviceId === serviceId && (d.status === 'planned' || d.status === 'in_progress'));
+        return (
+          <div key={serviceId} className="card">
+            <div className="flex flex-wrap items-center gap-3">
+              <TypeTile type={first.serviceType} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-ink">{first.serviceTitle}</p>
+                <p className="text-xs text-muted">{people.length} waiting: {people.map((e) => e.seekerName).join(', ')}</p>
+              </div>
+              <button className="btn-primary btn-sm" onClick={() => setOpen(open === serviceId ? null : serviceId)}>
+                {open === serviceId ? 'Close' : kind === 'batch' ? 'Form a batch' : 'Form a project'}
+              </button>
+            </div>
+            {open === serviceId && <BatchForm serviceId={serviceId} serviceTitle={first.serviceTitle} kind={kind} candidates={people} existing={existing} onDone={() => setOpen(null)} />}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 /** P5 approve services built from my offers; P8 see the services I deliver. */
 function ServicesToApprove() {
   const qc = useQueryClient();
@@ -356,7 +424,7 @@ function ServicesToApprove() {
           <div key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
             <TypeTile type={s.serviceType} size="sm" />
             <Link to={`/services/${s.id}`} className="min-w-0 flex-1 font-medium hover:text-brand-700">{s.title}</Link>
-            <span className="text-xs text-muted">{s.seatsTaken} enrolled</span>
+            <span className="text-xs text-muted">{s.queued} waiting for a batch</span>
             <StatusBadge status={s.status} />
             {nextStates(SERVICE_FLOW, s.status, 'provider').map((to) => (
               <button key={to} className={to === 'approved' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={move.isPending} onClick={() => move.mutate({ id: s.id, to })}>

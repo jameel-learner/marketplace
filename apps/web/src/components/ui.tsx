@@ -1,7 +1,7 @@
 /** Shared UI kit. Colours come only from theme tokens (U3). @feature U1 U3 U4 */
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
-import { COST_MODEL_LABELS, SERVICE_TYPE_LABELS, SERVICE_TYPES, stateLabel, type ServiceSummary, type ServiceType } from '@bridge/shared';
+import { COST_MODEL_LABELS, SERVICE_TYPE_LABELS, SERVICE_TYPES, familyOf, stateLabel, type ServiceSummary, type ServiceType } from '@bridge/shared';
 import { stagger, trackSpotlight, useCountUp } from '../lib/motion';
 
 // ── Lozenges ────────────────────────────────────────────────────────────────
@@ -153,8 +153,11 @@ export function TypeTile({ type, size = 'md' }: { type: ServiceType; size?: 'sm'
 
 export function seatsText(s: ServiceSummary): string | null {
   if (s.seats === null) return null;
+  // ADR-036/037: a recurring service stays open and runs in batches (seats = batch size); a one-time one fills.
+  if (s.runs === 'recurring') return `Open all year · batches of up to ${s.seats}`;
   const left = Math.max(0, s.seats - s.seatsTaken);
-  return left === 0 ? 'Full: waitlist open' : `${left} of ${s.seats} seats left`;
+  const unit = familyOf(s.serviceType) === 'listing' ? 'positions' : 'places';
+  return left === 0 ? 'Full: waitlist open' : `${left} of ${s.seats} ${unit} left`;
 }
 
 export function initials(name: string) {
@@ -171,7 +174,8 @@ export function CostPill({ s }: { s: ServiceSummary }) {
 
 export function ServiceCard({ service: s, skillNames, index = 0 }: { service: ServiceSummary; skillNames: Record<string, string>; index?: number }) {
   const seats = seatsText(s);
-  const fill = s.seats ? Math.min(100, Math.round((s.seatsTaken / s.seats) * 100)) : 0;
+  const showFill = !!s.seats && s.runs === 'one_time';
+  const fill = showFill ? Math.min(100, Math.round((s.seatsTaken / s.seats!) * 100)) : 0;
   const provider = s.providerNames[0];
   return (
     <Link
@@ -197,9 +201,11 @@ export function ServiceCard({ service: s, skillNames, index = 0 }: { service: Se
       </div>
       {seats && (
         <div className="space-y-1">
-          <div className="h-1.5 overflow-hidden rounded-full bg-raised">
-            <div className="grow-x h-full rounded-full bg-gradient-to-r from-brand-700 to-brand-600" style={{ width: `${Math.max(fill, 3)}%` }} />
-          </div>
+          {showFill && (
+            <div className="h-1.5 overflow-hidden rounded-full bg-raised">
+              <div className="grow-x h-full rounded-full bg-gradient-to-r from-brand-700 to-brand-600" style={{ width: `${Math.max(fill, 3)}%` }} />
+            </div>
+          )}
           <p className="text-[11px] text-subtle">{seats}</p>
         </div>
       )}

@@ -13,6 +13,7 @@ import {
   SERVICE_TYPES,
   URGENCY,
   COST_MODELS,
+  SERVICE_RUNS,
   NEED_HORIZONS,
   PORTFOLIO_KINDS,
 } from './constants';
@@ -114,6 +115,8 @@ export const ServiceSchema = z.object({
   seats: z.number().int().min(1).max(10000).nullable().optional(),
   costModel: z.enum(COST_MODELS),
   budget: z.string().trim().max(80).nullable().optional(),
+  /** ADR-037: omitted = the default for the type. */
+  runs: z.enum(SERVICE_RUNS).optional(),
   offerIds: z.array(id).max(10).default([]),
   providerIds: z.array(id).min(1).max(10),
 });

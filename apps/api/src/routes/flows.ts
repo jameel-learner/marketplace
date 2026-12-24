@@ -6,7 +6,7 @@
  * @feature FL1 FL2 FL3 FL4 FL5 FL6 FL7 FL8 P5 A2 A6 A11 A14 A19 CH4 CH8 RF5 RC1
  */
 import { Hono } from 'hono';
-import { FLOWS, TransitionSchema, canTransition, type Actor, type FlowId } from '@bridge/shared';
+import { ENROLLMENT_FLOW, FLOWS, SERVICE_FLOW, TransitionSchema, canTransition, type Actor, type FlowId } from '@bridge/shared';
 import type { AppEnv, Env, SessionUser } from '../env';
 import { HttpError, body, hasRole, requireUser } from '../lib/http';
 import { getService, isServiceProvider } from '../lib/repo';
@@ -29,6 +29,41 @@ interface Resolved {
   extraValues?: (to: string) => Record<string, string | null> | undefined;
   /** Side effects after a successful move (e.g. FL6 approval makes the proposer the lead). */
   after?: (to: string) => Promise<void>;
+}
+
+/**
+ * ADR-037: a one-time service follows its only batch or project: starting it closes applications, completing it
+ * completes the service (each move through recordTransition, so it is audited).
+ */
+async function moveOneTimeService(env: Env, deliveryId: string, to: string, actorId: string) {
+  if (to !== 'in_progress' && to !== 'completed') return;
+  const d = await env.DB.prepare('SELECT service_id FROM deliveries WHERE id = ?').bind(deliveryId).first<{ service_id: string }>();
+  const s = d ? await getService(env, d.service_id) : null;
+  if (!s || s.runs !== 'one_time') return;
+  const move = (from: string, next: string) =>
+    recordTransition(env, { flow: SERVICE_FLOW, table: 'services', id: s.id, from, to: next, actorId, note: `One-time service: its ${to === 'in_progress' ? 'run started' : 'run completed'}` });
+  if (s.status === 'published') await move('published', 'enrollment_closed');
+  if (to === 'completed' && (s.status === 'published' || s.status === 'enrollment_closed')) await move('enrollment_closed', 'completed');
+}
+
+/**
+ * ADR-036: the batch carries its learners. Starting it starts its accepted members, completing it completes those in
+ * progress (each through recordTransition, with points where they apply); cancelling it returns members who had not
+ * started to the queue for the next batch.
+ */
+async function moveBatchMembers(env: Env, deliveryId: string, to: string, actorId: string) {
+  await moveOneTimeService(env, deliveryId, to, actorId);
+  const step = to === 'in_progress' ? { from: 'accepted', to: 'in_progress' } : to === 'completed' ? { from: 'in_progress', to: 'completed' } : null;
+  if (to === 'cancelled') {
+    await env.DB.prepare("UPDATE enrollments SET delivery_id = NULL, updated_at = datetime('now') WHERE delivery_id = ? AND status = 'accepted'").bind(deliveryId).run();
+    return;
+  }
+  if (!step) return;
+  const { results } = await env.DB.prepare('SELECT id FROM enrollments WHERE delivery_id = ? AND status = ?').bind(deliveryId, step.from).all<{ id: string }>();
+  for (const e of results) {
+    await recordTransition(env, { flow: ENROLLMENT_FLOW, table: 'enrollments', id: e.id, from: step.from, to: step.to, actorId, note: `Batch ${to === 'in_progress' ? 'started' : 'completed'}` });
+    await awardForTransition(env, 'enrollment', e.id, step.to);
+  }
 }
 
 async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): Promise<Resolved | null> {
@@ -80,8 +115,9 @@ async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): P
       guard: async (to) => {
         if (to !== 'accepted') return;
         const s = await getService(env, e.service_id);
-        if (s && s.seats !== null && s.seatsTaken >= s.seats) {
-          throw new HttpError(409, 'full', 'No seats left: waitlist instead');
+        // ADR-036/037: only a one-time service's places run out; a recurring one keeps accepting for its next batch.
+        if (s && s.runs === 'one_time' && s.seats !== null && s.seatsTaken >= s.seats) {
+          throw new HttpError(409, 'full', 'No places left: waitlist instead');
         }
       },
     };
@@ -93,7 +129,7 @@ async function resolve(env: Env, flow: FlowId, id: string, user: SessionUser): P
     if (!d) return null;
     if (await isServiceProvider(env, d.service_id, user.id)) actors.push('provider');
     if (hasRole(user, 'admin', d.industry_id)) actors.push('admin');
-    return { status: d.status, actors, table: 'deliveries' };
+    return { status: d.status, actors, table: 'deliveries', after: (to) => moveBatchMembers(env, id, to, user.id) };
   }
   if (flow === 'chapter') {
     // FL6 (v3, ADR-019): author = proposer; lead = lead or co-lead; admin = facilitator of its industry.

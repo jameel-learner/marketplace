@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canTransition, nextStates, DELIVERY_FLOW, ENROLLMENT_FLOW, FLOWS, OFFER_FLOW, SERVICE_FLOW } from './flows';
 import { COST_MODELS_BY_FAMILY, LISTING_TYPES, OFFERING_TYPES, SERVICE_TYPES, deliveryKindFor, familyOf } from './constants';
 import { DeliverySchema, OfferSchema } from './schemas';
-import { rankServices, scoreMatch, type MatchSeeker, type MatchService } from './matching';
+import { passesHardFilters, rankServices, scoreMatch, type MatchSeeker, type MatchService } from './matching';
 
 describe('flows', () => {
   it('every transition references declared states', () => {
@@ -21,6 +21,11 @@ describe('flows', () => {
     expect(canTransition(SERVICE_FLOW, 'pending_approval', 'approved', 'admin')).toBe(false);
     expect(canTransition(SERVICE_FLOW, 'approved', 'published', 'admin')).toBe(true);
     expect(canTransition(SERVICE_FLOW, 'draft', 'published', 'admin')).toBe(false);
+    // ADR-036: a service stays open; it can be paused, reopened or retired, never put "in delivery".
+    expect(canTransition(SERVICE_FLOW, 'enrollment_closed', 'published', 'admin')).toBe(true);
+    expect(canTransition(SERVICE_FLOW, 'published', 'archived', 'admin')).toBe(true);
+    expect(nextStates(SERVICE_FLOW, 'published', 'provider')).toEqual([]);
+    expect(nextStates(SERVICE_FLOW, 'published', 'admin')).not.toContain('in_delivery');
   });
 
   it('lists next states per actor', () => {
@@ -97,10 +102,14 @@ describe('matching', () => {
     expect(first?.reasons[0]).toBe('Covers Playwright and API testing from your skill gaps');
   });
 
-  it('drops full and mode-incompatible services', () => {
-    const full = { ...base, id: 'full', seats: 10, seatsTaken: 10 };
+  it('drops filled listings and mode-incompatible services; a training never fills (ADR-036)', () => {
+    const full = { ...base, id: 'full', serviceType: 'job_opening' as const, seats: 10, seatsTaken: 10 };
     const onsite = { ...base, id: 'onsite', mode: 'in_person' as const };
     expect(rankServices(rizwan, [full, onsite])).toEqual([]);
+    const busyTraining = { ...base, id: 'busy', seats: 10, seatsTaken: 40 };
+    expect(passesHardFilters(rizwan, busyTraining)).toBe(true);
+    // ADR-037: a one-time training fills like a listing.
+    expect(passesHardFilters(rizwan, { ...busyTraining, runs: 'one_time' })).toBe(false);
   });
 
   it('boosts income-generating services for urgent seekers', () => {

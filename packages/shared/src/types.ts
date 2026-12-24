@@ -14,6 +14,7 @@ import type {
   Role,
   Schedule,
   SeekerStatus,
+  ServiceRuns,
   ServiceType,
   Urgency,
 } from './constants';
@@ -100,6 +101,10 @@ export interface ServiceSummary {
   location: string | null;
   seats: number | null;
   seatsTaken: number;
+  /** ADR-036: accepted people waiting for the next batch or project (not yet placed). */
+  queued: number;
+  /** ADR-037: resolved (the setting, or the default for the type). */
+  runs: ServiceRuns;
   costModel: CostModel;
   budget: string | null;
   status: ServiceStatus;

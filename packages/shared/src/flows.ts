@@ -69,9 +69,15 @@ export const SERVICE_FLOW = {
     { from: 'pending_approval', to: 'draft', actors: ['provider', 'admin'] },
     { from: 'pending_approval', to: 'approved', actors: ['provider'] },
     { from: 'approved', to: 'published', actors: ['admin'] },
+    // ADR-036: a published service stays open; batches (FL5) carry in progress / completed. Pause, reopen or retire it.
     { from: 'published', to: 'enrollment_closed', actors: ['admin'] },
-    { from: 'published', to: 'in_delivery', actors: ['admin', 'provider'] },
-    { from: 'enrollment_closed', to: 'in_delivery', actors: ['admin', 'provider'] },
+    { from: 'enrollment_closed', to: 'published', actors: ['admin'] },
+    { from: 'published', to: 'archived', actors: ['admin'] },
+    { from: 'enrollment_closed', to: 'archived', actors: ['admin'] },
+    // ADR-037: a one-time service completes with its batch or project (moved automatically when that completes).
+    { from: 'enrollment_closed', to: 'completed', actors: ['admin', 'provider'] },
+    // Services that reached in_delivery before ADR-036 can reopen or finish; nothing new enters it.
+    { from: 'in_delivery', to: 'published', actors: ['admin'] },
     { from: 'in_delivery', to: 'completed', actors: ['admin', 'provider'] },
     { from: 'completed', to: 'archived', actors: ['admin'] },
   ],
@@ -118,8 +124,9 @@ export const OUTCOME_FLOW = {
 } as const satisfies Flow<string>;
 
 /**
- * FL5: a training batch or a project to execute. Facilitators finalize matched
- * recipients into it (A19); the donor delivering the service runs it.
+ * FL5: a training batch or a project to execute. Facilitators or the provider form it from accepted job seekers
+ * waiting for a batch (A19, P16); the provider runs it. Starting it starts its learners, completing it completes
+ * them (ADR-036). A service can run many batches, one after another.
  */
 export const DELIVERY_FLOW = {
   id: 'delivery',

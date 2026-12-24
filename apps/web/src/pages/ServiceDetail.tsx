@@ -1,7 +1,7 @@
 /** Service page + S7 enroll/apply; chapters it is listed in (CH10). @feature S7 CH10 */
 import { Link, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { COST_MODEL_LABELS, SERVICE_TYPE_LABELS, stateLabel } from '@bridge/shared';
+import { COST_MODEL_LABELS, SERVICE_TYPE_LABELS, familyOf, stateLabel } from '@bridge/shared';
 import { api, useMe, useSkillNames } from '../api';
 import { ErrorNote, Loading, PageHeader, StatusBadge, seatsText } from '../components/ui';
 import { ServiceChaptersCard } from '../modules/chapters/ServiceChapters';
@@ -52,7 +52,7 @@ export function ServiceDetailPage() {
           <Row label="Schedule" value={stateLabel(s.schedule)} />
           {s.duration && <Row label="Duration" value={s.duration} />}
           {s.location && <Row label="Location" value={s.location} />}
-          {seatsText(s) && <Row label="Seats" value={seatsText(s)!} />}
+          {seatsText(s) && <Row label={s.runs === 'recurring' ? 'Batches' : familyOf(s.serviceType) === 'listing' ? 'Positions' : 'Places'} value={seatsText(s)!} />}
           <Row label="Cost" value={s.budget ? `${COST_MODEL_LABELS[s.costModel]}: ${s.budget}` : COST_MODEL_LABELS[s.costModel]} />
           {s.status !== 'published' && <Row label="Status" value={stateLabel(s.status)} />}
         </div>

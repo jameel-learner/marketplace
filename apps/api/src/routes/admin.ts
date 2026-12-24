@@ -11,6 +11,7 @@ import {
   SERVICE_FLOW,
   ServiceSchema,
   TeamGrantSchema,
+  defaultRuns,
   TeamRevokeSchema,
   deliveryKindFor,
   type ServiceType,
@@ -23,6 +24,7 @@ import type { AppEnv, Env, SessionUser } from '../env';
 import { HttpError, adminIndustries, body, hasRole, newId, requireRole } from '../lib/http';
 import { isSampleUser, notSample } from '../lib/samples';
 import { isSeedAddress } from '../lib/email';
+import { addMembers, createDelivery } from '../lib/batches';
 import {
   ENROLLMENT_SELECT,
   OFFER_SELECT,
@@ -94,13 +96,13 @@ admin.post('/services', async (c) => {
   await db.batch([
     db.prepare(
       `INSERT INTO services (id, industry_id, service_type, title, summary, description, target_persona, prerequisites, skills,
-         level, mode, schedule, duration, location, seats, cost_model, budget, status, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         level, mode, schedule, duration, location, seats, cost_model, budget, status, created_by, runs)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       id, input.industryId, input.serviceType, input.title, input.summary, input.description,
       input.targetPersona ?? null, input.prerequisites ?? null, JSON.stringify(input.skillIds ?? []),
       input.level, input.mode, input.schedule, input.duration ?? null, input.location ?? null,
-      input.seats ?? null, input.costModel, input.budget ?? null, SERVICE_FLOW.initial, user.id,
+      input.seats ?? null, input.costModel, input.budget ?? null, SERVICE_FLOW.initial, user.id, input.runs ?? defaultRuns(input.serviceType),
     ),
     ...input.providerIds.map((pid) => db.prepare('INSERT INTO service_providers (service_id, user_id) VALUES (?, ?)').bind(id, pid)),
     ...(input.offerIds ?? []).flatMap((oid) => [
@@ -202,20 +204,6 @@ admin.get('/enrollments', async (c) => {
 
 // ── A19: finalize matches into training batches and projects (FL5) ─────────
 
-/** Places enrollments into a delivery. Only accepted or started, unplaced enrollments of the same service move. */
-async function placeEnrollments(env: Env, deliveryId: string, serviceId: string, enrollmentIds: string[]) {
-  if (enrollmentIds.length === 0) return;
-  const marks = enrollmentIds.map(() => '?').join(',');
-  const res = await env.DB.prepare(
-    `UPDATE enrollments SET delivery_id = ?, updated_at = datetime('now')
-      WHERE id IN (${marks}) AND service_id = ? AND delivery_id IS NULL AND status IN ('accepted','in_progress')`,
-  )
-    .bind(deliveryId, ...enrollmentIds, serviceId)
-    .run();
-  if (res.meta.changes !== enrollmentIds.length) {
-    throw new HttpError(409, 'not_placeable', 'Some job seekers are not accepted for this service, or are already in a batch or project');
-  }
-}
 
 async function deliveryScope(env: Env, user: SessionUser, id: string) {
   const d = await env.DB.prepare('SELECT service_id, industry_id, status FROM deliveries WHERE id = ?')
@@ -239,54 +227,14 @@ admin.get('/deliveries', async (c) => {
 
 /** Create a training batch (offerings) or a project (company listings) with its timeline and members. */
 admin.post('/deliveries', async (c) => {
-  const user = c.get('user')!;
-  const input = await body(c, DeliverySchema);
-  const sv = await c.env.DB.prepare('SELECT industry_id, service_type, status FROM services WHERE id = ?')
-    .bind(input.serviceId)
-    .first<{ industry_id: string; service_type: ServiceType; status: string }>();
-  if (!sv) throw new HttpError(404, 'not_found', 'Service not found');
-  if (!hasRole(user, 'admin', sv.industry_id)) throw new HttpError(403, 'forbidden', 'Not a facilitator for this industry');
-  if (!['published', 'enrollment_closed', 'in_delivery'].includes(sv.status)) {
-    throw new HttpError(409, 'not_live', 'Only a published service can run a batch or project');
-  }
-  const id = newId('dl');
-  const db = c.env.DB;
-  await db.batch([
-    db.prepare(
-      `INSERT INTO deliveries (id, service_id, industry_id, kind, title, starts_on, ends_on, notes, status, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(id, input.serviceId, sv.industry_id, deliveryKindFor(sv.service_type), input.title, input.startsOn, input.endsOn,
-      input.notes ?? null, DELIVERY_FLOW.initial, user.id),
-    ...(input.milestones ?? []).map((m, i) =>
-      db.prepare('INSERT INTO delivery_milestones (id, delivery_id, title, due_on, position) VALUES (?, ?, ?, ?, ?)').bind(
-        newId('ms'), id, m.title, m.dueOn, i,
-      ),
-    ),
-    db.prepare('INSERT INTO audit_log (actor_id, flow, entity_id, from_state, to_state) VALUES (?, ?, ?, NULL, ?)').bind(
-      user.id, DELIVERY_FLOW.id, id, DELIVERY_FLOW.initial,
-    ),
-  ]);
-  try {
-    await placeEnrollments(c.env, id, input.serviceId, input.enrollmentIds ?? []);
-  } catch (err) {
-    // Keep the create atomic from the caller's point of view: no empty batch left behind.
-    await db.batch([
-      db.prepare('DELETE FROM delivery_milestones WHERE delivery_id = ?').bind(id),
-      db.prepare('UPDATE enrollments SET delivery_id = NULL WHERE delivery_id = ?').bind(id),
-      db.prepare('DELETE FROM deliveries WHERE id = ?').bind(id),
-      db.prepare("DELETE FROM audit_log WHERE flow = 'delivery' AND entity_id = ?").bind(id),
-    ]);
-    throw err;
-  }
+  const id = await createDelivery(c.env, c.get('user')!, await body(c, DeliverySchema));
   return c.json({ delivery: await getDelivery(c.env, id, true) }, 201);
 });
 
 admin.post('/deliveries/:id/members', async (c) => {
-  const user = c.get('user')!;
   const id = c.req.param('id');
-  const d = await deliveryScope(c.env, user, id);
   const { enrollmentIds } = await body(c, DeliveryMembersSchema);
-  await placeEnrollments(c.env, id, d.service_id, enrollmentIds);
+  await addMembers(c.env, c.get('user')!, id, enrollmentIds);
   return c.json({ delivery: await getDelivery(c.env, id, true) });
 });
 

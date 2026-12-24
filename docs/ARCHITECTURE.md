@@ -177,6 +177,8 @@ All routes are under `/api`. Auth: `-` public, `user` any signed-in user, `seeke
 | POST | `/flows/:flow/:id/transition` | per flows.ts (v3 flows FL6–FL8 only when their module is on; awards points after each move) | FL1–FL8 P5 A2 A6 A11 A14 A19 CH4 CH8 RF5 RC1 | routes/flows.ts |
 | GET | `/deliveries/mine` | user (recipients: batches they are in, no member names; donors: batches of services they deliver) | A19 S8 P8 | routes/deliveries.ts |
 | POST | `/deliveries/:id/milestones/:mid/toggle` | admin of the industry or delivering donor | A19 | routes/deliveries.ts |
+| GET | `/deliveries/queue` | provider: applications (applied, waitlisted) and accepted people waiting for a batch, for services I deliver | P16 | routes/deliveries.ts |
+| POST | `/deliveries`, `/deliveries/:id/members` | admin of the industry or a provider of the service: form a batch or project, add people from the queue (batch size enforced for offerings) | A19 P16 | routes/deliveries.ts, lib/batches.ts |
 | GET | `/admin/offers?status` | admin | A1 | routes/admin.ts |
 | GET | `/admin/services?status` | admin | A6 | routes/admin.ts |
 | POST | `/admin/services` | admin | A3 | routes/admin.ts |
@@ -335,7 +337,7 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | seeker_needs | S2 intake; one `active` per user **per horizon** (S17) | horizon (short, long), target_skills JSON, availability JSON |
 | portfolio_items | S16 recipient portfolio | kind, title, url |
 | offers, offer_comments | FL1 and P4 thread; offerings and company listings (P14, P15) | status, cost_model, cost_note, company |
-| services, service_offers, service_providers | FL2; many offers → one service, many providers | status, seats, skills JSON |
+| services, service_offers, service_providers | FL2; many offers → one service, many providers | status, seats, skills JSON, runs (`recurring` or `one_time`; NULL = default for the type, ADR-037) |
 | enrollments | FL3; unique (service, seeker) | status, recommended_by, fit_score, delivery_id (A19) |
 | deliveries, delivery_milestones | FL5: training batches (offerings) and projects (listings), with a milestone timeline (A19) | kind, starts_on, ends_on, status; milestones: due_on, done_at |
 | outcomes | FL4 | kind, amount, status, verified_by |
@@ -364,7 +366,7 @@ Admin and provider work are web-only by design (ADR-007). Expo SDK 58 notes: `St
 | recognition_prompts (v3) | RC3 dismissed prompts | (user_id, kind, entity_id) PK, dismissed_at |
 | content_reports (v3) | CH13, reusable by T4; open while `resolution` is NULL | entity_type, entity_id, chapter_id, reporter_id, reason, note, resolution (actioned, dismissed); unique per reporter and item |
 
-Schema changes go in a **new** numbered migration (`0013_…sql` next). Never edit an applied migration, and from 0003
+Schema changes go in a **new** numbered migration (`0014_…sql` next). Never edit an applied migration, and from 0003
 on every migration is expand-only (§14, ADR-016).
 
 ## 10. Design system (U1)
@@ -449,7 +451,7 @@ runs show in the Worker's logs (`weekly digest {…}` lines).
   is narrow. Revisit if cohorts get large.
 - v3: a shared database means a v3 bug that writes bad data also affects v2 after a rollback. Mitigation: D1 Time
   Travel (7 days on the free plan) and expand-only migrations (§14).
-- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 412 checks; plus `samples.mjs`, 22 checks, against a Worker with `SAMPLE_DATA=help-only`) run against a local Worker, not
+- v3 module checks are API smoke suites (`scripts/smoke/`, `pnpm smoke`, 439 checks; plus `samples.mjs`, 22 checks, against a Worker with `SAMPLE_DATA=help-only`) run against a local Worker, not
   yet automated tests in CI (plan V3.10). The recognition suite checks monthly figures for the sample month.
 
 ## 14. Versions and branches (PL1, ADR-016)

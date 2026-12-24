@@ -209,6 +209,11 @@ export function createApiClient(opts: ApiClientOptions) {
         'GET',
         `/admin/enrollments${qs({ status, service: opts.serviceId, unassigned: opts.unassigned ? '1' : undefined })}`,
       ),
+    // P16 (ADR-036): providers of a service (and its facilitators) form batches from the queue.
+    batchQueue: () => request<{ enrollments: Enrollment[] }>('GET', '/deliveries/queue'),
+    createDelivery: (input: DeliveryInput) => request<{ delivery: Delivery }>('POST', '/deliveries', input),
+    addDeliveryMembers: (deliveryId: string, enrollmentIds: string[]) =>
+      request<{ delivery: Delivery }>('POST', `/deliveries/${deliveryId}/members`, { enrollmentIds }),
     adminDeliveries: (kind?: string) => request<{ deliveries: Delivery[] }>('GET', `/admin/deliveries${qs({ kind })}`),
     adminCreateDelivery: (input: DeliveryInput) => request<{ delivery: Delivery }>('POST', '/admin/deliveries', input),
     adminAddDeliveryMembers: (deliveryId: string, enrollmentIds: string[]) =>

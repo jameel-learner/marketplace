@@ -55,6 +55,21 @@ export function familyOf(type: ServiceType): OfferFamily {
   return (LISTING_TYPES as readonly ServiceType[]).includes(type) ? 'listing' : 'offering';
 }
 
+/**
+ * ADR-037: a service runs again and again (recurring: always open, batches one after another, seats = batch size) or
+ * once (one_time: seats = total places, applications close when its batch or project starts, and it completes with it).
+ */
+export const SERVICE_RUNS = ['recurring', 'one_time'] as const;
+export type ServiceRuns = (typeof SERVICE_RUNS)[number];
+export const SERVICE_RUNS_LABELS: Record<ServiceRuns, string> = { recurring: 'Recurring (runs again and again)', one_time: 'One-time (runs once)' };
+export function defaultRuns(type: ServiceType): ServiceRuns {
+  return type === 'workshop' || familyOf(type) === 'listing' ? 'one_time' : 'recurring';
+}
+/** The service's setting, or the default for its type. */
+export function runsOf(s: { serviceType: ServiceType; runs?: ServiceRuns | null }): ServiceRuns {
+  return s.runs ?? defaultRuns(s.serviceType);
+}
+
 /** What facilitators finalize matches into (A19): offerings run as batches, listings as projects. */
 export const DELIVERY_KINDS = ['batch', 'project'] as const;
 export type DeliveryKind = (typeof DELIVERY_KINDS)[number];

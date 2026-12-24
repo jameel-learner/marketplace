@@ -522,3 +522,30 @@ new values in a v2 enum column). The contact form saves a message only with expl
 **Why.** The group asked for a simple, user-friendly site with a clear structure, privacy by default, and three plain
 entry points.
 
+### ADR-036 Services stay open; batches carry the lifecycle
+**Date.** 2026-12-24 (owner: "the Training service itself is always open and should accept new learners, and
+facilitator or provider should create new batches with queued enrollments").
+**Decision.** A published service stays open and keeps accepting job seekers. Accepted people wait in the service's
+queue until a facilitator of its industry or one of its providers forms a batch (offering) or project (listing) from
+it, or adds them to one that is planned or running; a service runs many batches over time. In progress and completed
+belong to the batch (FL5): starting a batch starts its accepted members, completing it completes those in progress, and
+cancelling it returns members who had not started to the queue. FL2 drops `published → in_delivery` and
+`enrollment_closed → in_delivery`, and adds reopen (`enrollment_closed → published`) and retire (`published` or
+`enrollment_closed → archived`); services already `in_delivery` can reopen or finish. An offering's seats are its batch
+size (enforced when placing people; it never "fills", so matching keeps suggesting it); a listing's seats remain its
+positions. Providers get a queue on their page and the same batch form as facilitators (P16). No schema change.
+**Why.** Trainings run again and again; tying in progress and completed to the service closed it to new learners and
+made seats count every past graduate.
+
+### ADR-037 Recurring or one-time services
+**Date.** 2026-12-24 (owner).
+**Decision.** Each service says how it runs, chosen in the service builder: **recurring** or **one-time** (column
+`services.runs`, migration 0013, expand-only; NULL means the default for its type). Defaults: training, programme,
+mentoring, counselling and mock interview are recurring; workshop and every listing (job or internship, freelance
+project, franchise) are one-time. Recurring follows ADR-036 (always open, batches one after another, seats = batch
+size). One-time: seats are the total places (accepting stops when they are taken, and matching stops suggesting it),
+it takes one batch or project (a cancelled one does not count), starting that run moves the service to
+`enrollment_closed` and completing it moves the service to `completed` (FL2 gains `enrollment_closed → completed`
+for admin and provider; the automatic moves go through recordTransition with the person who moved the batch as actor).
+**Why.** ADR-036 made every offering recurring; a one-off workshop or a single job would otherwise stay open forever.
+
